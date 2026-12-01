@@ -1,0 +1,54 @@
+schema: strict-spec-driven/main-tech/v1
+schema_version: 1
+artifact_type: main_tech
+schema_file: templates/strict-spec-driven/schemas/main-tech.yaml
+standard:
+  id: skill-guidance-authoring
+  title: Skill Guidance Authoring
+  category: tooling
+rules:
+  skill-guidance-states-goals-constraints-and-exits:
+    strength: SHOULD
+    statement: Bundled skill guidance SHOULD state each step as its goal, the constraints that bind it, and the condition that ends it, rather than as an exhaustive procedural script or a catalogue of edge cases.
+    rationale: Current models execute a goal with its constraints reliably, while long procedural prose costs context on every invocation and drifts from the CLI behavior it narrates.
+    enforcement:
+      method: review
+      detail: Review each changed SKILL.md for steps that narrate mechanics or enumerate edge cases instead of stating goal, constraint, and exit.
+    examples:
+      good:
+        - 'Verify the change: run strict-spec-cli verify <change-name> and fix safe blockers until it passes; a scene coverage gap is a finding, not something to waive.'
+      bad:
+        - A twenty-line step listing every diagnostic verify can emit and how to react to each one.
+  skill-guidance-does-not-restate-cli-output:
+    strength: MUST
+    statement: Bundled skill guidance MUST NOT restate flag lists, argument semantics, output keys, schema fields, or authoring-protocol steps that a CLI help, schema-show, sample-show, or yaml-authoring-protocol command renders; it MUST name the command that renders them instead.
+    rationale: A restated copy is read instead of the live output and goes stale silently, while the command is current and bound to the artifact kind.
+    enforcement:
+      method: review
+      detail: Review changed skills for flag tables, field walkthroughs, or protocol step copies, and the validate-skills step-restatement check for the authoring protocol.
+    examples:
+      good:
+        - Read strict-spec-cli generate --help --json before authoring tasks.
+      bad:
+        - A skill paragraph describing every generate tasks flag and its repetition rules.
+  skill-validation-is-structural:
+    strength: MUST
+    statement: validate-skills expectations MUST check skills through structure only — command mappings, section headings, delegation anchors, identifiers, and command strings — and MUST NOT require or forbid a prose phrase.
+    rationale: Pinned phrases force every skill to keep wording a capable model does not need and turn each rewrite into a validator edit, while structural checks still fail loudly when a section, command, or delegation disappears.
+    enforcement:
+      method: test
+      detail: The skill validation suite asserts that rewording prose under unchanged headings, anchors, and command mappings produces no diagnostic.
+  skill-procedure-is-stated-once:
+    strength: SHOULD
+    statement: A procedure shared by several bundled skills SHOULD be stated in the skill that owns it and reached from the others through a declared delegation, rather than copied.
+    rationale: Copies drift apart and each copy costs context; a delegation is checked by validate-skills so it cannot point at a procedure that no longer exists.
+    enforcement:
+      method: review
+      detail: Review changed skills for paragraphs duplicated from an owning skill instead of a delegation line.
+  skill-line-budget:
+    strength: SHOULD
+    statement: Each bundled SKILL.md SHOULD stay within 250 lines; a skill that exceeds it records the judgment guidance that justifies the excess in the change that grows it.
+    rationale: A budget makes growth a visible decision instead of an accumulation, while recording rather than forcing the number keeps necessary judgment guidance from being trimmed to fit.
+    enforcement:
+      method: review
+      detail: Review the line count of every SKILL.md a change touches.

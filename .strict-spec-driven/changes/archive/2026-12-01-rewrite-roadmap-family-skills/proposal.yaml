@@ -1,0 +1,25 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: rewrite-roadmap-family-skills
+  status: proposed
+summary:
+  what:
+    - Rewrite strict-roadmap-plan, strict-roadmap-recommend, strict-roadmap-review, strict-roadmap-transition, and strict-roadmap-reorder into goal, constraint, and exit-criteria guidance, from 1144 lines to about 420.
+    - Replace regression-suite assertions that pin these skills' prose with structural or identifier-level assertions.
+  why:
+    - The roadmap skills restate roadmap command flags and per-operation output fields at length; the skill-guidance-authoring standard and the milestone's 2500-line budget, of which about 400 lines remain for this family, require goals, constraints, and exits while keeping the roadmap judgment rules.
+scope:
+  in:
+    - The five SKILL.md files, keeping frontmatter, command mapping blocks including every operation mapping, the one-sentence authoring-protocol and preferred-human-language sections, and Steps and Rules headings.
+    - Test updates for pins on these skills, and the regenerated plugins/dsh-strict-spec dist copy.
+  out:
+    - Any src/ change, any CLI change, and the other skill families.
+unchanged_behavior:
+  - One milestone owns each planned change, the ten-planned-change cap and split decision, canonical CLI-owned planned-change filenames, deferral only for an unmatured precondition, explicit operation selection in the transition skill, reorder owned by its own skill with order-field semantics, recommend creating the change in the recommending call, review of all incomplete milestones with intake-question evidence, and stopping for product, dependency, or prioritization decisions all remain stated.
+  - validate-skills and the cli-only-yaml-policy maintenance check report no diagnostics.
+roadmap:
+  milestone: streamline-skill-guidance
+  planned_change: rewrite-roadmap-family-skills

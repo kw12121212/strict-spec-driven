@@ -1,0 +1,25 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: rewrite-proposal-family-skills
+  status: proposed
+summary:
+  what:
+    - Rewrite strict-spec-propose, strict-spec-bugfix, strict-spec-brainstorm, and strict-spec-modify into goal, constraint, and exit-criteria guidance, from 1170 lines to about 560.
+    - Replace regression-suite assertions that pin these skills' prose with structural or identifier-level assertions.
+  why:
+    - strict-spec-propose alone is 543 lines of restated generate help, worked examples, and edge cases; the skill-guidance-authoring standard and the milestone's 2500-line budget require goals, constraints, and exits while keeping the judgment only these skills carry.
+scope:
+  in:
+    - The four SKILL.md files, keeping frontmatter, command mapping blocks, the one-sentence authoring-protocol and preferred-human-language sections, Steps and Rules headings, required command mappings, the propose-owned sections and step labels other skills delegate to, and the Delegated Procedures lists.
+    - Test updates for pins on these skills, and the regenerated plugins/dsh-strict-spec dist copy.
+  out:
+    - Any src/ change, any CLI change, and the roadmap skill family.
+unchanged_behavior:
+  - Requirement interrogation (never answered from repository evidence, explained before asked, pushback with reasons), scene-first routing, the change-intake gate, spec and technical artifact routing, roadmap-backed milestone mode through roadmap-recommend --create, the proposal checkpoint, bugfix's reproduce-first narrow-fix boundary with brainstorm handoff, and brainstorm's explicit confirmation before scaffolding all remain stated.
+  - validate-skills and the cli-only-yaml-policy maintenance check report no diagnostics.
+roadmap:
+  milestone: streamline-skill-guidance
+  planned_change: rewrite-proposal-family-skills

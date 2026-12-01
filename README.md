@@ -222,7 +222,7 @@ which:
 | Layer | Mechanism | Guarantees |
 |---|---|---|
 | CLI | first questions authoring, `ready` diagnostics | The questions exist, are answered, and carry attribution |
-| Skills | The asking technique in the four skill prompts, enforced by `validate-skills` | The questions are asked one at a time, carrying a concrete guess, explained before they are posed, with pushback that states its reason |
+| Skills | The asking technique in `strict-spec-propose`'s Requirement Interrogation section, which the other three skills reach by delegation; `validate-skills` checks that the section or a resolving delegation exists, not its wording | The questions are asked one at a time, carrying a concrete guess, explained before they are posed, with pushback that states its reason |
 | Neither | — | Whether the agent genuinely interrogated. This is judgment and cannot be checked; recording `answered_by: assumption` makes an evasion visible rather than preventing it |
 
 ## Scene-First Requirement Routing

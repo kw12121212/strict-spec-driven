@@ -34613,9 +34613,6 @@ var GENERATE_NAMED_ARGS_COMMAND = `${COMMAND_PREFIX} generate <change-name> <pro
 var READY_COMMAND = `${COMMAND_PREFIX} ready <change-name>`;
 var NEXT_COMMAND = `${COMMAND_PREFIX} next <change-name>`;
 var CHECK_WORKFLOW_STATE_COMMAND = `${COMMAND_PREFIX} check-workflow-state`;
-var STRICT_WORKFLOW_EXISTENCE_STEP_SNIPPET = `Before any other step, run \`${CHECK_WORKFLOW_STATE_COMMAND}\``;
-var STRICT_WORKFLOW_INIT_GUIDANCE_SNIPPET = "stop immediately and tell the user to run `/strict-spec-init`";
-var STRICT_WORKFLOW_NO_INIT_SNIPPET = "Do not run `init` from this skill.";
 var STRICT_SKILL_NAME_PREFIXES = [
   "strict-spec-",
   "strict-roadmap-",
@@ -34626,86 +34623,7 @@ var STRICT_SKILL_NAME_PREFIX_EXPECTATION = STRICT_SKILL_NAME_PREFIXES.map((prefi
 function hasStrictSkillNamePrefix(name) {
   return STRICT_SKILL_NAME_PREFIXES.some((prefix) => name.startsWith(prefix));
 }
-var ROADMAP_DETAILS_GUIDANCE_SNIPPET = "`details` field";
-var ROADMAP_SPLIT_PLANNED_CHANGE_SNIPPET = "standalone planned-change";
-var ROADMAP_GENERATE_MILESTONE_SNIPPET = "roadmap-generate milestone";
-var ROADMAP_PLANNED_CHANGE_CLI_AUTHORING_SNIPPET = "roadmap-generate planned-change";
-var ROADMAP_CANONICAL_FILENAME_SNIPPET = "<milestone-id>-<planned-change-id>.yaml";
-var ROADMAP_FIX_NAMES_SNIPPET = "roadmap-sync --fix-names";
-var ROADMAP_ACTIVE_CONFLICT_SNIPPET = "active strict change conflicts";
-var ROADMAP_PLAN_EXECUTABLE_DETAIL_SNIPPET = "executable planning context";
-var ROADMAP_REVIEW_INCOMPLETE_SCOPE_SNIPPET = "all milestones whose status is not complete";
-var ROADMAP_REVIEW_DIRECT_FIX_SNIPPET = "use roadmap-generate milestone for milestone YAML shape";
-var ROADMAP_REVIEW_DETAIL_ELABORATION_SNIPPET = "concrete and executable";
-var ROADMAP_REVIEW_INTAKE_ANSWER_SNIPPET = "check milestone intake_questions for answer evidence";
-var ROADMAP_ARCHIVE_DEFAULT_ALL_SNIPPET = "default to all unarchived milestones";
-var ROADMAP_ARCHIVE_COMPLETE_ONLY_SNIPPET = "only milestones whose derived status is complete";
-var ROADMAP_ARCHIVE_PLANNED_CHANGE_SNIPPET = "completed standalone planned-change";
-var ROADMAP_ORDER_SOURCE_SNIPPET = "Use `roadmap-status` or `roadmap-overview` order, never id-prefix order";
-var ROADMAP_REORDER_PLACEMENT_FLAGS_SNIPPET = "Pass exactly one of `--before`, `--after`, or `--order`";
-var ROADMAP_REORDER_RENUMBER_FALLBACK_SNIPPET = "If no integer gap exists between the requested neighbours, run\n`roadmap-renumber` first, then rerun the reorder.";
-var ROADMAP_TRANSITION_EXPLICIT_OPERATION_SNIPPET = "**The operation must be explicit.**";
-var ROADMAP_TRANSITION_STOP_WITHOUT_OPERATION_SNIPPET = "stop and ask the user which of the eight is intended";
-var ROADMAP_TRANSITION_INVERSE_PAIRS_SNIPPET = "`pause` and `resume` undo each other, `defer` and `refine` undo each other";
-var ROADMAP_TRANSITION_ARCHIVED_FROZEN_SNIPPET = "Archived milestones and archived planned changes are frozen history";
-var ROADMAP_REORDER_ARCHIVED_FROZEN_SNIPPET = "Archived milestones are frozen history";
-var ROADMAP_TRANSITION_PAUSE_SKIP_REASON_SNIPPET = "milestone-paused";
-var ROADMAP_TRANSITION_RESUME_CLEARS_PAUSE_SNIPPET = "Resume deletes the `paused` field";
-var ROADMAP_TRANSITION_DEFER_IS_NOT_PAUSE_SNIPPET = "**Deferral is not a pause.**";
-var ROADMAP_TRANSITION_DEFER_SKIP_REASON_SNIPPET = "milestone-awaiting-refinement";
-var ROADMAP_TRANSITION_REFINE_ASKS_THE_HUMAN_SNIPPET = "whether the recorded precondition is now true";
-var ROADMAP_TRANSITION_REOPEN_FROZEN_SNIPPET = "frozenPlannedChanges";
-var ROADMAP_TRANSITION_REOPEN_SEEDS_FOLLOW_UP_SNIPPET = "seededFollowUp";
-var ROADMAP_TRANSITION_SYNC_INVENTS_NOTHING_SNIPPET = "Do not invent planned changes during a sync";
-var ROADMAP_TRANSITION_SINGLE_COMMAND_SNIPPET = "Perform exactly one operation per invocation, through its one owning command";
-var ROADMAP_MOVE_ALLOW_COMPLETE_SNIPPET = "--allow-complete";
-var ROADMAP_MOVE_NO_CHANGE_WRITES_SNIPPET = "never writes under `.strict-spec-driven/changes/`";
-var ROADMAP_PLAN_REVIEW_SNIPPET = "Review the roadmap plan before handoff";
-var ROADMAP_SCRIPTED_RECOMMEND_SNIPPET = "treat the command's selected planned change as authoritative";
-var ROADMAP_RECOMMEND_BEFORE_CONTEXT_SNIPPET = "before reading broad roadmap context";
-var ROADMAP_READY_HANDOFF_SNIPPET = "Use `ready` as the proposal handoff validation";
-var ROADMAP_AUTO_POPULATED_HANDOFF_SNIPPET = "populated change scaffold";
-var ROADMAP_PROPOSAL_ONLY_SNIPPET = "Do not auto-invoke `/strict-spec-auto` during strict-spec-propose";
-var PROPOSE_MILESTONE_SELECTOR_SNIPPET = "Resolve the selector to exactly one milestone id";
-var PROPOSE_MILESTONE_RECOMMEND_SNIPPET = "roadmap-recommend --milestone";
-var PROPOSE_MILESTONE_ROADMAP_LINK_SNIPPET = "--milestone <milestone-id> --planned-change <change-name>";
-var PROPOSE_MILESTONE_CREATE_SNIPPET = "roadmap-recommend --milestone <resolved-milestone-id> --create";
-var ROADMAP_CREATE_SNIPPET = "then run `strict-spec-cli roadmap-recommend --milestone <resolved-milestone-id> --create`. Without a user roadmap hint, run `strict-spec-cli roadmap-recommend --create`";
-var ROADMAP_CREATED_CHANGE_NAME_SNIPPET = "Use `createdChange.name` as `<change-name>` in every later command";
-var ROADMAP_CREATE_IN_RECOMMENDING_CALL_SNIPPET = "The change is created in the same call that recommends it";
-var ROADMAP_SECOND_CREATING_CALL_SNIPPET = "Run the same command as step 1 with `--create` added";
-var ROADMAP_NO_SECOND_CALL_SNIPPET = "do not run `roadmap-recommend` again";
-var PROPOSE_READ_ONLY_SELECTION_SNIPPET = "Then obtain the planned change from the command that owns selection:";
-var CALLER_CHOSEN_ROADMAP_CHANGE_NAME_SNIPPET = "the change name unless the user gave one";
-var PROPOSE_MILESTONE_BLOCKER_SNIPPET = "When no planned change comes back, report the reason and stop.";
-var PROPOSE_MILESTONE_NO_ALLOW_UNREFINED_SNIPPET = "do not add `--allow-unrefined`";
-var AUTO_TARGETED_CONTEXT_RESET_SNIPPET = "Reset context from targeted files";
-var AUTO_RESUME_POPULATED_SCAFFOLD_SNIPPET = "resume the existing populated strict change scaffold without regenerating planning artifacts";
-var AUTO_REUSE_REGRESSION_EVIDENCE_SNIPPET = "exactly matches the configured complete project regression command";
-var PROPOSAL_CHECKPOINT_SNIPPET = "proposal checkpoint";
-var PROPOSAL_CHECKPOINT_DECISION_READY_SNIPPET = "decision-ready detail";
-var PROPOSAL_CHECKPOINT_DETAIL_CRITERIA_SNIPPET = "scope, unchanged behavior, design decisions, task coverage, unresolved-question impact, delta spec scenarios, and delta tech use when applicable";
-var PROPOSAL_CHECKPOINT_DOCUMENTATION_FIX_SNIPPET = "fix safe, in-scope documentation gaps";
-var REVIEW_AUTO_FIX_SNIPPET = "Automatically fix safe in-scope review findings";
-var REVIEW_POST_FIX_REGRESSION_SNIPPET = "rerun strict verification plus the configured complete regression command after review-time changes";
-var CURRENT_CHANGE_TECH_SYNC_SNIPPET = "final current-change tech sync";
-var CURRENT_CHANGE_SCOPE_SNIPPET = "attributable tracked and untracked files";
-var CURRENT_CHANGE_DELTA_TECH_SNIPPET = "current-change delta tech";
-var NO_POST_ARCHIVE_DEFERRAL_SNIPPET = "confirmed as reusable";
-var ARCHIVE_APPLIES_RECOMMENDATION_SNIPPET = "apply the recommendation the bounded evidence supports without pausing for operator confirmation";
-var NOT_REUSABLE_CLASSIFICATION_SNIPPET = "record the classification that the pattern is not reusable";
-var ARCHIVE_DECISION_REPORT_SNIPPET = "report the applied decision in the archive summary";
-var REVIEW_REFLECTION_RECOMMENDATION_SNIPPET = "report the finding with the recommendation you derived";
-var REGRESSION_EVIDENCE_CARVE_OUT_SNIPPET = "a write the configured regression command neither compiles nor reads — currently a change-local" + " delta-tech artifact or a lesson — does not invalidate passing complete project regression evidence";
-var SHARED_SCHEMA_CACHE_ROOT_SNIPPET = "~/.strict-spec-schemas/";
-var SHARED_SCHEMA_FILE_LOOKUP_SNIPPET = "When a YAML artifact already declares `schema_file`, resolve that relative path under the shared cache root";
-var SAMPLE_SHOW_LOOKUP_SNIPPET = "sample-show";
-var LOCAL_EXAMPLES_DIRECTORY_SNIPPET = "do not rely on a local `examples` directory";
-var BUGFIX_KNOWN_BUG_SNIPPET = "known bug";
-var BUGFIX_REPRODUCE_BEFORE_FIXING_SNIPPET = "Reproduce before fixing";
-var BUGFIX_REGRESSION_TEST_SNIPPET = "failing regression";
-var BUGFIX_MINIMAL_FIX_SNIPPET = "minimal fix";
-var BUGFIX_UNCLEAR_ISSUE_HANDOFF_SNIPPET = "strict-spec-brainstorm";
+var AUTO_GATE_STEP_ANCHORS = ["Verify", "Review", "Archive"];
 var REQUIREMENT_INTERROGATION_SKILLS = [
   "strict-spec-brainstorm",
   "strict-spec-propose",
@@ -34714,19 +34632,11 @@ var REQUIREMENT_INTERROGATION_SKILLS = [
 ];
 var AUTHORING_PROTOCOL_POINTER_COMMAND = `${COMMAND_PREFIX} yaml-authoring-protocol`;
 var REQUIREMENT_INTERROGATION_HEADING = "## Requirement Interrogation";
+var CHANGE_INTAKE_GATE_HEADING = "## Change Intake Question Gate";
 var PREFERRED_HUMAN_LANGUAGE_HEADING = "## Preferred Human Language";
-var SKILL_COMMANDS_HEADING = "## This Skill's Commands";
-var PREFERRED_HUMAN_LANGUAGE_SNIPPETS = [
-  { snippet: "`.strict-spec-driven/config.yaml`", element: "the config file the language preference is read from" },
-  { snippet: "`preferred_human_language`", element: "the config field name" },
-  { snippet: "common human language", element: "the field's meaning as the user's common human language" },
-  { snippet: "not a programming language", element: "the distinction from a programming language" },
-  { snippet: "comply", element: "the requirement to comply with the configured language" },
-  { snippet: "the active user message", element: "the active-user-message override" }
-];
-var STRICT_WORKFLOW_SHARED_ELEMENTS = [
-  { snippet: STRICT_WORKFLOW_INIT_GUIDANCE_SNIPPET, element: "the init guidance" },
-  { snippet: STRICT_WORKFLOW_NO_INIT_SNIPPET, element: "the do-not-run-init statement" }
+var PREFERRED_HUMAN_LANGUAGE_IDENTIFIERS = [
+  ".strict-spec-driven/config.yaml",
+  "preferred_human_language"
 ];
 var TASK_GENERATOR_PATTERNS = [
   /generate\s+<change(?:-name)?>\s+tasks/,
@@ -34738,259 +34648,66 @@ function directsTaskListAuthoring(content) {
     return true;
   return content.includes("tasks.yaml") && TASK_SECTION_NAMES_IN_PROSE.every((sectionName) => content.includes(sectionName));
 }
-var TASK_ORDER_APPLY_SKILL = "strict-spec-apply";
-var TASK_ORDER_PLACEMENT_SNIPPETS = [
-  {
-    snippet: "`--before <task-id>` or `--after <task-id>`",
-    element: "the positional arguments that place a task within its section"
-  },
-  {
-    snippet: "task order is the order `apply` walks",
-    element: "why task order matters, namely that it is the order apply walks"
-  },
-  {
-    snippet: "must run before existing pending work is anchored rather than appended",
-    element: "the rule that work which must run before existing pending tasks is anchored, not appended"
-  }
-];
-var TASK_ORDER_APPLY_SNIPPETS = [
-  {
-    snippet: "`apply` is positional, not addressed",
-    element: "that apply completes whichever task is next in list order rather than one named by id"
-  },
-  {
-    snippet: "--status complete",
-    element: "addressing a task by id to record work finished out of list order"
-  },
-  {
-    snippet: "`--before <task-id>` or `--after <task-id>`",
-    element: "repositioning the remaining tasks when the list order itself is wrong"
-  }
-];
-var REQUIREMENT_INTERROGATION_SNIPPETS = [
-  { snippet: "never answered from repository evidence", element: "the rule that requirement items are never answered from repository evidence" },
-  { snippet: "requirement-problem", element: "the canonical requirement id 'requirement-problem'" },
-  { snippet: "requirement-outcome", element: "the canonical requirement id 'requirement-outcome'" },
-  { snippet: "requirement-trigger", element: "the canonical requirement id 'requirement-trigger'" },
-  { snippet: "requirement-non-goals", element: "the canonical requirement id 'requirement-non-goals'" },
-  { snippet: "requirement-interpretation", element: "the canonical requirement id 'requirement-interpretation'" },
-  { snippet: "one question at a time", element: "the asking-technique rule of one question at a time" },
-  { snippet: "concrete guess", element: "the asking-technique rule that a question carries a concrete guess rather than a blank prompt" },
-  { snippet: "names a solution", element: "the asking-technique rule that rejects an answer naming a solution instead of a problem" },
-  { snippet: "explain why the question matters", element: "the duty to explain a question before posing it" },
-  { snippet: "state the reason for the pushback", element: "the duty to state the reason for pushback instead of silently re-asking" }
-];
 var REVIEW_INDEPENDENCE_SKILLS = [
   "strict-spec-review",
-  "strict-spec-auto"
+  "strict-spec-auto",
+  "strict-spec-bugfix"
 ];
 var REVIEW_INDEPENDENCE_HEADING = "## Review Independence";
-var FRESH_CONTEXT_REVIEWER_SNIPPET = "a sub-agent started with a fresh context";
-var FRESH_CONTEXT_REVIEWER_OPTIONAL_SNIPPET = "This is a recommendation, not a requirement";
-var FRESH_CONTEXT_REVIEWER_READ_ONLY_SNIPPET = "edits no file";
-var REVIEW_INDEPENDENCE_SNIPPETS = [
-  {
-    snippet: "Read only `proposal.yaml`, `design.yaml`, `questions.yaml`, and the delta specs",
-    element: "the planning artifacts and delta specs the requirement is reconstructed from"
-  },
-  {
-    snippet: "before any implementation file, diff, or test file is read",
-    element: "the rule that requirement reconstruction completes before the implementation is read"
-  },
-  {
-    snippet: "a numbered list of acceptance items",
-    element: "the duty to write down a numbered list of acceptance items during reconstruction"
-  },
-  {
-    snippet: "Never derive the requirement from the implementation",
-    element: "the prohibition on deriving the requirement from the implementation"
-  },
-  {
-    snippet: "an outside reviewer who did not write them",
-    element: "the outside-reviewer stance the changed files are read in"
-  },
-  {
-    snippet: "`satisfied`, `not satisfied`, or `unprovable from evidence`",
-    element: "the three verdict values every acceptance item resolves to"
-  },
-  {
-    snippet: "an implementation reference and a test reference",
-    element: "the duty to attach an implementation reference and a test reference to each verdict"
-  },
-  {
-    snippet: "is not a substitute for per-item verdicts",
-    element: "the rule that a blanket claim of matching the proposal is not a substitute for per-item verdicts"
-  },
-  {
-    snippet: "blocks the archive recommendation",
-    element: "the rule that an unprovable verdict on a MUST-strength requirement blocks the archive recommendation"
-  },
-  {
-    snippet: FRESH_CONTEXT_REVIEWER_SNIPPET,
-    element: "the recommendation to hand the review to a fresh-context sub-agent where the running harness provides one"
-  },
-  {
-    snippet: FRESH_CONTEXT_REVIEWER_OPTIONAL_SNIPPET,
-    element: "the statement that the fresh-context reviewer is a recommendation rather than a requirement"
-  },
-  {
-    snippet: FRESH_CONTEXT_REVIEWER_READ_ONLY_SNIPPET,
-    element: "the read-only boundary of the fresh-context reviewer"
-  }
-];
 var SCENE_FIRST_ROUTING_HEADING = "## Scene-First Requirement Routing";
-var SCENE_COVERAGE_DIAGNOSTIC_SNIPPET = "naming neither a covering requirement nor an explicit no-coverage reason";
-var SCENE_COVERAGE_REMEDY_SNIPPET = "diagnostic names the runnable command";
 var SCENE_STATUS_COMMAND = `${COMMAND_PREFIX} scene-status`;
 var SCENE_DELTA_GENERATE_COMMAND = `${COMMAND_PREFIX} generate <change-name> delta-scene --<named-args>`;
-var SCENE_FIRST_ROUTING_SNIPPETS = [
-  { snippet: "before any requirement is drafted", element: "that the scene questions come before any requirement" },
-  { snippet: "who acts", element: "the actor question" },
-  { snippet: "what must already be true", element: "the precondition question" },
-  { snippet: "step by ordered step", element: "the ordered main-flow question" },
-  { snippet: "what triggers each exception flow", element: "the exception-flow question" },
-  { snippet: "Author the scene before the delta spec", element: "the scene-before-requirement authoring order" },
-  { snippet: "`scene-state`", element: "the scene artifact kind the routing writes" },
-  { snippet: "record why no scene applies", element: "what a purely technical change records instead of a scene" },
-  {
-    snippet: "triggered by the presence of a scene, never by the presence of a spec",
-    element: "that scene checking is triggered by a scene rather than by a spec"
-  },
-  {
-    snippet: "Do not invent an actor flow to fill the artifact",
-    element: "the ban on inventing a flow to satisfy the artifact"
-  }
-];
+var SCENE_FIRST_ROUTING_SKILLS = ["strict-spec-propose", "strict-spec-brainstorm"];
 var DELEGATED_PROCEDURES_HEADING = "## Delegated Procedures";
 var DELEGATION_DECLARATION_PATTERN = new RegExp(String.raw`^[-*]\s*([a-z0-9]+(?:-[a-z0-9]+)*):\s*owned by\s+\`((?:` + STRICT_SKILL_NAME_PREFIXES.join("|") + String.raw`)[a-z0-9]+(?:-[a-z0-9]+)*)\``, "gm");
-var delegationDeclaration = (obligation, owner) => `${obligation}: owned by \`${owner}\``;
 var DELEGABLE_OBLIGATIONS = {
   "requirement-interrogation": {
     element: "the requirement-interrogation guidance",
-    ownerHeading: REQUIREMENT_INTERROGATION_HEADING,
-    ownerSnippets: REQUIREMENT_INTERROGATION_SNIPPETS,
-    waivedSnippets: []
+    anchor: "Requirement Interrogation"
   },
   "scene-first-routing": {
     element: "the scene-first requirement-routing guidance",
-    ownerHeading: SCENE_FIRST_ROUTING_HEADING,
-    ownerSnippets: SCENE_FIRST_ROUTING_SNIPPETS,
-    waivedSnippets: []
-  },
-  "review-independence": {
-    element: "the review-independence contract",
-    ownerHeading: REVIEW_INDEPENDENCE_HEADING,
-    ownerSnippets: REVIEW_INDEPENDENCE_SNIPPETS,
-    waivedSnippets: []
-  },
-  "archive-tech-sync": {
-    element: "the final current-change tech sync performed before archive",
-    ownerSnippets: [
-      { snippet: CURRENT_CHANGE_TECH_SYNC_SNIPPET, element: "the final current-change tech sync" },
-      { snippet: CURRENT_CHANGE_SCOPE_SNIPPET, element: "the scan scope the sync is bounded to" },
-      { snippet: CURRENT_CHANGE_DELTA_TECH_SNIPPET, element: "capturing a confirmed convention as current-change delta tech" },
-      { snippet: ARCHIVE_APPLIES_RECOMMENDATION_SNIPPET, element: "applying the recommendation instead of pausing for an operator answer" },
-      { snippet: NOT_REUSABLE_CLASSIFICATION_SNIPPET, element: "the recorded not-reusable classification that closes a finding" },
-      { snippet: ARCHIVE_DECISION_REPORT_SNIPPET, element: "reporting the applied decision in the archive summary" },
-      { snippet: NO_POST_ARCHIVE_DEFERRAL_SNIPPET, element: "the ban on deferring a confirmed reusable convention past archive" }
-    ],
-    waivedSnippets: [
-      CURRENT_CHANGE_TECH_SYNC_SNIPPET,
-      CURRENT_CHANGE_SCOPE_SNIPPET,
-      CURRENT_CHANGE_DELTA_TECH_SNIPPET,
-      ARCHIVE_APPLIES_RECOMMENDATION_SNIPPET,
-      NOT_REUSABLE_CLASSIFICATION_SNIPPET,
-      ARCHIVE_DECISION_REPORT_SNIPPET,
-      NO_POST_ARCHIVE_DEFERRAL_SNIPPET
-    ]
-  },
-  "code-review-evidence": {
-    element: "the requirement for direct code review evidence before archive",
-    ownerSnippets: [
-      { snippet: "direct code review evidence", element: "the requirement for direct code review evidence before archive" }
-    ],
-    waivedSnippets: ["direct code review evidence"]
-  },
-  "blocking-coverage": {
-    element: "the rule that a declared coverage contract is blocking review evidence",
-    ownerSnippets: [
-      { snippet: "is the coverage gate", element: "that the configured regression command is the coverage gate" },
-      { snippet: "never advisory output", element: "that a coverage failure is never advisory output" }
-    ],
-    waivedSnippets: []
-  },
-  "spec-artifact-routing": {
-    element: "the routing that decides whether a change needs a delta spec or delta tech",
-    ownerSnippets: [
-      { snippet: "A strict change may legitimately have no delta spec", element: "that a change may legitimately have no delta spec" },
-      { snippet: "Create `delta-spec` artifacts only when the change modifies user-observable", element: "when a delta spec is created" },
-      { snippet: "If a technical-only change alters, adds, or retires an engineering rule", element: "when a technical-only change needs delta tech" }
-    ],
-    waivedSnippets: []
+    anchor: "Scene-First Requirement Routing"
   },
   "change-intake-gate": {
     element: "the change-intake question gate",
-    ownerSnippets: [
-      { snippet: "change-intake checklist", element: "the change-intake checklist" },
-      { snippet: "Do not ask the human for information already recoverable", element: "the rule against asking for recoverable information" },
-      { snippet: "Stop before implementation while `questions.yaml.open` is non-empty", element: "the rule that an open question stops implementation" }
-    ],
-    waivedSnippets: []
+    anchor: "Change Intake Question Gate"
+  },
+  "spec-artifact-routing": {
+    element: "the routing that decides whether a change needs a delta spec or delta tech",
+    anchor: "Spec and Technical Artifact Routing"
   },
   "task-list-authoring": {
     element: "the task-list authoring procedure",
-    ownerSnippets: [
-      { snippet: "one CLI invocation per task", element: "that each task is authored by its own CLI invocation" },
-      { snippet: "upserts by `(section, task-id)` and is idempotent", element: "the upsert-by-section-and-id semantics" },
-      { snippet: "`--validation-task <task-id>` and `--unit-test-task <task-id>`", element: "setting the testing gates" }
-    ],
-    waivedSnippets: []
+    anchor: "Generate `tasks.yaml` with one CLI invocation per task"
   },
   "delta-artifact-authoring": {
     element: "the incremental delta-spec and delta-tech authoring procedure",
-    ownerSnippets: [
-      { snippet: "One requirement can include multiple scenario groups by repeating `--scenario`", element: "repeating a scenario group under one requirement" },
-      { snippet: "Scenarios append on their own, so nothing needs rebuilding or hand-editing to add one", element: "that scenarios append without a rebuild" },
-      { snippet: "Drop a single scenario with `--remove-scenario <requirement-id>:<scenario-id>`", element: "removing one scenario without touching its siblings" }
-    ],
-    waivedSnippets: []
+    anchor: "Generate strict YAML delta specs only when specs change"
   },
-  "gitignore-hygiene": {
-    element: "the gitignore hygiene pass over generated artifacts",
-    ownerSnippets: [
-      { snippet: "run `git status --short` to find newly created untracked files", element: "finding newly created untracked files" },
-      { snippet: "add matching entries to `.gitignore`", element: "adding the matching ignore entries" },
-      { snippet: "do not ignore source code, configuration", element: "the rule that source and configuration are never ignored" }
-    ],
-    waivedSnippets: []
+  "review-independence": {
+    element: "the review-independence contract",
+    anchor: "Review Independence"
   },
   "implementation-order": {
     element: "the task implementation and completion procedure",
-    ownerSnippets: [
-      { snippet: "read relevant code before editing", element: "reading the relevant code before editing it" },
-      { snippet: "implement the next pending task", element: "implementing tasks in list order" },
-      { snippet: "never violate a MUST rule", element: "the ban on violating a MUST rule to finish a task" },
-      { snippet: "`apply` is positional, not addressed", element: "that apply completes the next task in list order rather than one named by id" }
-    ],
-    waivedSnippets: []
+    anchor: "Implement tasks in order"
+  },
+  "gitignore-hygiene": {
+    element: "the gitignore hygiene pass over generated artifacts",
+    anchor: "Gitignore hygiene"
   },
   "lesson-outcome": {
     element: "the required lesson-outcome declaration before archive",
-    ownerSnippets: [
-      { snippet: "state explicitly either that a lesson was recorded or that none applies", element: "the duty to declare the lesson outcome either way" },
-      { snippet: "padded with filler", element: "the reason a manufactured lesson is worse than none" }
-    ],
-    waivedSnippets: []
+    anchor: "Declare the lesson outcome (required)"
+  },
+  "archive-tech-sync": {
+    element: "the final current-change tech sync performed before archive",
+    anchor: "Run the final current-change tech sync"
   },
   "archive-execution": {
     element: "the archive execution procedure",
-    ownerSnippets: [
-      {
-        snippet: "if it is empty, treat the change as having no delta specs to merge",
-        element: "that an empty specs directory is merged as no delta specs rather than blocking"
-      }
-    ],
-    waivedSnippets: []
+    anchor: "Archive the change"
   }
 };
 function parseDelegations(content) {
@@ -35006,17 +34723,25 @@ function parseDelegations(content) {
 function delegatesObligation(content, obligation) {
   return parseDelegations(content).some((entry) => entry.obligation === obligation);
 }
+function carriesAnchorHeading(content, anchor) {
+  return content.split(`
+`).some((line) => line.trim() === `## ${anchor}`);
+}
+function carriesAnchor(content, anchor) {
+  if (carriesAnchorHeading(content, anchor))
+    return true;
+  return content.split(`
+`).some((line) => {
+    const label = line.match(/^\s*\d+[a-z]?\.\s+\*\*(.+?)\*\*/);
+    return label?.[1] === anchor;
+  });
+}
 var CORE_STRICT_SKILL_EXPECTATIONS = {
   "strict-spec-init": {
     requiredCommands: {
       init: `${COMMAND_PREFIX} init`
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [
-      ".strict-spec-driven/",
-      "generate a concise `AGENTS.md`",
-      "never overwrite an existing `AGENTS.md`"
-    ]
+    requiredHeadings: ["## Steps", "## Rules"]
   },
   "strict-spec-propose": {
     requiredCommands: {
@@ -35028,39 +34753,7 @@ var CORE_STRICT_SKILL_EXPECTATIONS = {
       ready: READY_COMMAND,
       verify: `${COMMAND_PREFIX} verify <change-name>`
     },
-    requiredHeadings: ["## Steps", "## Rules", SCENE_FIRST_ROUTING_HEADING],
-    requiredSnippets: [
-      ".strict-spec-driven/",
-      "/strict-spec-auto",
-      ...SCENE_FIRST_ROUTING_SNIPPETS.map((expectation) => expectation.snippet),
-      ROADMAP_PROPOSAL_ONLY_SNIPPET,
-      "strict-roadmap-recommend",
-      PROPOSE_MILESTONE_SELECTOR_SNIPPET,
-      PROPOSE_MILESTONE_RECOMMEND_SNIPPET,
-      ROADMAP_SCRIPTED_RECOMMEND_SNIPPET,
-      ROADMAP_RECOMMEND_BEFORE_CONTEXT_SNIPPET,
-      PROPOSE_MILESTONE_ROADMAP_LINK_SNIPPET,
-      PROPOSE_MILESTONE_CREATE_SNIPPET,
-      ROADMAP_CREATE_IN_RECOMMENDING_CALL_SNIPPET,
-      ROADMAP_NO_SECOND_CALL_SNIPPET,
-      PROPOSE_MILESTONE_BLOCKER_SNIPPET,
-      PROPOSE_MILESTONE_NO_ALLOW_UNREFINED_SNIPPET,
-      PROPOSAL_CHECKPOINT_SNIPPET,
-      PROPOSAL_CHECKPOINT_DECISION_READY_SNIPPET,
-      PROPOSAL_CHECKPOINT_DETAIL_CRITERIA_SNIPPET,
-      PROPOSAL_CHECKPOINT_DOCUMENTATION_FIX_SNIPPET,
-      SHARED_SCHEMA_CACHE_ROOT_SNIPPET,
-      SHARED_SCHEMA_FILE_LOOKUP_SNIPPET,
-      SAMPLE_SHOW_LOOKUP_SNIPPET,
-      LOCAL_EXAMPLES_DIRECTORY_SNIPPET
-    ],
-    forbiddenSnippets: [
-      "Scaffolds proposal.yaml, design.yaml, tasks.yaml, questions.yaml, and strict YAML delta specs under .strict-spec-driven/changes/<name>/.",
-      "proposal review",
-      "If the user asks to source a change from the roadmap, stop and tell them to use",
-      CALLER_CHOSEN_ROADMAP_CHANGE_NAME_SNIPPET,
-      PROPOSE_READ_ONLY_SELECTION_SNIPPET
-    ]
+    requiredHeadings: ["## Steps", "## Rules", SCENE_FIRST_ROUTING_HEADING]
   },
   "strict-spec-apply": {
     requiredCommands: {
@@ -35069,25 +34762,14 @@ var CORE_STRICT_SKILL_EXPECTATIONS = {
       "scene-status": SCENE_STATUS_COMMAND,
       verify: `${COMMAND_PREFIX} verify <change-name>`
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [
-      ".strict-spec-driven/",
-      SCENE_COVERAGE_DIAGNOSTIC_SNIPPET,
-      SCENE_COVERAGE_REMEDY_SNIPPET,
-      "never a waiver to invent",
-      SHARED_SCHEMA_CACHE_ROOT_SNIPPET,
-      SHARED_SCHEMA_FILE_LOOKUP_SNIPPET,
-      SAMPLE_SHOW_LOOKUP_SNIPPET,
-      LOCAL_EXAMPLES_DIRECTORY_SNIPPET
-    ]
+    requiredHeadings: ["## Steps", "## Rules"]
   },
   "strict-spec-verify": {
     requiredCommands: {
       modify: `${COMMAND_PREFIX} modify [change-name|archive-dir]`,
       verify: `${COMMAND_PREFIX} verify <change-name>`
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [".strict-spec-driven/"]
+    requiredHeadings: ["## Steps", "## Rules"]
   },
   "strict-spec-review": {
     requiredCommands: {
@@ -35095,49 +34777,16 @@ var CORE_STRICT_SKILL_EXPECTATIONS = {
       "scene-status": SCENE_STATUS_COMMAND,
       verify: `${COMMAND_PREFIX} verify <change-name>`
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [
-      ".strict-spec-driven/",
-      "direct code review evidence",
-      SCENE_COVERAGE_DIAGNOSTIC_SNIPPET,
-      "a way to silence a gap",
-      REVIEW_AUTO_FIX_SNIPPET,
-      REVIEW_POST_FIX_REGRESSION_SNIPPET,
-      CURRENT_CHANGE_TECH_SYNC_SNIPPET,
-      CURRENT_CHANGE_DELTA_TECH_SNIPPET,
-      NO_POST_ARCHIVE_DEFERRAL_SNIPPET,
-      REVIEW_REFLECTION_RECOMMENDATION_SNIPPET,
-      REGRESSION_EVIDENCE_CARVE_OUT_SNIPPET,
-      `Do not call or rely on a \`${COMMAND_PREFIX} review\` command`
-    ],
-    forbiddenSnippets: [
-      `${COMMAND_PREFIX} review <change-name>`
-    ]
+    requiredHeadings: ["## Steps", "## Rules"]
   },
   "strict-spec-archive": {
     requiredCommands: {
       modify: `${COMMAND_PREFIX} modify [change-name|archive-dir]`,
       verify: `${COMMAND_PREFIX} verify <change-name>`,
-      archive: `${COMMAND_PREFIX} archive <change-name>`
+      archive: `${COMMAND_PREFIX} archive <change-name>`,
+      "scene-status": SCENE_STATUS_COMMAND
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [
-      ".strict-spec-driven/",
-      CURRENT_CHANGE_TECH_SYNC_SNIPPET,
-      CURRENT_CHANGE_SCOPE_SNIPPET,
-      CURRENT_CHANGE_DELTA_TECH_SNIPPET,
-      ARCHIVE_APPLIES_RECOMMENDATION_SNIPPET,
-      NOT_REUSABLE_CLASSIFICATION_SNIPPET,
-      ARCHIVE_DECISION_REPORT_SNIPPET,
-      NO_POST_ARCHIVE_DEFERRAL_SNIPPET,
-      REGRESSION_EVIDENCE_CARVE_OUT_SNIPPET,
-      "merge strict YAML delta scenes into",
-      "the change merges no scene and the recorded scenes are left untouched"
-    ],
-    forbiddenSnippets: [
-      "any change to roadmap state caused by archive",
-      "ask the user to confirm the change truly has no observable"
-    ]
+    requiredHeadings: ["## Steps", "## Rules"]
   },
   "strict-spec-auto": {
     requiredCommands: {
@@ -35152,44 +34801,7 @@ var CORE_STRICT_SKILL_EXPECTATIONS = {
       archive: `${COMMAND_PREFIX} archive <change-name>`
     },
     requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [
-      ".strict-spec-driven/",
-      "/strict-spec-ship <change-name>",
-      delegationDeclaration("scene-first-routing", "strict-spec-propose"),
-      SCENE_COVERAGE_DIAGNOSTIC_SNIPPET,
-      SCENE_COVERAGE_REMEDY_SNIPPET,
-      "not a safe blocker fix",
-      AUTO_TARGETED_CONTEXT_RESET_SNIPPET,
-      AUTO_RESUME_POPULATED_SCAFFOLD_SNIPPET,
-      AUTO_REUSE_REGRESSION_EVIDENCE_SNIPPET,
-      PROPOSAL_CHECKPOINT_SNIPPET,
-      PROPOSAL_CHECKPOINT_DECISION_READY_SNIPPET,
-      PROPOSAL_CHECKPOINT_DETAIL_CRITERIA_SNIPPET,
-      PROPOSAL_CHECKPOINT_DOCUMENTATION_FIX_SNIPPET,
-      "direct code review evidence",
-      REVIEW_AUTO_FIX_SNIPPET,
-      REVIEW_POST_FIX_REGRESSION_SNIPPET,
-      CURRENT_CHANGE_TECH_SYNC_SNIPPET,
-      CURRENT_CHANGE_SCOPE_SNIPPET,
-      CURRENT_CHANGE_DELTA_TECH_SNIPPET,
-      ARCHIVE_APPLIES_RECOMMENDATION_SNIPPET,
-      NOT_REUSABLE_CLASSIFICATION_SNIPPET,
-      ARCHIVE_DECISION_REPORT_SNIPPET,
-      NO_POST_ARCHIVE_DEFERRAL_SNIPPET,
-      REVIEW_REFLECTION_RECOMMENDATION_SNIPPET,
-      REGRESSION_EVIDENCE_CARVE_OUT_SNIPPET,
-      `Do not call or rely on a \`${COMMAND_PREFIX} review\` command`,
-      SHARED_SCHEMA_CACHE_ROOT_SNIPPET,
-      SHARED_SCHEMA_FILE_LOOKUP_SNIPPET,
-      SAMPLE_SHOW_LOOKUP_SNIPPET,
-      LOCAL_EXAMPLES_DIRECTORY_SNIPPET
-    ],
-    forbiddenSnippets: [
-      "empty-spec-impact decisions block progress",
-      "empty-spec-impact decision has been explicitly confirmed",
-      `${COMMAND_PREFIX} review <change-name>`,
-      "proposal review"
-    ]
+    requiredStepAnchors: [...AUTO_GATE_STEP_ANCHORS]
   },
   "strict-spec-bugfix": {
     requiredCommands: {
@@ -35201,38 +34813,7 @@ var CORE_STRICT_SKILL_EXPECTATIONS = {
       verify: `${COMMAND_PREFIX} verify <change-name>`,
       archive: `${COMMAND_PREFIX} archive <change-name>`
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [
-      ".strict-spec-driven/",
-      BUGFIX_KNOWN_BUG_SNIPPET,
-      BUGFIX_REPRODUCE_BEFORE_FIXING_SNIPPET,
-      BUGFIX_REGRESSION_TEST_SNIPPET,
-      BUGFIX_MINIMAL_FIX_SNIPPET,
-      BUGFIX_UNCLEAR_ISSUE_HANDOFF_SNIPPET,
-      delegationDeclaration("requirement-interrogation", "strict-spec-propose"),
-      delegationDeclaration("change-intake-gate", "strict-spec-propose"),
-      delegationDeclaration("spec-artifact-routing", "strict-spec-propose"),
-      delegationDeclaration("delta-artifact-authoring", "strict-spec-propose"),
-      delegationDeclaration("implementation-order", "strict-spec-apply"),
-      delegationDeclaration("lesson-outcome", "strict-spec-review"),
-      PROPOSAL_CHECKPOINT_SNIPPET,
-      PROPOSAL_CHECKPOINT_DOCUMENTATION_FIX_SNIPPET,
-      "direct review",
-      FRESH_CONTEXT_REVIEWER_SNIPPET,
-      FRESH_CONTEXT_REVIEWER_OPTIONAL_SNIPPET,
-      FRESH_CONTEXT_REVIEWER_READ_ONLY_SNIPPET,
-      REVIEW_AUTO_FIX_SNIPPET,
-      REVIEW_POST_FIX_REGRESSION_SNIPPET,
-      REGRESSION_EVIDENCE_CARVE_OUT_SNIPPET,
-      SHARED_SCHEMA_CACHE_ROOT_SNIPPET,
-      SHARED_SCHEMA_FILE_LOOKUP_SNIPPET,
-      SAMPLE_SHOW_LOOKUP_SNIPPET,
-      LOCAL_EXAMPLES_DIRECTORY_SNIPPET
-    ],
-    forbiddenSnippets: [
-      `${COMMAND_PREFIX} review <change-name>`,
-      "proposal review"
-    ]
+    requiredHeadings: ["## Steps", "## Rules"]
   },
   "strict-tech-sync": {
     requiredCommands: {
@@ -35241,51 +34822,27 @@ var CORE_STRICT_SKILL_EXPECTATIONS = {
       "tech-edit": `${COMMAND_PREFIX} tech-edit <standard-id> [--tech-path <path>] --<named-args>`,
       verify: `${COMMAND_PREFIX} verify <change-name>`
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [
-      ".strict-spec-driven/",
-      "active-change sync",
-      "selected change's proposal, design, tasks, questions, delta specs, delta tech",
-      CURRENT_CHANGE_SCOPE_SNIPPET,
-      "explicitly approves both the normative content and its strength",
-      "Get operator confirmation, except at archive time",
-      "explicitly classified as not reusable",
-      "may not be deferred until after its active change is archived",
-      "never edit a live main standard directly",
-      REGRESSION_EVIDENCE_CARVE_OUT_SNIPPET
-    ]
+    requiredHeadings: ["## Steps", "## Rules"]
   },
   "strict-tech-edit": {
     requiredCommands: {
       "tech-edit": `${COMMAND_PREFIX} tech-edit <standard-id> [--tech-path <path>] --<named-args>`,
       "tech-status": `${COMMAND_PREFIX} tech-status`
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [
-      ".strict-spec-driven/tech/",
-      "Never hand-edit main-tech or tech-index YAML"
-    ]
+    requiredHeadings: ["## Steps", "## Rules"]
   },
   "strict-spec-modify": {
     requiredCommands: {
       modify: `${COMMAND_PREFIX} modify [change-name|archive-dir]`,
       verify: `${COMMAND_PREFIX} verify <change-name>`
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [
-      ".strict-spec-driven/",
-      SHARED_SCHEMA_CACHE_ROOT_SNIPPET,
-      SHARED_SCHEMA_FILE_LOOKUP_SNIPPET,
-      SAMPLE_SHOW_LOOKUP_SNIPPET,
-      LOCAL_EXAMPLES_DIRECTORY_SNIPPET
-    ]
+    requiredHeadings: ["## Steps", "## Rules"]
   },
   "strict-spec-ship": {
     requiredCommands: {
       ship: `${COMMAND_PREFIX} ship <change-name>`
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [".strict-spec-driven/"]
+    requiredHeadings: ["## Steps", "## Rules"]
   }
 };
 var ROADMAP_STRICT_SKILL_EXPECTATIONS = {
@@ -35297,16 +34854,7 @@ var ROADMAP_STRICT_SKILL_EXPECTATIONS = {
       "roadmap-status": `${COMMAND_PREFIX} roadmap-status`,
       "roadmap-sync": `${COMMAND_PREFIX} roadmap-sync`
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [
-      ".strict-spec-driven/roadmap/",
-      ROADMAP_GENERATE_MILESTONE_SNIPPET,
-      ROADMAP_PLANNED_CHANGE_CLI_AUTHORING_SNIPPET,
-      ROADMAP_CANONICAL_FILENAME_SNIPPET,
-      ROADMAP_FIX_NAMES_SNIPPET,
-      ROADMAP_PLAN_EXECUTABLE_DETAIL_SNIPPET,
-      ROADMAP_PLAN_REVIEW_SNIPPET
-    ]
+    requiredHeadings: ["## Steps", "## Rules"]
   },
   "strict-roadmap-recommend": {
     requiredCommands: {
@@ -35315,27 +34863,7 @@ var ROADMAP_STRICT_SKILL_EXPECTATIONS = {
       generate: GENERATE_NAMED_ARGS_COMMAND,
       ready: READY_COMMAND
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [
-      ".strict-spec-driven/roadmap/",
-      ROADMAP_CREATE_SNIPPET,
-      ROADMAP_CREATED_CHANGE_NAME_SNIPPET,
-      ROADMAP_CREATE_IN_RECOMMENDING_CALL_SNIPPET,
-      ROADMAP_NO_SECOND_CALL_SNIPPET,
-      ROADMAP_DETAILS_GUIDANCE_SNIPPET,
-      ROADMAP_SPLIT_PLANNED_CHANGE_SNIPPET,
-      ROADMAP_ACTIVE_CONFLICT_SNIPPET,
-      ROADMAP_SCRIPTED_RECOMMEND_SNIPPET,
-      ROADMAP_RECOMMEND_BEFORE_CONTEXT_SNIPPET,
-      ROADMAP_READY_HANDOFF_SNIPPET,
-      ROADMAP_AUTO_POPULATED_HANDOFF_SNIPPET,
-      PROPOSAL_CHECKPOINT_SNIPPET,
-      PROPOSAL_CHECKPOINT_DECISION_READY_SNIPPET,
-      PROPOSAL_CHECKPOINT_DETAIL_CRITERIA_SNIPPET,
-      PROPOSAL_CHECKPOINT_DOCUMENTATION_FIX_SNIPPET,
-      "/strict-spec-auto"
-    ],
-    forbiddenSnippets: ["proposal review", `${COMMAND_PREFIX} propose <change-name>`, ROADMAP_SECOND_CREATING_CALL_SNIPPET]
+    requiredHeadings: ["## Steps", "## Rules"]
   },
   "strict-roadmap-review": {
     requiredCommands: {
@@ -35344,19 +34872,7 @@ var ROADMAP_STRICT_SKILL_EXPECTATIONS = {
       "roadmap-status": `${COMMAND_PREFIX} roadmap-status`,
       "roadmap-sync": `${COMMAND_PREFIX} roadmap-sync`
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [
-      ".strict-spec-driven/roadmap/",
-      ROADMAP_GENERATE_MILESTONE_SNIPPET,
-      ROADMAP_PLANNED_CHANGE_CLI_AUTHORING_SNIPPET,
-      ROADMAP_CANONICAL_FILENAME_SNIPPET,
-      ROADMAP_FIX_NAMES_SNIPPET,
-      ROADMAP_REVIEW_INCOMPLETE_SCOPE_SNIPPET,
-      ROADMAP_REVIEW_DIRECT_FIX_SNIPPET,
-      ROADMAP_REVIEW_DETAIL_ELABORATION_SNIPPET,
-      ROADMAP_REVIEW_INTAKE_ANSWER_SNIPPET,
-      "Never infer review order from the milestone id prefix"
-    ]
+    requiredHeadings: ["## Steps", "## Rules"]
   },
   "strict-roadmap-transition": {
     requiredCommands: {
@@ -35372,33 +34888,7 @@ var ROADMAP_STRICT_SKILL_EXPECTATIONS = {
       "roadmap-sync": `${COMMAND_PREFIX} roadmap-sync`,
       "roadmap-sync-fix-names": `${COMMAND_PREFIX} roadmap-sync --fix-names`
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [
-      ".strict-spec-driven/roadmap/",
-      ROADMAP_SPLIT_PLANNED_CHANGE_SNIPPET,
-      ROADMAP_CANONICAL_FILENAME_SNIPPET,
-      ROADMAP_FIX_NAMES_SNIPPET,
-      ROADMAP_ORDER_SOURCE_SNIPPET,
-      ROADMAP_TRANSITION_EXPLICIT_OPERATION_SNIPPET,
-      ROADMAP_TRANSITION_STOP_WITHOUT_OPERATION_SNIPPET,
-      ROADMAP_TRANSITION_SINGLE_COMMAND_SNIPPET,
-      ROADMAP_TRANSITION_INVERSE_PAIRS_SNIPPET,
-      ROADMAP_TRANSITION_ARCHIVED_FROZEN_SNIPPET,
-      ROADMAP_TRANSITION_PAUSE_SKIP_REASON_SNIPPET,
-      ROADMAP_TRANSITION_RESUME_CLEARS_PAUSE_SNIPPET,
-      ROADMAP_TRANSITION_DEFER_IS_NOT_PAUSE_SNIPPET,
-      ROADMAP_TRANSITION_DEFER_SKIP_REASON_SNIPPET,
-      ROADMAP_TRANSITION_REFINE_ASKS_THE_HUMAN_SNIPPET,
-      "dependency-order concern",
-      ROADMAP_MOVE_ALLOW_COMPLETE_SNIPPET,
-      ROADMAP_MOVE_NO_CHANGE_WRITES_SNIPPET,
-      ROADMAP_TRANSITION_REOPEN_FROZEN_SNIPPET,
-      ROADMAP_TRANSITION_REOPEN_SEEDS_FOLLOW_UP_SNIPPET,
-      ROADMAP_ARCHIVE_DEFAULT_ALL_SNIPPET,
-      ROADMAP_ARCHIVE_COMPLETE_ONLY_SNIPPET,
-      ROADMAP_ARCHIVE_PLANNED_CHANGE_SNIPPET,
-      ROADMAP_TRANSITION_SYNC_INVENTS_NOTHING_SNIPPET
-    ]
+    requiredHeadings: ["## Steps", "## Rules"]
   },
   "strict-roadmap-reorder": {
     requiredCommands: {
@@ -35407,19 +34897,7 @@ var ROADMAP_STRICT_SKILL_EXPECTATIONS = {
       "roadmap-reorder": `${COMMAND_PREFIX} roadmap-reorder <milestone-id> (--before <milestone-id> | --after <milestone-id> | --order <integer>)`,
       "roadmap-renumber": `${COMMAND_PREFIX} roadmap-renumber`
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [
-      ".strict-spec-driven/roadmap/",
-      ROADMAP_SPLIT_PLANNED_CHANGE_SNIPPET,
-      ROADMAP_CANONICAL_FILENAME_SNIPPET,
-      ROADMAP_FIX_NAMES_SNIPPET,
-      ROADMAP_ORDER_SOURCE_SNIPPET,
-      "optional integer `order` field",
-      ROADMAP_REORDER_PLACEMENT_FLAGS_SNIPPET,
-      ROADMAP_REORDER_RENUMBER_FALLBACK_SNIPPET,
-      "dependency-order concern",
-      ROADMAP_REORDER_ARCHIVED_FROZEN_SNIPPET
-    ]
+    requiredHeadings: ["## Steps", "## Rules"]
   }
 };
 var PLANNING_STRICT_SKILL_EXPECTATIONS = {
@@ -35432,59 +34910,27 @@ var PLANNING_STRICT_SKILL_EXPECTATIONS = {
       ready: READY_COMMAND,
       verify: `${COMMAND_PREFIX} verify <change-name>`
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [
-      ".strict-spec-driven/",
-      "proposal.yaml",
-      "questions.yaml",
-      delegationDeclaration("requirement-interrogation", "strict-spec-propose"),
-      delegationDeclaration("scene-first-routing", "strict-spec-propose"),
-      delegationDeclaration("change-intake-gate", "strict-spec-propose"),
-      delegationDeclaration("spec-artifact-routing", "strict-spec-propose"),
-      delegationDeclaration("delta-artifact-authoring", "strict-spec-propose"),
-      delegationDeclaration("task-list-authoring", "strict-spec-propose"),
-      PROPOSAL_CHECKPOINT_SNIPPET,
-      PROPOSAL_CHECKPOINT_DECISION_READY_SNIPPET,
-      PROPOSAL_CHECKPOINT_DETAIL_CRITERIA_SNIPPET,
-      PROPOSAL_CHECKPOINT_DOCUMENTATION_FIX_SNIPPET
-    ],
-    forbiddenSnippets: ["proposal review"]
+    requiredHeadings: ["## Steps", "## Rules"]
   },
   "strict-spec-spec-edit": {
     requiredCommands: {
       "spec-edit": `${COMMAND_PREFIX} spec-edit <spec-id> [--spec-path <path>] --<named-args>`
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [".strict-spec-driven/specs/"]
+    requiredHeadings: ["## Steps", "## Rules"]
   },
   "strict-spec-sync-specs": {
     requiredCommands: {
       "spec-edit": `${COMMAND_PREFIX} spec-edit <spec-id> [--spec-path <path>] --<named-args>`,
       "scene-status": SCENE_STATUS_COMMAND
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [
-      ".strict-spec-driven/specs/",
-      "INDEX.yaml",
-      "A step reported as covered names the requirement that is supposed to describe it",
-      "A project recording no scene produces nothing here"
-    ]
+    requiredHeadings: ["## Steps", "## Rules"]
   },
   "strict-scene-edit": {
     requiredCommands: {
       "scene-edit": `${COMMAND_PREFIX} scene-edit <scene-id>`,
       "scene-status": SCENE_STATUS_COMMAND
     },
-    requiredHeadings: ["## Steps", "## Rules"],
-    requiredSnippets: [
-      ".strict-spec-driven/scenes/",
-      "who acts",
-      "what must already be true",
-      "step by ordered step",
-      "what triggers each exception flow",
-      "Never invent a covering reference to silence a coverage gap",
-      "Never hand-edit scene or scene-index YAML"
-    ]
+    requiredHeadings: ["## Steps", "## Rules"]
   }
 };
 function makeDiagnostic5(code, diagPath, message, expected, actual) {
@@ -35492,24 +34938,7 @@ function makeDiagnostic5(code, diagPath, message, expected, actual) {
 }
 
 // src/skills/content.ts
-function snippetsWaivedByDelegation(content) {
-  const waived = new Set;
-  for (const { obligation } of parseDelegations(content)) {
-    for (const snippet of DELEGABLE_OBLIGATIONS[obligation]?.waivedSnippets ?? [])
-      waived.add(snippet);
-  }
-  return waived;
-}
-function restatementSignals(obligation) {
-  const declared = DELEGABLE_OBLIGATIONS[obligation];
-  if (!declared)
-    return [];
-  if (declared.ownerHeading)
-    return [declared.ownerHeading];
-  if (declared.waivedSnippets.length > 0)
-    return declared.waivedSnippets;
-  return declared.ownerSnippets.map((entry) => entry.snippet);
-}
+var REGISTERED_COMMANDS = new Set(COMMAND_REGISTRATION_ORDER);
 function validateDelegations(skillName, content, skillContents, skillPath, diagnostics) {
   const delegations = parseDelegations(content);
   if (delegations.length === 0) {
@@ -35524,101 +34953,55 @@ function validateDelegations(skillName, content, skillContents, skillPath, diagn
       diagnostics.push(makeDiagnostic5("skill.delegation.obligation.unknown", skillPath, `'${skillName}' delegates '${obligation}', which is not a delegable obligation; declare it in DELEGABLE_OBLIGATIONS in src/skills/model.ts or use one of the recognized ids`, Object.keys(DELEGABLE_OBLIGATIONS).join(", "), obligation));
       continue;
     }
-    for (const signal of restatementSignals(obligation)) {
-      if (!normalizeWhitespace3(content).includes(normalizeWhitespace3(signal)))
-        continue;
-      diagnostics.push(makeDiagnostic5("skill.delegation.restated", skillPath, `'${skillName}' delegates ${declared.element} to '${owner}' and still restates it; delete the restated text from skills/${skillName}/SKILL.md, because the delegation makes '${owner}' the single statement of that procedure`, `no restatement of ${declared.element}`, signal));
+    if (carriesAnchorHeading(content, declared.anchor)) {
+      diagnostics.push(makeDiagnostic5("skill.delegation.restated", skillPath, `'${skillName}' delegates '${obligation}' (${declared.element}) to '${owner}' and still carries its own '## ${declared.anchor}' section; delete that section from skills/${skillName}/SKILL.md, because the delegation makes '${owner}' the single statement of that procedure`, `no '## ${declared.anchor}' section`, `## ${declared.anchor}`));
     }
     const ownerContent = skillContents.get(owner);
     if (ownerContent === undefined) {
-      diagnostics.push(makeDiagnostic5("skill.delegation.owner.missing", skillPath, `'${skillName}' delegates ${declared.element} to '${owner}', which has no package under skills/; name a packaged skill that states it, or state the guidance inline in skills/${skillName}/SKILL.md`, "a skill name with a package under skills/", owner));
+      diagnostics.push(makeDiagnostic5("skill.delegation.owner.missing", skillPath, `'${skillName}' delegates '${obligation}' (${declared.element}) to '${owner}', which has no package under skills/; name a packaged skill that states it, or state the guidance inline in skills/${skillName}/SKILL.md`, "a skill name with a package under skills/", owner));
       continue;
     }
-    const normalizedOwner = normalizeWhitespace3(ownerContent);
-    if (declared.ownerHeading && !ownerContent.includes(declared.ownerHeading)) {
-      diagnostics.push(makeDiagnostic5("skill.delegation.owner.section.missing", skillPath, `'${skillName}' delegates ${declared.element} to '${owner}', which carries no '${declared.ownerHeading}' section; add that section to skills/${owner}/SKILL.md, or state the guidance inline in skills/${skillName}/SKILL.md`, declared.ownerHeading, owner));
-      continue;
-    }
-    for (const { snippet, element } of declared.ownerSnippets) {
-      if (normalizedOwner.includes(normalizeWhitespace3(snippet)))
-        continue;
-      diagnostics.push(makeDiagnostic5("skill.delegation.owner.element.missing", skillPath, `'${skillName}' delegates ${declared.element} to '${owner}', which does not state ${element}; add it to skills/${owner}/SKILL.md, or state the guidance inline in skills/${skillName}/SKILL.md`, snippet, owner));
+    if (!carriesAnchor(ownerContent, declared.anchor)) {
+      diagnostics.push(makeDiagnostic5("skill.delegation.owner.anchor.missing", skillPath, `'${skillName}' delegates '${obligation}' (${declared.element}) to '${owner}', which carries no '${declared.anchor}' section heading or step label; add it to skills/${owner}/SKILL.md, or state the guidance inline in skills/${skillName}/SKILL.md`, declared.anchor, owner));
     }
   }
 }
-function validateRequirementInterrogationGuidance(skillName, content, skillPath, diagnostics) {
-  if (!REQUIREMENT_INTERROGATION_SKILLS.includes(skillName))
+function requireSectionOrDelegation(skillName, governed, content, heading, obligation, code, message, skillPath, diagnostics) {
+  if (!governed.includes(skillName))
     return;
-  if (delegatesObligation(content, "requirement-interrogation"))
+  if (delegatesObligation(content, obligation))
     return;
-  const normalizedContent = content.replace(/\s+/g, " ");
-  if (!content.includes(REQUIREMENT_INTERROGATION_HEADING)) {
-    diagnostics.push(makeDiagnostic5("skill.requirement_interrogation.heading.missing", skillPath, "proposal-oriented strict skills must carry a requirement-interrogation section that runs before the change-intake checklist", REQUIREMENT_INTERROGATION_HEADING));
-  }
-  for (const expectation of REQUIREMENT_INTERROGATION_SNIPPETS) {
-    if (normalizedContent.includes(expectation.snippet.replace(/\s+/g, " ")))
-      continue;
-    diagnostics.push(makeDiagnostic5("skill.requirement_interrogation.guidance.missing", skillPath, `proposal-oriented strict skills must document ${expectation.element}`, expectation.snippet));
-  }
+  if (carriesAnchorHeading(content, heading.replace(/^## /, "")))
+    return;
+  diagnostics.push(makeDiagnostic5(code, skillPath, message, heading));
 }
-function validateReviewIndependenceGuidance(skillName, content, skillPath, diagnostics) {
-  if (!REVIEW_INDEPENDENCE_SKILLS.includes(skillName))
-    return;
-  if (delegatesObligation(content, "review-independence"))
-    return;
-  const section = skillSection(content, REVIEW_INDEPENDENCE_HEADING);
-  if (section === undefined) {
-    diagnostics.push(makeDiagnostic5("skill.review_independence.heading.missing", skillPath, "a strict skill that reviews a change must carry a review-independence section that separates requirement reconstruction from reading the implementation", REVIEW_INDEPENDENCE_HEADING));
-    return;
-  }
-  const normalizedSection = normalizeWhitespace3(section);
-  for (const { snippet, element } of REVIEW_INDEPENDENCE_SNIPPETS) {
-    if (normalizedSection.includes(normalizeWhitespace3(snippet)))
-      continue;
-    diagnostics.push(makeDiagnostic5("skill.review_independence.element.missing", skillPath, `review-independence guidance must state ${element}`, snippet));
-  }
+function validateJudgmentSections(skillName, content, skillPath, diagnostics) {
+  requireSectionOrDelegation(skillName, REQUIREMENT_INTERROGATION_SKILLS, content, REQUIREMENT_INTERROGATION_HEADING, "requirement-interrogation", "skill.requirement_interrogation.heading.missing", "proposal-oriented strict skills must carry a requirement-interrogation section or delegate requirement-interrogation to the skill that owns it", skillPath, diagnostics);
+  requireSectionOrDelegation(skillName, REQUIREMENT_INTERROGATION_SKILLS, content, CHANGE_INTAKE_GATE_HEADING, "change-intake-gate", "skill.change_intake_gate.heading.missing", "proposal-oriented strict skills must carry the change-intake question gate section or delegate change-intake-gate to the skill that owns it", skillPath, diagnostics);
+  requireSectionOrDelegation(skillName, REVIEW_INDEPENDENCE_SKILLS, content, REVIEW_INDEPENDENCE_HEADING, "review-independence", "skill.review_independence.heading.missing", "a strict skill that reviews a change must carry a review-independence section or delegate review-independence to the skill that owns it", skillPath, diagnostics);
+  requireSectionOrDelegation(skillName, SCENE_FIRST_ROUTING_SKILLS, content, SCENE_FIRST_ROUTING_HEADING, "scene-first-routing", "skill.scene_first_routing.heading.missing", "a strict skill that starts a change must carry the scene-first requirement-routing section or delegate scene-first-routing to the skill that owns it", skillPath, diagnostics);
 }
-function validateTaskOrderGuidance(skillName, content, skillPath, diagnostics) {
-  const normalizedContent = content.replace(/\s+/g, " ");
-  if (skillName === TASK_ORDER_APPLY_SKILL) {
-    for (const expectation of TASK_ORDER_APPLY_SNIPPETS) {
-      if (normalizedContent.includes(expectation.snippet.replace(/\s+/g, " ")))
-        continue;
-      diagnostics.push(makeDiagnostic5("skill.task_order.apply_guidance.missing", skillPath, `the apply skill must document ${expectation.element}`, expectation.snippet));
-    }
-    return;
-  }
+function validateTaskListAuthoring(content, commands, skillPath, diagnostics) {
   if (!directsTaskListAuthoring(content))
     return;
   if (delegatesObligation(content, "task-list-authoring"))
     return;
-  for (const expectation of TASK_ORDER_PLACEMENT_SNIPPETS) {
-    if (normalizedContent.includes(expectation.snippet.replace(/\s+/g, " ")))
-      continue;
-    diagnostics.push(makeDiagnostic5("skill.task_order.placement_guidance.missing", skillPath, `a skill that directs change task-list authoring must document ${expectation.element}`, expectation.snippet));
-  }
+  const mapsGenerate = Object.values(commands).some((value) => commandNameOf(value) === "generate");
+  if (mapsGenerate)
+    return;
+  diagnostics.push(makeDiagnostic5("skill.task_order.generate_mapping.missing", `${skillPath}#commands`, "a skill that directs change task-list authoring must map the generate command or delegate task-list-authoring to the skill that owns it", `${COMMAND_PREFIX} generate <change-name> tasks --<named-args>`));
 }
 function requiresExistingStrictWorkflowState(skillName) {
   return hasStrictSkillNamePrefix(skillName) && skillName !== "strict-spec-init";
 }
-function validateStrictWorkflowStateGuidance(skillName, content, commands, skillPath, diagnostics) {
+function validateStrictWorkflowStateGuidance(skillName, commands, skillPath, diagnostics) {
   if (!requiresExistingStrictWorkflowState(skillName))
     return;
-  const normalizedContent = content.replace(/\s+/g, " ");
   const checkWorkflowStateCommand = commands["check-workflow-state"];
   if (!checkWorkflowStateCommand) {
     diagnostics.push(makeDiagnostic5("skill.strict_workflow.check_command.missing", `${skillPath}#commands.check-workflow-state`, "non-init strict skills must expose the scripted strict workflow state check command", CHECK_WORKFLOW_STATE_COMMAND));
   } else if (!checkWorkflowStateCommand.includes(CHECK_WORKFLOW_STATE_COMMAND)) {
     diagnostics.push(makeDiagnostic5("skill.strict_workflow.check_command.invalid", `${skillPath}#commands.check-workflow-state`, "non-init strict skills must run the scripted strict workflow state check command before workflow work", CHECK_WORKFLOW_STATE_COMMAND, checkWorkflowStateCommand));
-  }
-  for (const snippet of [
-    STRICT_WORKFLOW_EXISTENCE_STEP_SNIPPET,
-    STRICT_WORKFLOW_INIT_GUIDANCE_SNIPPET,
-    STRICT_WORKFLOW_NO_INIT_SNIPPET
-  ]) {
-    if (normalizedContent.includes(snippet.replace(/\s+/g, " ")))
-      continue;
-    diagnostics.push(makeDiagnostic5("skill.strict_workflow.precheck.missing", skillPath, "non-init strict skills must check for existing .strict-spec-driven/ state before any other step and stop with init guidance when it is missing", snippet));
   }
   if (commands.init) {
     diagnostics.push(makeDiagnostic5("skill.strict_workflow.init_command.forbidden", `${skillPath}#commands.init`, "non-init strict skills must not declare the bundled init command as a fallback", "no init command entry", commands.init));
@@ -35628,27 +35011,18 @@ function validateSkillContentAgainstExpectation(skillName, content, commands, sk
   const expectation = expectationMap[skillName];
   if (!expectation)
     return;
-  const normalizedContent = content.replace(/\s+/g, " ");
   if (content.includes(GENERIC_COMMAND_PLACEHOLDER)) {
     diagnostics.push(makeDiagnostic5(`${diagnosticPrefix}.placeholder_command`, skillPath, `${label} must replace the generic placeholder command mapping with explicit commands`, "explicit command mapping", GENERIC_COMMAND_PLACEHOLDER));
   }
   for (const heading of expectation.requiredHeadings) {
-    if (!content.includes(heading)) {
+    if (!carriesAnchorHeading(content, heading.replace(/^## /, ""))) {
       diagnostics.push(makeDiagnostic5(`${diagnosticPrefix}.required_heading.missing`, skillPath, `${label} is missing required section heading '${heading}'`, heading));
     }
   }
-  const waived = snippetsWaivedByDelegation(content);
-  for (const snippet of expectation.requiredSnippets) {
-    if (waived.has(snippet))
+  for (const anchor of expectation.requiredStepAnchors ?? []) {
+    if (carriesAnchor(content, anchor))
       continue;
-    if (!normalizedContent.includes(snippet.replace(/\s+/g, " "))) {
-      diagnostics.push(makeDiagnostic5(`${diagnosticPrefix}.required_snippet.missing`, skillPath, `${label} must reference '${snippet}'`, snippet));
-    }
-  }
-  for (const snippet of expectation.forbiddenSnippets ?? []) {
-    if (normalizedContent.includes(snippet.replace(/\s+/g, " "))) {
-      diagnostics.push(makeDiagnostic5(`${diagnosticPrefix}.forbidden_snippet.present`, skillPath, `${label} contains misleading prompt text '${snippet}'`, "prompt text aligned with implemented CLI behavior", snippet));
-    }
+    diagnostics.push(makeDiagnostic5(`${diagnosticPrefix}.required_step.missing`, skillPath, `${label} is missing required step '${anchor}'`, `a numbered step labelled **${anchor}**`));
   }
   for (const [commandName, expectedValue] of Object.entries(expectation.requiredCommands)) {
     const actualValue = commands[commandName];
@@ -35696,11 +35070,10 @@ function validatePreferredHumanLanguageGuidance(content, skillPath, diagnostics)
     diagnostics.push(makeDiagnostic5("skill.preferred_human_language.section.missing", skillPath, "every bundled strict skill must carry a preferred human language section", PREFERRED_HUMAN_LANGUAGE_HEADING));
     return;
   }
-  const normalizedSection = normalizeWhitespace3(section).toLowerCase();
-  for (const { snippet, element } of PREFERRED_HUMAN_LANGUAGE_SNIPPETS) {
-    if (normalizedSection.includes(normalizeWhitespace3(snippet).toLowerCase()))
+  for (const identifier of PREFERRED_HUMAN_LANGUAGE_IDENTIFIERS) {
+    if (section.includes(identifier))
       continue;
-    diagnostics.push(makeDiagnostic5("skill.preferred_human_language.element.missing", skillPath, `preferred human language guidance must name ${element}`, snippet));
+    diagnostics.push(makeDiagnostic5("skill.preferred_human_language.element.missing", skillPath, `preferred human language guidance must name ${identifier}`, identifier));
   }
   const body = section.slice(PREFERRED_HUMAN_LANGUAGE_HEADING.length);
   const sentenceCount = countProseSentences(body);
@@ -35708,31 +35081,7 @@ function validatePreferredHumanLanguageGuidance(content, skillPath, diagnostics)
     diagnostics.push(makeDiagnostic5("skill.preferred_human_language.not_single_sentence", skillPath, "preferred human language guidance must be stated as a single sentence, not a restated paragraph; fold any skill-specific rider into that sentence", "1 sentence", `${sentenceCount} sentences`));
   }
 }
-function skillSections(content) {
-  const sections = [];
-  const pattern = /^## .*$/gm;
-  const headings = [...content.matchAll(pattern)];
-  const preamble = content.slice(0, headings[0]?.index ?? content.length);
-  if (preamble.trim().length > 0)
-    sections.push({ heading: "the opening prose", body: preamble });
-  for (const [index, match] of headings.entries()) {
-    const start = match.index;
-    const end = index + 1 < headings.length ? headings[index + 1]?.index : content.length;
-    sections.push({ heading: match[0].trim(), body: content.slice(start, end) });
-  }
-  return sections;
-}
-function validateWorkflowStateGuidanceIsNotRestated(content, skillPath, diagnostics) {
-  const sections = skillSections(content).filter((section) => section.heading !== SKILL_COMMANDS_HEADING);
-  for (const { snippet, element } of STRICT_WORKFLOW_SHARED_ELEMENTS) {
-    const normalizedSnippet = normalizeWhitespace3(snippet);
-    const statingSections = sections.filter((section) => normalizeWhitespace3(section.body).includes(normalizedSnippet)).map((section) => section.heading);
-    if (statingSections.length < 2)
-      continue;
-    diagnostics.push(makeDiagnostic5("skill.strict_workflow.precondition.restated", skillPath, `${statingSections.join(" and ")} both state ${element}; delete every copy but one rather than shortening it, keeping a Prerequisites section only for a precondition specific to this skill`, `${element} stated once`, statingSections.join(", ")));
-  }
-}
-function validateAuthoringProtocolPointer(skillName, content, commands, skillPath, diagnostics) {
+function validateAuthoringProtocolPointer(content, skillPath, diagnostics) {
   if (!isMutationCapableSkill(content))
     return;
   const section = authoringProtocolSection(content);
@@ -35744,25 +35093,10 @@ function validateAuthoringProtocolPointer(skillName, content, commands, skillPat
   if (!normalized.includes(AUTHORING_PROTOCOL_POINTER_COMMAND)) {
     diagnostics.push(makeDiagnostic5("skill.authoring_protocol.pointer.missing", skillPath, "mutation-capable skill must name the command that renders the live authoring protocol", `${AUTHORING_PROTOCOL_POINTER_COMMAND} <artifact-kind>`));
   }
-  const { artifactKinds, validationCommandByKind, mutatingOwnerCommands } = loadPolicyRegistry();
+  const { artifactKinds } = loadPolicyRegistry();
   const namedKinds = [...artifactKinds].filter((kind) => normalized.includes(`\`${kind}\``));
   if (namedKinds.length === 0) {
     diagnostics.push(makeDiagnostic5("skill.authoring_protocol.artifact_kind.missing", skillPath, "mutation-capable skill must name the artifact kinds it writes, so the pointer command can be run for them", "an artifact kind registered in inventory/yaml-mutation-surfaces.yaml"));
-  } else {
-    const declaredValidationCommands = Object.values(commands).map(commandNameOf).filter((name) => name !== undefined && !mutatingOwnerCommands.has(name));
-    const acceptedCommands = new Set(declaredValidationCommands);
-    for (const kind of namedKinds) {
-      const command = validationCommandByKind.get(kind);
-      if (command !== undefined)
-        acceptedCommands.add(command);
-    }
-    const namesAValidationCommand = [...acceptedCommands].some((command) => normalized.includes(`${COMMAND_PREFIX} ${command}`));
-    if (!namesAValidationCommand) {
-      diagnostics.push(makeDiagnostic5("skill.authoring_protocol.validation_command.missing", skillPath, "mutation-capable skill must name the validation command it runs after writing an artifact kind it names", [...acceptedCommands].map((command) => `${COMMAND_PREFIX} ${command}`).join(" or ")));
-    }
-  }
-  if (!normalized.includes(normalizeWhitespace3(YAML_AUTHORING_PROTOCOL_BOUNDARY.statement))) {
-    diagnostics.push(makeDiagnostic5("skill.authoring_protocol.boundary.missing", skillPath, "mutation-capable skill must restate the no-fallback boundary verbatim, because it is the one instruction that must be read before any command runs", YAML_AUTHORING_PROTOCOL_BOUNDARY.statement));
   }
   for (const step of YAML_AUTHORING_PROTOCOL_STEPS) {
     if (!normalized.includes(normalizeWhitespace3(step.title)))
@@ -35853,19 +35187,22 @@ function validateCommandSection(skillName, content, skillPath, diagnostics) {
     const commandSuffix = trimmedValue.slice(COMMAND_PREFIX.length).trim();
     if (commandSuffix.length === 0 || commandSuffix === "<command>" || value.includes(GENERIC_COMMAND_PLACEHOLDER)) {
       diagnostics.push(makeDiagnostic5("skill.commands_section.command.placeholder", `${skillPath}#commands.${name}`, "command entries must replace the generic strict CLI placeholder with an explicit subcommand and parameters", `${COMMAND_PREFIX} <explicit-subcommand>`, value));
+      continue;
+    }
+    const subcommand = commandNameOf(trimmedValue);
+    if (subcommand !== undefined && !REGISTERED_COMMANDS.has(subcommand)) {
+      diagnostics.push(makeDiagnostic5("skill.commands_section.command.unregistered", `${skillPath}#commands.${name}`, `command mapping '${name}' invokes '${subcommand}', which is not a registered strict CLI subcommand`, "a subcommand listed by strict-spec-cli --help", subcommand));
     }
   }
   validateCoreSkillContent(skillName, content, normalizedCommands, skillPath, diagnostics);
   validateRoadmapSkillContent(skillName, content, normalizedCommands, skillPath, diagnostics);
   validatePlanningSkillContent(skillName, content, normalizedCommands, skillPath, diagnostics);
-  validateStrictWorkflowStateGuidance(skillName, content, normalizedCommands, skillPath, diagnostics);
+  validateStrictWorkflowStateGuidance(skillName, normalizedCommands, skillPath, diagnostics);
   validatePreferredHumanLanguageGuidance(content, skillPath, diagnostics);
-  validateWorkflowStateGuidanceIsNotRestated(content, skillPath, diagnostics);
-  validateRequirementInterrogationGuidance(skillName, content, skillPath, diagnostics);
-  validateReviewIndependenceGuidance(skillName, content, skillPath, diagnostics);
-  validateTaskOrderGuidance(skillName, content, skillPath, diagnostics);
+  validateJudgmentSections(skillName, content, skillPath, diagnostics);
+  validateTaskListAuthoring(content, normalizedCommands, skillPath, diagnostics);
   validateCliOnlyYamlPolicy(skillName, content, normalizedCommands, skillPath, diagnostics);
-  validateAuthoringProtocolPointer(skillName, content, normalizedCommands, skillPath, diagnostics);
+  validateAuthoringProtocolPointer(content, skillPath, diagnostics);
 }
 function validateSkillReferences(content, packagedSkillNames, skillPath, diagnostics) {
   for (const { name, line } of findUnpackagedSkillReferences(content, packagedSkillNames)) {

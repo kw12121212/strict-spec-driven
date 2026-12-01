@@ -6,7 +6,7 @@ separate from `test/fixtures/policy-skills/`, whose packages exist one per
 CLI-only YAML policy category and are registered as mutation surfaces; the
 packages here instruct no YAML write at all, because the defects they carry are
 about how guidance names skills, how it words a handoff to one, which agent it
-addresses, and how often it states a shared instruction.
+addresses, and whether a delegation resolves to its owner's anchor.
 
 One of them carries its defect inside the frontmatter description rather than in
 the body, written as a folded scalar so the control run can drop the offending

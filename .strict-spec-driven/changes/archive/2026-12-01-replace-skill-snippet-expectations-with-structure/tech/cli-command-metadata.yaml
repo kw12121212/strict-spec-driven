@@ -1,0 +1,41 @@
+schema: strict-spec-driven/delta-tech/v1
+schema_version: 1
+artifact_type: delta_tech
+schema_file: templates/strict-spec-driven/schemas/delta-tech.yaml
+target_standard: cli-command-metadata
+operations:
+  ADDED: {}
+  MODIFIED:
+    skill-packages-are-static-protocol-surfaces:
+      strength: MUST
+      statement: A bundled skill package that directs a CLI-owned YAML mutation is an AI-facing protocol surface that cannot render the protocol module at load time, so it MUST name the artifact kinds it writes and the 'strict-spec-cli yaml-authoring-protocol <artifact-kind>' command, and direct running that command before the first mutation; the command renders the ordered steps, the bound owning, schema, example, and validation commands, and the no-fallback boundary. The skill MUST NOT restate the ordered step titles, and an automated check MUST fail when a mutation-capable skill omits the pointer command or its artifact kind, or restates a step title.
+      rationale: Restating the boundary verbatim and the validation command in every skill kept about four lines of copied text in 23 skills that the pointed-at command already prints bound to the artifact kind; directing the agent to run the command before its first mutation delivers the boundary at the moment it matters, so the copy added length without adding reach.
+      enforcement:
+        method: test
+        detail: src/skills/content.ts derives the governed set from the mutation inventory, requires the pointer command and at least one inventoried artifact kind in the authoring section, and reports any restated step title read from src/yaml-authoring-protocol.ts; test/suites/entrypoint-and-skills.ts drives each diagnostic through a negative case.
+    delegating-skills-do-not-restate-the-delegated-procedure:
+      strength: MUST
+      statement: A bundled skill that delegates a lifecycle phase to the skill that owns it MUST NOT also restate that phase's procedure. The delegation MUST name the owning skill in a form the packaged-skill reference check already recognizes, and the shipped skill validation command MUST fail, naming the delegating skill, the delegated obligation, and the owning skill, when the delegating skill carries the obligation's anchor as its own level-two section; a prose-level restatement under another heading is a review finding. The rule's subject is the delegating skill only, and content the delegating skill states that its owning skill does not state is an increment rather than a restatement and MUST be retained.
+      rationale: One statement per procedure keeps copies from drifting apart; detecting a duplicated section by its anchor is structural and survives rewording, while prose-level duplication cannot be matched without pinning the very wording the skill-validation-is-structural rule frees.
+      enforcement:
+        method: test
+        detail: The shipped skill validation command resolves each declared delegation against the owner's anchor and reports skill.delegation.restated when the delegating skill carries that anchor as a level-two heading; the governed set is derived by scanning the bundled skills.
+      examples:
+        good:
+          - strict-spec-auto declares requirement-interrogation as owned by strict-spec-propose and invokes it from its interrogation step without a section of its own.
+        bad:
+          - strict-spec-auto declares requirement-interrogation as owned by strict-spec-propose and also carries a '## Requirement Interrogation' section.
+      exceptions:
+        - A skill that owns and performs a phase itself declares no delegation for it and is outside the rule.
+    delegable-obligation-checks-accept-a-delegation:
+      strength: MUST
+      statement: A per-skill content check that governs an obligation the delegation registry declares delegable MUST accept a declared delegation as satisfying it once the delegation resolves to the owner's anchor, excusing the delegating skill from carrying the section inline. The requirement the check enforces MUST carry the same two branches, so the contract and the check agree on what satisfies the obligation.
+      rationale: A check without the delegation escape fails a delegating skill for not restating the procedure that the no-restatement rule forbids it to restate.
+      enforcement:
+        method: review
+        detail: Review confirms each section-or-delegation check returns early on a parsed delegation and that its requirement states both branches.
+  REMOVED:
+    skill-guidance-states-each-shared-instruction-once:
+      reason: Detecting a repeated instruction required matching the instruction's exact prose, which skill-validation-is-structural in skill-guidance-authoring retires; single statement of shared procedures is carried by skill-procedure-is-stated-once (review) and by the delegation anchor check.
+    shared-guidance-phrases-have-one-constant:
+      reason: validate-skills no longer requires any guidance phrase, so there are no shared phrase constants left to declare once; FRESH_CONTEXT_REVIEWER_SNIPPET and the expectation lists it served were deleted.

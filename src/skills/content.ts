@@ -1,4 +1,5 @@
 import { formatYamlParseSummary, getYamlDiagnosticDetails, getYamlParseDetails, parseYamlDocument } from "../yaml.js";
+import { COMMAND_REGISTRATION_ORDER } from "../cli/registry.js";
 import { findHarnessMechanismHandoffs, findNamedAiProducts } from "./handoff.js";
 import { findUnpackagedSkillReferences } from "./references.js";
 import {
@@ -8,17 +9,17 @@ import {
   loadPolicyRegistry,
   scanTextForPolicyViolations,
 } from "../cli-only-yaml-policy.js";
-import {
-  YAML_AUTHORING_PROTOCOL_BOUNDARY,
-  YAML_AUTHORING_PROTOCOL_STEPS,
-} from "../yaml-authoring-protocol.js";
+import { YAML_AUTHORING_PROTOCOL_STEPS } from "../yaml-authoring-protocol.js";
 import {
   AUTHORING_PROTOCOL_POINTER_COMMAND,
+  CHANGE_INTAKE_GATE_HEADING,
   COMMAND_PREFIX,
   CORE_STRICT_SKILL_EXPECTATIONS,
   CHECK_WORKFLOW_STATE_COMMAND,
   DELEGABLE_OBLIGATIONS,
   DELEGATED_PROCEDURES_HEADING,
+  carriesAnchor,
+  carriesAnchorHeading,
   delegatesObligation,
   parseDelegations,
   GENERIC_COMMAND_PLACEHOLDER,
@@ -26,63 +27,32 @@ import {
   PLANNING_STRICT_SKILL_EXPECTATIONS,
   ROADMAP_STRICT_SKILL_EXPECTATIONS,
   PREFERRED_HUMAN_LANGUAGE_HEADING,
-  PREFERRED_HUMAN_LANGUAGE_SNIPPETS,
+  PREFERRED_HUMAN_LANGUAGE_IDENTIFIERS,
   REQUIREMENT_INTERROGATION_HEADING,
   REQUIREMENT_INTERROGATION_SKILLS,
-  REQUIREMENT_INTERROGATION_SNIPPETS,
   REVIEW_INDEPENDENCE_HEADING,
   REVIEW_INDEPENDENCE_SKILLS,
-  REVIEW_INDEPENDENCE_SNIPPETS,
-  SKILL_COMMANDS_HEADING,
-  STRICT_WORKFLOW_SHARED_ELEMENTS,
+  SCENE_FIRST_ROUTING_HEADING,
+  SCENE_FIRST_ROUTING_SKILLS,
   directsTaskListAuthoring,
-  TASK_ORDER_APPLY_SKILL,
-  TASK_ORDER_APPLY_SNIPPETS,
-  TASK_ORDER_PLACEMENT_SNIPPETS,
-  STRICT_WORKFLOW_EXISTENCE_STEP_SNIPPET,
-  STRICT_WORKFLOW_INIT_GUIDANCE_SNIPPET,
-  STRICT_WORKFLOW_NO_INIT_SNIPPET,
   makeDiagnostic,
   type SkillContentExpectation,
   type SkillPackagingDiagnostic,
 } from "./model.js";
 
-/** The delegating skill's own required snippets that its declared delegations cover. */
-function snippetsWaivedByDelegation(content: string): ReadonlySet<string> {
-  const waived = new Set<string>();
-  for (const { obligation } of parseDelegations(content)) {
-    for (const snippet of DELEGABLE_OBLIGATIONS[obligation]?.waivedSnippets ?? []) waived.add(snippet);
-  }
-  return waived;
-}
-
-/**
- * The text whose presence in a delegating skill means it restated the procedure it delegated.
- *
- * A section-shaped obligation is signalled by its heading, because a skill that kept the heading kept
- * the section under it. Otherwise the signal is the wording the delegating skill used to carry —
- * distinctive prose rather than a command name, since a command name also occurs wherever the skill
- * merely invokes that command, which would report a restatement for a skill that only delegates.
- */
-function restatementSignals(obligation: string): readonly string[] {
-  const declared = DELEGABLE_OBLIGATIONS[obligation];
-  if (!declared) return [];
-  if (declared.ownerHeading) return [declared.ownerHeading];
-  if (declared.waivedSnippets.length > 0) return declared.waivedSnippets;
-  return declared.ownerSnippets.map((entry) => entry.snippet);
-}
+const REGISTERED_COMMANDS: ReadonlySet<string> = new Set(COMMAND_REGISTRATION_ORDER);
 
 /**
  * Resolves every declared delegation against the skill named as owner.
  *
- * The obligation is checked against the owner's own wording rather than the delegating skill's,
- * because the two legitimately differ: the same archive obligation reads "explicitly classify" where
- * a skill orchestrates it and "explicitly classifies" where a skill performs it. Comparing literals
- * would reject a covered delegation and leave editing the owning skill as the only fix.
+ * Resolution is by anchor, not wording: the owner must carry the obligation's anchor as a level-two
+ * heading or a bold numbered-step label, so the owner may rephrase the procedure freely while a
+ * deleted or renamed section still breaks every delegation that relied on it. A delegating skill
+ * that carries the anchor as its own level-two heading states the procedure a second time and is
+ * reported; naming the same step label is not, because invoking a procedure is not restating it.
  *
  * Scope comes from the skills themselves — every delegation any package declares is resolved — so a
- * delegation added later is checked without updating a list. Matching collapses whitespace on both
- * sides so a line-wrapped occurrence in either skill still counts as stated.
+ * delegation added later is checked without updating a list.
  */
 export function validateDelegations(
   skillName: string,
@@ -121,15 +91,14 @@ export function validateDelegations(
       continue;
     }
 
-    for (const signal of restatementSignals(obligation)) {
-      if (!normalizeWhitespace(content).includes(normalizeWhitespace(signal))) continue;
+    if (carriesAnchorHeading(content, declared.anchor)) {
       diagnostics.push(
         makeDiagnostic(
           "skill.delegation.restated",
           skillPath,
-          `'${skillName}' delegates ${declared.element} to '${owner}' and still restates it; delete the restated text from skills/${skillName}/SKILL.md, because the delegation makes '${owner}' the single statement of that procedure`,
-          `no restatement of ${declared.element}`,
-          signal,
+          `'${skillName}' delegates '${obligation}' (${declared.element}) to '${owner}' and still carries its own '## ${declared.anchor}' section; delete that section from skills/${skillName}/SKILL.md, because the delegation makes '${owner}' the single statement of that procedure`,
+          `no '## ${declared.anchor}' section`,
+          `## ${declared.anchor}`,
         ),
       );
     }
@@ -140,7 +109,7 @@ export function validateDelegations(
         makeDiagnostic(
           "skill.delegation.owner.missing",
           skillPath,
-          `'${skillName}' delegates ${declared.element} to '${owner}', which has no package under skills/; name a packaged skill that states it, or state the guidance inline in skills/${skillName}/SKILL.md`,
+          `'${skillName}' delegates '${obligation}' (${declared.element}) to '${owner}', which has no package under skills/; name a packaged skill that states it, or state the guidance inline in skills/${skillName}/SKILL.md`,
           "a skill name with a package under skills/",
           owner,
         ),
@@ -148,165 +117,100 @@ export function validateDelegations(
       continue;
     }
 
-    const normalizedOwner = normalizeWhitespace(ownerContent);
-    if (declared.ownerHeading && !ownerContent.includes(declared.ownerHeading)) {
+    if (!carriesAnchor(ownerContent, declared.anchor)) {
       diagnostics.push(
         makeDiagnostic(
-          "skill.delegation.owner.section.missing",
+          "skill.delegation.owner.anchor.missing",
           skillPath,
-          `'${skillName}' delegates ${declared.element} to '${owner}', which carries no '${declared.ownerHeading}' section; add that section to skills/${owner}/SKILL.md, or state the guidance inline in skills/${skillName}/SKILL.md`,
-          declared.ownerHeading,
-          owner,
-        ),
-      );
-      continue;
-    }
-
-    for (const { snippet, element } of declared.ownerSnippets) {
-      if (normalizedOwner.includes(normalizeWhitespace(snippet))) continue;
-      diagnostics.push(
-        makeDiagnostic(
-          "skill.delegation.owner.element.missing",
-          skillPath,
-          `'${skillName}' delegates ${declared.element} to '${owner}', which does not state ${element}; add it to skills/${owner}/SKILL.md, or state the guidance inline in skills/${skillName}/SKILL.md`,
-          snippet,
+          `'${skillName}' delegates '${obligation}' (${declared.element}) to '${owner}', which carries no '${declared.anchor}' section heading or step label; add it to skills/${owner}/SKILL.md, or state the guidance inline in skills/${skillName}/SKILL.md`,
+          declared.anchor,
           owner,
         ),
       );
     }
-  }
-}
-
-function validateRequirementInterrogationGuidance(
-  skillName: string,
-  content: string,
-  skillPath: string,
-  diagnostics: SkillPackagingDiagnostic[],
-): void {
-  if (!(REQUIREMENT_INTERROGATION_SKILLS as readonly string[]).includes(skillName)) return;
-  if (delegatesObligation(content, "requirement-interrogation")) return;
-  const normalizedContent = content.replace(/\s+/g, " ");
-
-  if (!content.includes(REQUIREMENT_INTERROGATION_HEADING)) {
-    diagnostics.push(
-      makeDiagnostic(
-        "skill.requirement_interrogation.heading.missing",
-        skillPath,
-        "proposal-oriented strict skills must carry a requirement-interrogation section that runs before the change-intake checklist",
-        REQUIREMENT_INTERROGATION_HEADING,
-      ),
-    );
-  }
-
-  for (const expectation of REQUIREMENT_INTERROGATION_SNIPPETS) {
-    if (normalizedContent.includes(expectation.snippet.replace(/\s+/g, " "))) continue;
-    diagnostics.push(
-      makeDiagnostic(
-        "skill.requirement_interrogation.guidance.missing",
-        skillPath,
-        `proposal-oriented strict skills must document ${expectation.element}`,
-        expectation.snippet,
-      ),
-    );
   }
 }
 
 /**
- * Requires the review-independence contract in every skill that reviews a change it implemented.
+ * Requires a governed skill to carry a section or delegate the obligation that owns it.
  *
- * The governed set is the explicit `REVIEW_INDEPENDENCE_SKILLS` list rather than a scan for
- * review-shaped content, because this check's own subject is text the same change inserts: a scope
- * derived from the guidance would read what it put there, and deleting the section from a skill
- * would drop that skill out of scope instead of failing it. Whitespace is collapsed before matching
- * so a line-wrapped phrase still counts as stated — the negative-case probe therefore has to remove
- * every occurrence counted in normalized text, not every literal one.
+ * The escape fires only on a parsed delegation declaration, so a skill cannot reach it by wording
+ * alone, and the delegation itself is resolved separately against the owner's anchor.
  */
-function validateReviewIndependenceGuidance(
+function requireSectionOrDelegation(
+  skillName: string,
+  governed: readonly string[],
+  content: string,
+  heading: string,
+  obligation: string,
+  code: string,
+  message: string,
+  skillPath: string,
+  diagnostics: SkillPackagingDiagnostic[],
+): void {
+  if (!governed.includes(skillName)) return;
+  if (delegatesObligation(content, obligation)) return;
+  if (carriesAnchorHeading(content, heading.replace(/^## /, ""))) return;
+  diagnostics.push(makeDiagnostic(code, skillPath, message, heading));
+}
+
+function validateJudgmentSections(
   skillName: string,
   content: string,
   skillPath: string,
   diagnostics: SkillPackagingDiagnostic[],
 ): void {
-  if (!(REVIEW_INDEPENDENCE_SKILLS as readonly string[]).includes(skillName)) return;
-  if (delegatesObligation(content, "review-independence")) return;
-
-  const section = skillSection(content, REVIEW_INDEPENDENCE_HEADING);
-  if (section === undefined) {
-    diagnostics.push(
-      makeDiagnostic(
-        "skill.review_independence.heading.missing",
-        skillPath,
-        "a strict skill that reviews a change must carry a review-independence section that separates requirement reconstruction from reading the implementation",
-        REVIEW_INDEPENDENCE_HEADING,
-      ),
-    );
-    return;
-  }
-
-  const normalizedSection = normalizeWhitespace(section);
-  for (const { snippet, element } of REVIEW_INDEPENDENCE_SNIPPETS) {
-    if (normalizedSection.includes(normalizeWhitespace(snippet))) continue;
-    diagnostics.push(
-      makeDiagnostic(
-        "skill.review_independence.element.missing",
-        skillPath,
-        `review-independence guidance must state ${element}`,
-        snippet,
-      ),
-    );
-  }
+  requireSectionOrDelegation(
+    skillName, REQUIREMENT_INTERROGATION_SKILLS, content, REQUIREMENT_INTERROGATION_HEADING,
+    "requirement-interrogation", "skill.requirement_interrogation.heading.missing",
+    "proposal-oriented strict skills must carry a requirement-interrogation section or delegate requirement-interrogation to the skill that owns it",
+    skillPath, diagnostics,
+  );
+  requireSectionOrDelegation(
+    skillName, REQUIREMENT_INTERROGATION_SKILLS, content, CHANGE_INTAKE_GATE_HEADING,
+    "change-intake-gate", "skill.change_intake_gate.heading.missing",
+    "proposal-oriented strict skills must carry the change-intake question gate section or delegate change-intake-gate to the skill that owns it",
+    skillPath, diagnostics,
+  );
+  requireSectionOrDelegation(
+    skillName, REVIEW_INDEPENDENCE_SKILLS, content, REVIEW_INDEPENDENCE_HEADING,
+    "review-independence", "skill.review_independence.heading.missing",
+    "a strict skill that reviews a change must carry a review-independence section or delegate review-independence to the skill that owns it",
+    skillPath, diagnostics,
+  );
+  requireSectionOrDelegation(
+    skillName, SCENE_FIRST_ROUTING_SKILLS, content, SCENE_FIRST_ROUTING_HEADING,
+    "scene-first-routing", "skill.scene_first_routing.heading.missing",
+    "a strict skill that starts a change must carry the scene-first requirement-routing section or delegate scene-first-routing to the skill that owns it",
+    skillPath, diagnostics,
+  );
 }
 
 /**
- * Requires task-ordering guidance in every skill that directs task-list authoring, and the
- * out-of-order completion guidance in the apply skill.
+ * Requires every skill that directs task-list authoring either to map the generate command it
+ * authors tasks through or to delegate task-list authoring to the skill that owns it.
  *
  * The governed set is discovered by scanning content for task-authoring usage rather than read
  * from a list, so adding a task-authoring skill cannot silently skip the requirement.
- *
- * A skill that delegates task-list authoring is excused, on the same terms as the interrogation and
- * review-independence escapes: the delegation names the owner as the single statement of the
- * procedure, and the delegation-target check separately confirms that owner states the placement
- * guidance, so requiring the delegating skill to restate it would contradict the no-restatement
- * rule. The escape fires only on a parsed declaration, so a skill cannot reach it by wording alone.
  */
-function validateTaskOrderGuidance(
-  skillName: string,
+function validateTaskListAuthoring(
   content: string,
+  commands: Record<string, string>,
   skillPath: string,
   diagnostics: SkillPackagingDiagnostic[],
 ): void {
-  const normalizedContent = content.replace(/\s+/g, " ");
-
-  if (skillName === TASK_ORDER_APPLY_SKILL) {
-    for (const expectation of TASK_ORDER_APPLY_SNIPPETS) {
-      if (normalizedContent.includes(expectation.snippet.replace(/\s+/g, " "))) continue;
-      diagnostics.push(
-        makeDiagnostic(
-          "skill.task_order.apply_guidance.missing",
-          skillPath,
-          `the apply skill must document ${expectation.element}`,
-          expectation.snippet,
-        ),
-      );
-    }
-    return;
-  }
-
   if (!directsTaskListAuthoring(content)) return;
   if (delegatesObligation(content, "task-list-authoring")) return;
-
-  for (const expectation of TASK_ORDER_PLACEMENT_SNIPPETS) {
-    if (normalizedContent.includes(expectation.snippet.replace(/\s+/g, " "))) continue;
-    diagnostics.push(
-      makeDiagnostic(
-        "skill.task_order.placement_guidance.missing",
-        skillPath,
-        `a skill that directs change task-list authoring must document ${expectation.element}`,
-        expectation.snippet,
-      ),
-    );
-  }
+  const mapsGenerate = Object.values(commands).some((value) => commandNameOf(value) === "generate");
+  if (mapsGenerate) return;
+  diagnostics.push(
+    makeDiagnostic(
+      "skill.task_order.generate_mapping.missing",
+      `${skillPath}#commands`,
+      "a skill that directs change task-list authoring must map the generate command or delegate task-list-authoring to the skill that owns it",
+      `${COMMAND_PREFIX} generate <change-name> tasks --<named-args>`,
+    ),
+  );
 }
 
 function requiresExistingStrictWorkflowState(skillName: string): boolean {
@@ -315,13 +219,11 @@ function requiresExistingStrictWorkflowState(skillName: string): boolean {
 
 function validateStrictWorkflowStateGuidance(
   skillName: string,
-  content: string,
   commands: Record<string, string>,
   skillPath: string,
   diagnostics: SkillPackagingDiagnostic[],
 ): void {
   if (!requiresExistingStrictWorkflowState(skillName)) return;
-  const normalizedContent = content.replace(/\s+/g, " ");
 
   const checkWorkflowStateCommand = commands["check-workflow-state"];
   if (!checkWorkflowStateCommand) {
@@ -341,22 +243,6 @@ function validateStrictWorkflowStateGuidance(
         "non-init strict skills must run the scripted strict workflow state check command before workflow work",
         CHECK_WORKFLOW_STATE_COMMAND,
         checkWorkflowStateCommand,
-      ),
-    );
-  }
-
-  for (const snippet of [
-    STRICT_WORKFLOW_EXISTENCE_STEP_SNIPPET,
-    STRICT_WORKFLOW_INIT_GUIDANCE_SNIPPET,
-    STRICT_WORKFLOW_NO_INIT_SNIPPET,
-  ]) {
-    if (normalizedContent.includes(snippet.replace(/\s+/g, " "))) continue;
-    diagnostics.push(
-      makeDiagnostic(
-        "skill.strict_workflow.precheck.missing",
-        skillPath,
-        "non-init strict skills must check for existing .strict-spec-driven/ state before any other step and stop with init guidance when it is missing",
-        snippet,
       ),
     );
   }
@@ -386,7 +272,6 @@ function validateSkillContentAgainstExpectation(
 ): void {
   const expectation = expectationMap[skillName];
   if (!expectation) return;
-  const normalizedContent = content.replace(/\s+/g, " ");
 
   if (content.includes(GENERIC_COMMAND_PLACEHOLDER)) {
     diagnostics.push(
@@ -401,7 +286,7 @@ function validateSkillContentAgainstExpectation(
   }
 
   for (const heading of expectation.requiredHeadings) {
-    if (!content.includes(heading)) {
+    if (!carriesAnchorHeading(content, heading.replace(/^## /, ""))) {
       diagnostics.push(
         makeDiagnostic(
           `${diagnosticPrefix}.required_heading.missing`,
@@ -413,33 +298,16 @@ function validateSkillContentAgainstExpectation(
     }
   }
 
-  const waived = snippetsWaivedByDelegation(content);
-  for (const snippet of expectation.requiredSnippets) {
-    if (waived.has(snippet)) continue;
-    if (!normalizedContent.includes(snippet.replace(/\s+/g, " "))) {
-      diagnostics.push(
-        makeDiagnostic(
-          `${diagnosticPrefix}.required_snippet.missing`,
-          skillPath,
-          `${label} must reference '${snippet}'`,
-          snippet,
-        ),
-      );
-    }
-  }
-
-  for (const snippet of expectation.forbiddenSnippets ?? []) {
-    if (normalizedContent.includes(snippet.replace(/\s+/g, " "))) {
-      diagnostics.push(
-        makeDiagnostic(
-          `${diagnosticPrefix}.forbidden_snippet.present`,
-          skillPath,
-          `${label} contains misleading prompt text '${snippet}'`,
-          "prompt text aligned with implemented CLI behavior",
-          snippet,
-        ),
-      );
-    }
+  for (const anchor of expectation.requiredStepAnchors ?? []) {
+    if (carriesAnchor(content, anchor)) continue;
+    diagnostics.push(
+      makeDiagnostic(
+        `${diagnosticPrefix}.required_step.missing`,
+        skillPath,
+        `${label} is missing required step '${anchor}'`,
+        `a numbered step labelled **${anchor}**`,
+      ),
+    );
   }
 
   for (const [commandName, expectedValue] of Object.entries(expectation.requiredCommands)) {
@@ -569,11 +437,10 @@ function countProseSentences(text: string): number {
 }
 
 /**
- * Requires every bundled skill to carry the preferred-human-language guidance as one sentence.
- *
- * The elements come from the typed model rather than from the guidance text, so a skill cannot
- * satisfy the check with the very paragraph it governs, and the sentence bound is what stops the
- * collapsed form from growing back into the nine-line copy this check replaced.
+ * Requires every bundled skill to carry the preferred-human-language guidance as one sentence that
+ * names the config file and its field. Those two are identifiers, so the sentence around them is
+ * free to change, and the sentence bound is what stops the guidance from growing back into a
+ * paragraph copied into every skill.
  */
 function validatePreferredHumanLanguageGuidance(
   content: string,
@@ -593,17 +460,14 @@ function validatePreferredHumanLanguageGuidance(
     return;
   }
 
-  // Matched case-insensitively because these elements are phrases rather than identifiers, and
-  // whether one opens a sentence is a wording choice the skill is free to make.
-  const normalizedSection = normalizeWhitespace(section).toLowerCase();
-  for (const { snippet, element } of PREFERRED_HUMAN_LANGUAGE_SNIPPETS) {
-    if (normalizedSection.includes(normalizeWhitespace(snippet).toLowerCase())) continue;
+  for (const identifier of PREFERRED_HUMAN_LANGUAGE_IDENTIFIERS) {
+    if (section.includes(identifier)) continue;
     diagnostics.push(
       makeDiagnostic(
         "skill.preferred_human_language.element.missing",
         skillPath,
-        `preferred human language guidance must name ${element}`,
-        snippet,
+        `preferred human language guidance must name ${identifier}`,
+        identifier,
       ),
     );
   }
@@ -624,85 +488,16 @@ function validatePreferredHumanLanguageGuidance(
 }
 
 /**
- * Splits a skill file into its level-two sections, keyed by heading line.
- *
- * The split is by heading rather than by a named lookup because the repetition rule is about any
- * two sections, so the check cannot know in advance which pair holds the duplicate.
- */
-function skillSections(content: string): Array<{ heading: string; body: string }> {
-  const sections: Array<{ heading: string; body: string }> = [];
-  const pattern = /^## .*$/gm;
-  const headings = [...content.matchAll(pattern)];
-  // The text before the first heading is a section for this purpose: an instruction stated once in
-  // the opening prose and once under a heading is stated twice, and a split that dropped the
-  // preamble would call that file compliant.
-  const preamble = content.slice(0, headings[0]?.index ?? content.length);
-  if (preamble.trim().length > 0) sections.push({ heading: "the opening prose", body: preamble });
-  for (const [index, match] of headings.entries()) {
-    const start = match.index as number;
-    const end = index + 1 < headings.length ? (headings[index + 1]?.index as number) : content.length;
-    sections.push({ heading: match[0].trim(), body: content.slice(start, end) });
-  }
-  return sections;
-}
-
-/**
- * Rejects a skill that states shared workflow-state guidance in more than one of its sections.
- *
- * The rule is about repetition, not placement. A second copy of an instruction is a copy no check
- * reads, free to drift from the enforced one — which is the state 35 of 37 skills were in while
- * `validateStrictWorkflowStateGuidance` read only the Steps form. Keying the comparison to a named
- * Prerequisites section reproduced that defect one level up: it left a duplicate between any other
- * pair of sections exactly as invisible as the original duplicate was, while the spec requirement
- * and the technical rule both state the constraint as at most once per file. Stating the guidance
- * once satisfies this check whichever section holds it, so the committed policy fixtures that carry
- * it only under Prerequisites stay compliant. The commands block is excluded from the comparison
- * because it is the declared command source every skill keeps by design, not a restatement.
- *
- * The match tokens stay the two prose sentences of `STRICT_WORKFLOW_SHARED_ELEMENTS`: a command
- * name occurs wherever a skill merely references that command, so matching on one would report a
- * skill that states the instruction exactly once.
- */
-function validateWorkflowStateGuidanceIsNotRestated(
-  content: string,
-  skillPath: string,
-  diagnostics: SkillPackagingDiagnostic[],
-): void {
-  const sections = skillSections(content).filter((section) => section.heading !== SKILL_COMMANDS_HEADING);
-
-  for (const { snippet, element } of STRICT_WORKFLOW_SHARED_ELEMENTS) {
-    const normalizedSnippet = normalizeWhitespace(snippet);
-    const statingSections = sections
-      .filter((section) => normalizeWhitespace(section.body).includes(normalizedSnippet))
-      .map((section) => section.heading);
-    if (statingSections.length < 2) continue;
-    diagnostics.push(
-      makeDiagnostic(
-        "skill.strict_workflow.precondition.restated",
-        skillPath,
-        `${statingSections.join(" and ")} both state ${element}; delete every copy but one rather than shortening it, keeping a Prerequisites section only for a precondition specific to this skill`,
-        `${element} stated once`,
-        statingSections.join(", "),
-      ),
-    );
-  }
-}
-
-/**
  * Requires a mutation-capable skill to point at the protocol rather than restate it.
  *
- * A skill is static text an agent reads before it runs anything, so the pointer command and the
- * no-fallback boundary are what make the protocol reachable at all; the ordered steps are not
- * restated because the pointed-at command renders them bound to the artifact kind, current in a way
- * a copy cannot be. Scope and the expected values both come from sources independent of the
- * guidance text — the mutation inventory and the typed protocol module — so this check cannot be
- * satisfied by the very text it governs, and rewording a step in the module cannot silently make a
- * skill non-compliant.
+ * The pointed-at command renders the ordered steps, the validation command, and the no-fallback
+ * boundary bound to the artifact kind, so the skill needs only to name the command and the kinds it
+ * writes; restating a step is reported because a copy goes stale while the command stays current.
+ * Scope comes from the mutation inventory rather than from the guidance text, so this check cannot
+ * be satisfied by deleting the very text it governs.
  */
 function validateAuthoringProtocolPointer(
-  skillName: string,
   content: string,
-  commands: Record<string, string>,
   skillPath: string,
   diagnostics: SkillPackagingDiagnostic[],
 ): void {
@@ -734,7 +529,7 @@ function validateAuthoringProtocolPointer(
     );
   }
 
-  const { artifactKinds, validationCommandByKind, mutatingOwnerCommands } = loadPolicyRegistry();
+  const { artifactKinds } = loadPolicyRegistry();
   const namedKinds = [...artifactKinds].filter((kind) => normalized.includes(`\`${kind}\``));
   if (namedKinds.length === 0) {
     diagnostics.push(
@@ -743,44 +538,6 @@ function validateAuthoringProtocolPointer(
         skillPath,
         "mutation-capable skill must name the artifact kinds it writes, so the pointer command can be run for them",
         "an artifact kind registered in inventory/yaml-mutation-surfaces.yaml",
-      ),
-    );
-  } else {
-    // A skill may write several kinds whose declared validation commands differ, so one per kind is
-    // not required. The family default is accepted, and so is a non-mutating command the skill
-    // itself declares: a family records one validation command, but a skill that edits an artifact
-    // outside a change validates it differently from one that edits it inside a change, and the
-    // skill's own command mapping is the accurate source for which of the two it is.
-    const declaredValidationCommands = Object.values(commands)
-      .map(commandNameOf)
-      .filter((name): name is string => name !== undefined && !mutatingOwnerCommands.has(name));
-    const acceptedCommands = new Set<string>(declaredValidationCommands);
-    for (const kind of namedKinds) {
-      const command = validationCommandByKind.get(kind);
-      if (command !== undefined) acceptedCommands.add(command);
-    }
-    const namesAValidationCommand = [...acceptedCommands].some((command) =>
-      normalized.includes(`${COMMAND_PREFIX} ${command}`),
-    );
-    if (!namesAValidationCommand) {
-      diagnostics.push(
-        makeDiagnostic(
-          "skill.authoring_protocol.validation_command.missing",
-          skillPath,
-          "mutation-capable skill must name the validation command it runs after writing an artifact kind it names",
-          [...acceptedCommands].map((command) => `${COMMAND_PREFIX} ${command}`).join(" or "),
-        ),
-      );
-    }
-  }
-
-  if (!normalized.includes(normalizeWhitespace(YAML_AUTHORING_PROTOCOL_BOUNDARY.statement))) {
-    diagnostics.push(
-      makeDiagnostic(
-        "skill.authoring_protocol.boundary.missing",
-        skillPath,
-        "mutation-capable skill must restate the no-fallback boundary verbatim, because it is the one instruction that must be read before any command runs",
-        YAML_AUTHORING_PROTOCOL_BOUNDARY.statement,
       ),
     );
   }
@@ -998,20 +755,32 @@ export function validateCommandSection(
           value,
         ),
       );
+      continue;
+    }
+
+    const subcommand = commandNameOf(trimmedValue);
+    if (subcommand !== undefined && !REGISTERED_COMMANDS.has(subcommand)) {
+      diagnostics.push(
+        makeDiagnostic(
+          "skill.commands_section.command.unregistered",
+          `${skillPath}#commands.${name}`,
+          `command mapping '${name}' invokes '${subcommand}', which is not a registered strict CLI subcommand`,
+          "a subcommand listed by strict-spec-cli --help",
+          subcommand,
+        ),
+      );
     }
   }
 
   validateCoreSkillContent(skillName, content, normalizedCommands, skillPath, diagnostics);
   validateRoadmapSkillContent(skillName, content, normalizedCommands, skillPath, diagnostics);
   validatePlanningSkillContent(skillName, content, normalizedCommands, skillPath, diagnostics);
-  validateStrictWorkflowStateGuidance(skillName, content, normalizedCommands, skillPath, diagnostics);
+  validateStrictWorkflowStateGuidance(skillName, normalizedCommands, skillPath, diagnostics);
   validatePreferredHumanLanguageGuidance(content, skillPath, diagnostics);
-  validateWorkflowStateGuidanceIsNotRestated(content, skillPath, diagnostics);
-  validateRequirementInterrogationGuidance(skillName, content, skillPath, diagnostics);
-  validateReviewIndependenceGuidance(skillName, content, skillPath, diagnostics);
-  validateTaskOrderGuidance(skillName, content, skillPath, diagnostics);
+  validateJudgmentSections(skillName, content, skillPath, diagnostics);
+  validateTaskListAuthoring(content, normalizedCommands, skillPath, diagnostics);
   validateCliOnlyYamlPolicy(skillName, content, normalizedCommands, skillPath, diagnostics);
-  validateAuthoringProtocolPointer(skillName, content, normalizedCommands, skillPath, diagnostics);
+  validateAuthoringProtocolPointer(content, skillPath, diagnostics);
 }
 
 /**

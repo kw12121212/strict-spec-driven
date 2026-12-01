@@ -1,0 +1,19 @@
+schema: strict-spec-driven/lesson/v1
+schema_version: 1
+artifact_type: lesson
+schema_file: templates/strict-spec-driven/schemas/lesson.yaml
+lesson:
+  id: a-pgrep-f-wait-loop-matches-its-own-command-line-f44751
+  title: A pgrep -f wait loop matches its own command line and never exits
+category: tooling
+status: active
+created_at: '2026-12-01T04:23:16.876Z'
+updated_at: '2026-12-01T04:23:16.876Z'
+context: Agents waited for a background coverage-gate run with shell loops such as while pgrep -f coverage-gate.ts; do sleep 5; done.
+observation: pgrep -f matches against full command lines, and the waiting shell's own command line contains the pattern, so the loop saw itself as the running process and spun forever after the gate had finished; three such watchers ran for over half an hour and had to be stopped.
+takeaway: Run the regression in the foreground with a long timeout and read its exit status, or wait on a marker the run itself writes (an EXIT= line in its own log); never wait on pgrep -f with a pattern that appears in the waiting command.
+applies_when: Waiting for a long-running test, build, or coverage command started in the background.
+occurrences:
+  - origin: rewrite-execution-family-skills
+    date: '2026-12-01'
+    evidence: Background shell tasks bibih0w7a, bn4uay5by, and bkbrtx0fl looped on pgrep -f coverage-gate.ts while /tmp/gate.log already showed the completed PASS line; they were stopped with TaskStop.

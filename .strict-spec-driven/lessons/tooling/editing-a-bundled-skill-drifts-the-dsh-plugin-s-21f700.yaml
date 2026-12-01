@@ -1,0 +1,19 @@
+schema: strict-spec-driven/lesson/v1
+schema_version: 1
+artifact_type: lesson
+schema_file: templates/strict-spec-driven/schemas/lesson.yaml
+lesson:
+  id: editing-a-bundled-skill-drifts-the-dsh-plugin-s-21f700
+  title: Editing a bundled skill drifts the dsh plugin's packaged skill copy
+category: tooling
+status: active
+created_at: '2026-12-01T02:32:39.835Z'
+updated_at: '2026-12-01T02:32:39.835Z'
+context: A change collapsed two sections in every skills/*/SKILL.md and reran the full suite.
+observation: The dsh plugin suite failed with drifted-bundle because plugins/dsh-strict-spec/dist carries its own copy of every bundled skill and of the CLI bundle, and the root bun run build does not regenerate it; the suite compares that copy against the source and rejects any difference.
+takeaway: After editing any skills/*/SKILL.md or CLI source, run bun run build inside plugins/dsh-strict-spec as well as at the root before running the suite, and review the regenerated plugin dist as part of the change.
+applies_when: A change edits skills/*/SKILL.md or src/ and the repository still ships plugins/dsh-strict-spec with a packaged dist copy.
+occurrences:
+  - origin: replace-skill-snippet-expectations-with-structure
+    date: '2026-12-01'
+    evidence: test/suites/dsh-plugin.ts reported drifted-bundle until plugins/dsh-strict-spec was rebuilt, which rewrote dist/skills/*/SKILL.md and dist/cli/strict-spec-cli.js.

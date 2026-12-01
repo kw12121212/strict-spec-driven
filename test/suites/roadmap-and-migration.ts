@@ -4450,8 +4450,8 @@ try {
     "placeholder roadmap skill reports missing roadmap workflow heading diagnostic",
   );
   context.assert(
-    invalidRoadmapSkillResult.diagnostics.some((diagnostic) => diagnostic.code === "skill.roadmap.required_snippet.missing"),
-    "placeholder roadmap skill reports missing strict roadmap artifact reference diagnostic",
+    invalidRoadmapSkillResult.diagnostics.some((diagnostic) => diagnostic.code === "skill.roadmap.command.missing"),
+    "placeholder roadmap skill reports a missing required roadmap command mapping diagnostic",
   );
 } finally {
   rmSync(invalidRoadmapSkillRoot, { recursive: true, force: true });
@@ -4540,51 +4540,6 @@ try {
     ),
     "roadmap skill validation requires the roadmap-recommend command mapping",
   );
-  context.assert(
-    invalidRoadmapRecommendSkillResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.roadmap.required_snippet.missing"
-        && diagnostic.path === "skills/strict-roadmap-recommend/SKILL.md"
-        && diagnostic.expected === "treat the command's selected planned change as authoritative",
-    ),
-    "roadmap skill validation requires authoritative scripted recommendation guidance",
-  );
-  context.assert(
-    invalidRoadmapRecommendSkillResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.roadmap.required_snippet.missing"
-        && diagnostic.path === "skills/strict-roadmap-recommend/SKILL.md"
-        && diagnostic.expected === "Use `ready` as the proposal handoff validation",
-    ),
-    "roadmap skill validation requires ready-only handoff guidance",
-  );
-  context.assert(
-    invalidRoadmapRecommendSkillResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.roadmap.required_snippet.missing"
-        && diagnostic.path === "skills/strict-roadmap-recommend/SKILL.md"
-        && diagnostic.expected === "proposal checkpoint",
-    ),
-    "roadmap skill validation requires proposal checkpoint guidance",
-  );
-  context.assert(
-    invalidRoadmapRecommendSkillResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.roadmap.required_snippet.missing"
-        && diagnostic.path === "skills/strict-roadmap-recommend/SKILL.md"
-        && diagnostic.expected === "decision-ready detail",
-    ),
-    "roadmap skill validation requires decision-ready checkpoint detail guidance",
-  );
-  context.assert(
-    invalidRoadmapRecommendSkillResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.roadmap.required_snippet.missing"
-        && diagnostic.path === "skills/strict-roadmap-recommend/SKILL.md"
-        && diagnostic.expected === "scope, unchanged behavior, design decisions, task coverage, unresolved-question impact, delta spec scenarios, and delta tech use when applicable",
-    ),
-    "roadmap skill validation requires concrete checkpoint criteria guidance",
-  );
 } finally {
   rmSync(invalidRoadmapRecommendSkillRoot, { recursive: true, force: true });
 }
@@ -4652,34 +4607,17 @@ try {
   );
 
   const invalidRoadmapDetailsSkillResult = skillValidationModule.validateStrictSkillPackaging(invalidRoadmapDetailsSkillRoot);
-  context.assert(!invalidRoadmapDetailsSkillResult.valid, "strict skill validation fails when roadmap recommend guidance omits details handling");
-  context.assert(
-    invalidRoadmapDetailsSkillResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.roadmap.required_snippet.missing"
-        && diagnostic.path === "skills/strict-roadmap-recommend/SKILL.md"
-        && diagnostic.expected === "`details` field",
-    ),
-    "roadmap skill validation requires details guidance for proposal handoff",
-  );
-  context.assert(
-    invalidRoadmapDetailsSkillResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.roadmap.required_snippet.missing"
-        && diagnostic.path === "skills/strict-roadmap-recommend/SKILL.md"
-        && diagnostic.expected === "standalone planned-change",
-    ),
-    "roadmap skill validation requires split planned-change handoff guidance",
-  );
-  context.assert(
-    invalidRoadmapDetailsSkillResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.roadmap.required_snippet.missing"
-        && diagnostic.path === "skills/strict-roadmap-recommend/SKILL.md"
-        && diagnostic.expected === "active strict change conflicts",
-    ),
-    "roadmap skill validation requires active conflict handoff guidance",
-  );
+  context.assert(!invalidRoadmapDetailsSkillResult.valid, "strict skill validation fails when roadmap recommend omits required command mappings");
+  for (const commandKey of ["roadmap-recommend", "generate", "ready"]) {
+    context.assert(
+      invalidRoadmapDetailsSkillResult.diagnostics.some(
+        (diagnostic) =>
+          diagnostic.code === "skill.roadmap.command.missing"
+          && diagnostic.path === `skills/strict-roadmap-recommend/SKILL.md#commands.${commandKey}`,
+      ),
+      `roadmap recommend skill validation requires the ${commandKey} command mapping`,
+    );
+  }
 } finally {
   rmSync(invalidRoadmapDetailsSkillRoot, { recursive: true, force: true });
 }
@@ -4747,8 +4685,8 @@ try {
     "placeholder planning skill reports missing planning workflow heading diagnostic",
   );
   context.assert(
-    invalidPlanningSkillResult.diagnostics.some((diagnostic) => diagnostic.code === "skill.planning.required_snippet.missing"),
-    "placeholder planning skill reports missing strict planning artifact reference diagnostic",
+    invalidPlanningSkillResult.diagnostics.some((diagnostic) => diagnostic.code === "skill.planning.command.missing"),
+    "placeholder planning skill reports a missing required planning command mapping diagnostic",
   );
 } finally {
   rmSync(invalidPlanningSkillRoot, { recursive: true, force: true });

@@ -1,0 +1,16 @@
+schema: strict-spec-driven/planned-change/v1
+schema_version: 1
+artifact_type: planned_change
+schema_file: ../../templates/strict-spec-driven/schemas/planned-change.yaml
+planned_change:
+  id: measure-and-document-streamlined-skills
+  milestone: streamline-skill-guidance
+status: complete
+summary: Measure the final bundled skill text against the 2500-line total and 250-line per-skill budget, and update README, ROADMAP_GUIDE, and ROADMAP_QUICKSTART in both languages to describe only the checkpoints the rewritten skills still perform.
+details: Record the before measurement (25 skills, 5100 lines from cat skills/*/SKILL.md) and the after measurement in the change. If the total exceeds 2500, record the measurement and the judgment guidance that justified it instead of trimming to fit, following the precedent of skill-surface-consolidation. Confirm validate-skills reports skillCount 25, marketplaceCount 25, and zero diagnostics, the cli-only-yaml-policy maintenance check reports no new violations, and bun scripts/coverage-gate.ts --threshold 78 passes.
+depends_on:
+  - fold-auto-skill-checkpoints
+  - rewrite-proposal-family-skills
+  - rewrite-execution-family-skills
+  - rewrite-roadmap-family-skills
+  - rewrite-artifact-maintenance-skills

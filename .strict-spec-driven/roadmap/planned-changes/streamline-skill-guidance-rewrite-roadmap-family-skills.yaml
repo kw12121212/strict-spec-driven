@@ -1,0 +1,12 @@
+schema: strict-spec-driven/planned-change/v1
+schema_version: 1
+artifact_type: planned_change
+schema_file: ../../templates/strict-spec-driven/schemas/planned-change.yaml
+planned_change:
+  id: rewrite-roadmap-family-skills
+  milestone: streamline-skill-guidance
+status: complete
+summary: Rewrite strict-roadmap-plan, strict-roadmap-recommend, strict-roadmap-review, strict-roadmap-transition, and strict-roadmap-reorder into goal, constraint, and exit-criteria guidance within the 250-line per-skill budget.
+details: 'These five skills total 1194 lines today. Keep the judgment rules a model cannot derive from CLI help: one milestone owns each planned change, the ten-planned-change cap and split decision, deferral only for an unmatured precondition, explicit operation selection in the transition skill, and stopping for product, dependency, or prioritization decisions that belong to the user. Satisfy the cli-roadmap-validation-and-skill-smoke-coverage requirement in specs/cli/foundation.yaml through the structural checks rather than prose snippets.'
+depends_on:
+  - replace-skill-snippet-expectations-with-structure

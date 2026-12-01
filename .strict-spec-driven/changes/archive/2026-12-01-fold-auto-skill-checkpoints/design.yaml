@@ -1,0 +1,23 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: fold-auto-skill-checkpoints
+approach:
+  - Merge strict-spec-auto steps by phase (reset, interrogate, propose-or-resume, implement-test-clean, verify, review, archive), keeping every delegated procedure invoked at the step that needs it and every blocking gate as its own step.
+  - Guard the three blocking gates structurally with requiredStepAnchors on the strict-spec-auto expectation, matched by the same carriesAnchor helper delegation resolution uses.
+decisions:
+  no-scene-applies:
+    decision: Author no delta scene.
+    rationale: The change restructures skill guidance and a validation check; no actor-facing flow changes.
+  tech-sync-stays-at-archive:
+    decision: Keep the technical-standard checkpoint inside the archive step rather than moving it into review.
+    rationale: cli-archive-runs-current-change-tech-sync requires the sync to complete immediately before the raw archive command; review only reports the recommendation the sync later applies.
+  anchors-not-commands:
+    decision: Guard the gates with step anchors rather than with more command mappings.
+    rationale: The complete regression command is project-configured and has no fixed CLI mapping, so only a step anchor can keep the regression gate visible; verify and archive keep their command mappings as well.
+alternatives:
+  - option: Drop the lesson outcome declaration from auto
+    reason: The lesson-outcome-gate intake recommendation keeps it as one required closing line, and the lesson store has no other input path during automatic runs.
+risks:
+  - Removing the auto pins from the regression suite leaves auto's remaining guidance obligations verified only by review.

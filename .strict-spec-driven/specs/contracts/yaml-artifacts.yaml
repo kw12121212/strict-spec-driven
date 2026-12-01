@@ -1101,16 +1101,16 @@ requirements:
         - THEN: the prompt requires a roadmap planning review for placeholders, overbroad milestones, unclear dependencies, unverifiable done criteria, weak planned-change detail, and current roadmap diagnostics before reporting completion
   skill-check-workflow-state-command-references:
     strength: MUST
-    statement: Skill command reference blocks and strict skill packaging validation MUST require the check-workflow-state command as a full node invocation so agents can execute it directly before workflow work.
+    statement: Skill command mapping blocks MUST declare the check-workflow-state command as the PATH-resolved strict-spec-cli check-workflow-state invocation so agents can execute it directly before workflow work, and strict skill packaging validation MUST require that mapping in every strict skill except strict-spec-init.
     scenarios:
       check-workflow-state-reference-is-copyable:
         - GIVEN: a bundled strict workflow skill documents a check-workflow-state command reference
         - WHEN: an agent reads that command reference before starting workflow work
-        - THEN: the command text includes the full node {{SKILL_DIR}}/scripts/strict-spec-driven.js check-workflow-state invocation
-      check-workflow-state-validation-expects-full-command:
-        - GIVEN: skill packaging validation checks strict workflow precheck guidance
-        - WHEN: the precheck snippet is validated for a non-init strict skill
-        - THEN: the expected snippet includes the full node {{SKILL_DIR}}/scripts/strict-spec-driven.js check-workflow-state invocation
+        - THEN: the command text is the strict-spec-cli check-workflow-state invocation
+      check-workflow-state-validation-expects-the-mapping:
+        - GIVEN: a non-init strict skill whose command mapping omits check-workflow-state or maps it to another command
+        - WHEN: skill packaging validation runs
+        - THEN: the command exits non-zero with a diagnostic naming the skill path and the expected strict-spec-cli check-workflow-state mapping
   proposal-generating-skills-run-proposal-checkpoint:
     strength: MUST
     statement: Proposal-generating and proposal-handoff skills MUST guide agents to run a proposal checkpoint over generated planning artifacts after population and before ready/verify validation, ready handoff, auto implementation, or handoff to another strict workflow skill so semantic quality issues and insufficient change-document detail are corrected without naming the planning-stage gate a review.
@@ -1253,7 +1253,7 @@ requirements:
         - AND: the referenced sample is parseable as YAML and identifies the schema or artifact type it demonstrates
   proposal-skills-change-intake-question-gate:
     strength: MUST
-    statement: Proposal-oriented skill guidance MUST run a required evidence-backed change-intake pass before implementation or proposal handoff, answer recoverable checklist items from project evidence, write missing required answers to questions.yaml.open with stable language-neutral ids and preferred_human_language human-facing text, stop while open questions remain, and resolve answered items into questions.yaml.resolved before implementation continues. A skill MAY satisfy this either by stating that guidance itself or by declaring a checked delegation to the skill that owns it; a delegation is accepted only when the delegation-target check confirms the named owning skill itself states every element, and delegation does not remove the obligation that the gate runs.
+    statement: Proposal-oriented skill guidance MUST run a required evidence-backed change-intake pass before implementation or proposal handoff, answer recoverable checklist items from project evidence, write missing required answers to questions.yaml.open with stable language-neutral ids and preferred_human_language human-facing text, stop while open questions remain, and resolve answered items into questions.yaml.resolved before implementation continues. A skill MAY satisfy this either by stating that guidance itself or by declaring a delegation of change-intake-gate to the skill that owns it; a delegation is accepted only when the owning skill carries the Change Intake Question Gate section, and delegation does not remove the obligation that the gate runs.
     scenarios:
       proposal-skills-answer-before-asking:
         - GIVEN: a standalone, automatic, bugfix, or brainstorm proposal skill has enough request or repository evidence to answer a required intake checklist item
@@ -1264,7 +1264,7 @@ requirements:
         - WHEN: the skill records the missing answer
         - THEN: the guidance tells the agent to write it to questions.yaml.open with context, impact, and a recommendation or options, and to stop before implementation until it is resolved
       delegating-skill-reaches-the-gate-through-its-owner:
-        - GIVEN: a proposal-oriented skill states no change-intake gate of its own and declares that the gate is owned by a skill whose guidance states every element
+        - GIVEN: a proposal-oriented skill states no change-intake gate of its own and declares that the gate is owned by a skill carrying the Change Intake Question Gate section
         - WHEN: an agent follows the delegating skill toward implementation handoff
         - THEN: the agent reaches the same gate through the named owning skill, and the delegating skill is not required to restate it
       undelegated-omission-remains-a-defect:

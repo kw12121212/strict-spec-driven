@@ -1,0 +1,34 @@
+schema: strict-spec-driven/task-list/v2
+schema_version: 2
+artifact_type: task_list
+schema_file: templates/strict-spec-driven/schemas/task-list.yaml
+change: rewrite-proposal-family-skills
+sections:
+  Implementation:
+    rewrite-proposal-skills:
+      text: Rewrite the four proposal-family skills to goal, constraint, and exit-criteria guidance within budget, keeping structure, anchors, and spec obligations.
+      status: complete
+    replace-proposal-pins:
+      text: Replace regression-suite pins on the rewritten skills' prose with structural or identifier-level assertions and rebuild the dsh plugin dist.
+      status: complete
+  Testing:
+    lint:
+      text: Type-check the sources.
+      status: complete
+      command: bun run lint
+    build-and-validate-skills:
+      text: Build and validate the bundled skills.
+      status: complete
+      command: bun run build && strict-spec-cli validate-skills
+    full-regression:
+      text: Run the complete project regression with the coverage gate.
+      status: complete
+      command: bun scripts/coverage-gate.ts --threshold 78
+  Verification:
+    verify-change:
+      text: Run strict verification for the change.
+      status: complete
+      command: strict-spec-cli verify rewrite-proposal-family-skills
+testing_gates:
+  validation_task: build-and-validate-skills
+  unit_test_task: full-regression

@@ -1,0 +1,33 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: replace-skill-snippet-expectations-with-structure
+  status: proposed
+summary:
+  what:
+    - 'Replace the literal-prose snippet expectations that validate-skills enforces with structural checks: required command mappings, required section headings, delegation targets that resolve to a declared section heading in the owning skill, the authoring-protocol pointer with artifact kinds, and a new check that every command mapping names a registered strict CLI subcommand.'
+    - Revise the main-spec requirements that pin skill wording so each states a guidance obligation verified by structure and review rather than by literal text matching, and remove the requirements whose only content was literal-wording validation already covered by another guidance requirement.
+    - Record the skill authoring style as a new technical standard and collapse the per-skill Preferred Human Language and CLI-Only YAML Authoring Protocol boilerplate to the shortest form the revised checks accept.
+  why:
+    - validate-skills pins verbatim skill prose through about 2300 lines of snippet expectations in src/skills/model.ts and src/skills/content.ts, so every skill must keep wording a current model does not need, and the later skill rewrites in the streamline-skill-guidance milestone cannot proceed while any rewritten sentence fails validation.
+scope:
+  in:
+    - 'src/skills/model.ts and src/skills/content.ts: delete requiredSnippets, forbiddenSnippets, ownerSnippets, waivedSnippets and every *_SNIPPETS constant; give every delegable obligation an owner section heading; add a registered-subcommand check for command mappings.'
+    - Delta specs for specs/cli/foundation.yaml and specs/contracts/yaml-artifacts.yaml modifying or removing the requirements that pin skill wording, plus two added requirements for the structural contract and registered-command mappings.
+    - A delta tech artifact creating the skill-authoring standard.
+    - 'Minimal skill text edits the structural checks require: new owner section headings for delegated procedures, a review-independence delegation in strict-spec-bugfix, and the collapsed Preferred Human Language and authoring-protocol sections in every skill.'
+    - Test updates in test/suites/entrypoint-and-skills.ts and any other suite asserting removed snippet diagnostics, replaced with structural-check tests.
+  out:
+    - Rewriting skill Steps or Rules prose beyond what the structural checks require; that is the four family rewrite changes later in the milestone.
+    - Folding the lesson-outcome, technical-standard, and complexity checkpoints in strict-spec-auto; that is fold-auto-skill-checkpoints.
+    - Any change to CLI commands other than validate-skills diagnostics, to artifact schemas, or to the CLI-only YAML policy scanner.
+unchanged_behavior:
+  - The skill count stays 25 and every skill keeps its This Skill's Commands block, frontmatter, scripts symlink, and marketplace entry.
+  - The CLI-only YAML policy checks (direct-edit, heredoc, payload, fallback, missing command mapping, undeclared mutation flag) and the mutation-capable classification are unchanged.
+  - The absent-skill reference, harness-mechanism handoff, AI-product name, legacy reference, symlink, marketplace, and retired-skill checks are unchanged.
+  - Every guidance obligation in the skills (requirement interrogation, intake gate, scene-first routing, review independence, workflow-state precheck, task ordering) remains stated in the skill that owns it.
+roadmap:
+  milestone: streamline-skill-guidance
+  planned_change: replace-skill-snippet-expectations-with-structure

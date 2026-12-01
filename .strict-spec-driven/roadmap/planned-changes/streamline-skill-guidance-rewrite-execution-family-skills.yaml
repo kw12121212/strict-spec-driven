@@ -1,0 +1,13 @@
+schema: strict-spec-driven/planned-change/v1
+schema_version: 1
+artifact_type: planned_change
+schema_file: ../../templates/strict-spec-driven/schemas/planned-change.yaml
+planned_change:
+  id: rewrite-execution-family-skills
+  milestone: streamline-skill-guidance
+status: complete
+summary: Rewrite strict-spec-apply, strict-spec-verify, strict-spec-review, strict-spec-archive, strict-spec-ship, and strict-spec-auto into goal, constraint, and exit-criteria guidance within the 250-line per-skill budget, on top of the folded checkpoints.
+details: These six skills total 1199 lines today, with strict-spec-auto at 334 and strict-spec-review at 315. Keep review independence, the complete project regression and coverage gate, task completion discipline, and archive and ship hand-off. The delegated procedures implementation-order, gitignore-hygiene, review-independence, lesson-outcome, archive-tech-sync, and archive-execution must remain addressable in their owning skills after the fold. strict-spec-auto keeps its single human checkpoint at requirement interrogation.
+depends_on:
+  - replace-skill-snippet-expectations-with-structure
+  - fold-auto-skill-checkpoints

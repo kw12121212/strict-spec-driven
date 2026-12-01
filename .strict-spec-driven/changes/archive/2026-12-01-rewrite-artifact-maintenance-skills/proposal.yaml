@@ -1,0 +1,26 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: rewrite-artifact-maintenance-skills
+  status: proposed
+summary:
+  what:
+    - Rewrite strict-spec-init, strict-spec-maintenance, strict-spec-sync-specs, strict-spec-spec-edit, strict-tech-edit, strict-tech-sync, strict-scene-edit, strict-spec-architecture, strict-spec-design, and strict-spec-design-sync into goal, constraint, and exit-criteria guidance, from 1393 lines to about 650.
+    - Replace regression-suite assertions that pin these skills' prose with structural or identifier-level assertions.
+  why:
+    - These ten skills restate CLI flags, per-field walkthroughs, and edge-case procedure that schema-show, sample-show, --help --json, and yaml-authoring-protocol already render; the skill-guidance-authoring standard and the milestone's 2500-line budget require stating goals, constraints, and exits instead.
+scope:
+  in:
+    - The ten SKILL.md files above, keeping frontmatter, command mapping blocks, the one-sentence authoring-protocol and preferred-human-language sections, Steps and Rules headings, and every required command mapping.
+    - Test updates in test/suites for pins on these skills, and the regenerated plugins/dsh-strict-spec dist copy.
+  out:
+    - Any src/ change, any CLI behavior change, and the other skill families.
+unchanged_behavior:
+  - Each skill keeps its placement judgment (what belongs in architecture, design-system, spec versus technical standard, live versus delta scene) and every user-confirmation stop before a drift synchronization writes.
+  - strict-spec-init still generates AGENTS.md when absent and never overwrites an existing one, and still directs configuring preferred_human_language and the regression command with its coverage contract.
+  - validate-skills and the cli-only-yaml-policy maintenance check report no diagnostics for the rewritten skills.
+roadmap:
+  milestone: streamline-skill-guidance
+  planned_change: rewrite-artifact-maintenance-skills

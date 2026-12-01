@@ -205,7 +205,7 @@ strict-spec-cli generate <change-name> questions --resolve requirement-problem \
 | 层 | 机制 | 保证什么 |
 |---|---|---|
 | CLI | 第一次编写 questions、`ready` 诊断 | 问题存在、已被回答、带有归属 |
-| Skills | 四个 skill 提示词中的提问技术，由 `validate-skills` 强制 | 一次问一条、每条带具体猜测、提问前先解释、推回时说明理由 |
+| Skills | 提问技术写在 `strict-spec-propose` 的 Requirement Interrogation 一节，其余三个 skill 通过委托引用；`validate-skills` 只检查该节或可解析的委托是否存在，不检查措辞 | 一次问一条、每条带具体猜测、提问前先解释、推回时说明理由 |
 | 都不管 | — | agent 是否真的认真拷问过。这是判断，无法检查；记录 `answered_by: assumption` 让糊弄留下痕迹，而不是阻止它 |
 
 ## 场景优先的需求路由

@@ -8,12 +8,10 @@ metadata:
   version: 1.0.0
 ---
 
-You are helping the user verify a strict YAML change before archive.
+Establish, from repository evidence rather than checked boxes, that an
+implemented strict change is complete and consistent enough to review.
 
 ## This Skill's Commands
-
-If you cannot remember the exact command used by this skill, look it up here
-before running anything. Do not guess.
 
 ```yaml
 check-workflow-state: strict-spec-cli check-workflow-state
@@ -23,10 +21,9 @@ verify: strict-spec-cli verify <change-name>
 
 ## Preferred Human Language
 
-Comply with `preferred_human_language` from `.strict-spec-driven/config.yaml` —
-the user's common human language, not a programming language — for all
-user-facing and generated operator-facing text, unless that file is absent or
-the active user message asks otherwise.
+Write user-facing and generated operator-facing text in the human language named
+by `preferred_human_language` in `.strict-spec-driven/config.yaml`, unless the
+active user message asks otherwise.
 
 ## Steps
 
@@ -34,46 +31,34 @@ Before any other step, run `strict-spec-cli check-workflow-state`. If `.strict-s
 missing, stop immediately and tell the user to run `/strict-spec-init`. Do not
 run `init` from this skill.
 
-1. **Select the change** — run `modify` without an argument to list active
-   changes. If the change is already specified, use it.
+1. **Select the change** — use the change the user named; otherwise `modify`
+   without an argument lists the active ones.
 
-2. **Run strict verification first** — run:
-   ```bash
-   strict-spec-cli verify <change-name>
-   ```
-   Treat the returned diagnostics as lifecycle blockers until resolved.
+2. **Run strict verification** — run `verify <change-name>`; every diagnostic
+   it returns is a blocker until resolved. A scene coverage gap is a finding to
+   resolve, not something to waive.
 
-3. **Read the current change artifacts** — inspect:
-   - `proposal.yaml`
-   - `design.yaml`
-   - `tasks.yaml`
-   - `questions.yaml`
-   - strict YAML delta specs under `changes/<name>/specs/`
-   - relevant strict YAML main specs and the implementation and test files the
-     change touches
+3. **Check the evidence behind the tasks** — read the change's planning
+   artifacts and delta specs, the relevant main specs, and the implementation
+   and test files the change touches, and confirm the repository matches every
+   completed task. Blockers: an unfinished task, a non-empty
+   `questions.yaml.open`, a delta spec that does not describe what was built,
+   and any regression of a `proposal.yaml.unchanged_behavior` item.
 
-4. **Check completion evidence** — confirm the repository state matches every
-   completed task.
-   - unfinished work in `tasks.yaml` is a blocker
-   - non-empty `questions.yaml.open` is a blocker
-   - delta specs must match what was implemented
-   - when the workflow config declares a coverage contract under
-     `review_evidence.project_regression.coverage`, the configured regression
-     command enforces it through its exit code: a coverage failure is a blocker
-     exactly like failing tests, never advisory output, and verification never
-     measures coverage itself or second-guesses the declared threshold
+4. **Honor the declared coverage contract** — when the workflow config declares
+   one under `review_evidence.project_regression.coverage`, the configured
+   regression command enforces it through its exit code. The coverage contract
+   is blocking evidence, never advisory: a coverage failure blocks exactly like
+   a failing test. Never measure coverage yourself or second-guess the
+   threshold.
 
-5. **Check unchanged behavior** — compare the implementation against
-   `proposal.yaml.unchanged_behavior` and treat regressions as blockers.
+5. **Fix safe blockers** — fix what is clearly fixable within the change's
+   scope and rerun `verify`; done when it passes and no blocker remains.
 
-6. **Fix safe blockers automatically** — if a verification issue is clearly
-   fixable, fix it and rerun `verify`.
-
-7. **Report the result** — provide a tiered summary of blockers, warnings, and
-   optional suggestions, then recommend `strict-spec-review` when the change is
-   clean.
+6. **Report** — give a tiered summary of blockers, warnings, and optional
+   suggestions, and recommend `strict-spec-review` when the change is clean.
 
 ## Rules
 
-- Be honest; do not treat checked tasks as proof by themselves
-- Use the current YAML artifacts and repository state as the source of truth
+- Be honest: a checked task is not proof by itself, and the current YAML
+  artifacts and repository state are the source of truth.

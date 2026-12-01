@@ -1,0 +1,13 @@
+schema: strict-spec-driven/planned-change/v1
+schema_version: 1
+artifact_type: planned_change
+schema_file: ../../templates/strict-spec-driven/schemas/planned-change.yaml
+planned_change:
+  id: rewrite-proposal-family-skills
+  milestone: streamline-skill-guidance
+status: complete
+summary: Rewrite strict-spec-propose, strict-spec-brainstorm, strict-spec-bugfix, and strict-spec-modify into goal, constraint, and exit-criteria guidance within the 250-line per-skill budget.
+details: 'These four skills total 1214 lines today, with strict-spec-propose alone at 553. Keep the judgment content that a model cannot infer: requirement interrogation intent, scene-first routing and its no-scene justification, the change intake question gate, spec versus technical-artifact routing, and roadmap-backed milestone mode. Remove restated CLI flags already served by --help --json, worked edge cases, and repeated cross-skill wording. The delegated procedure names that strict-spec-auto references (requirement-interrogation, scene-first-routing, change-intake-gate, spec-artifact-routing, task-list-authoring, delta-artifact-authoring) must remain addressable in strict-spec-propose.'
+depends_on:
+  - replace-skill-snippet-expectations-with-structure
+  - fold-auto-skill-checkpoints

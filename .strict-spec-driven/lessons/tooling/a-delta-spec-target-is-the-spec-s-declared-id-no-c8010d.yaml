@@ -1,0 +1,19 @@
+schema: strict-spec-driven/lesson/v1
+schema_version: 1
+artifact_type: lesson
+schema_file: templates/strict-spec-driven/schemas/lesson.yaml
+lesson:
+  id: a-delta-spec-target-is-the-spec-s-declared-id-no-c8010d
+  title: A delta-spec target is the spec's declared id, not its path
+category: tooling
+status: active
+created_at: '2026-12-01T02:32:40.028Z'
+updated_at: '2026-12-01T02:32:40.028Z'
+context: Authoring a MODIFIED delta spec for .strict-spec-driven/specs/contracts/yaml-artifacts.yaml with --target-spec guessed from the file path.
+observation: generate delta-spec accepted --target-spec yaml-artifacts-contract, an id no main spec declares, and wrote a stray specs/yaml-artifacts-contract.yaml delta whose MODIFIED entries would have been treated as additions to a new spec; the real id is contracts-yaml-artifacts, recorded in the spec block and specs/INDEX.yaml.
+takeaway: Read spec.id from the target main spec or specs/INDEX.yaml before authoring a delta, and check the artifactPath the generate result reports; a delta written to an unexpected path means the target id did not resolve.
+applies_when: Authoring a delta spec against an existing main spec, especially one whose path segments differ from its id.
+occurrences:
+  - origin: replace-skill-snippet-expectations-with-structure
+    date: '2026-12-01'
+    evidence: The first contracts delta landed at changes/replace-skill-snippet-expectations-with-structure/specs/yaml-artifacts-contract.yaml; it was removed with generate delta-spec --delete and recreated with --target-spec contracts-yaml-artifacts at specs/contracts/yaml-artifacts.yaml.

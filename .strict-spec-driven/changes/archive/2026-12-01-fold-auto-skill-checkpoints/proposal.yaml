@@ -1,0 +1,31 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: fold-auto-skill-checkpoints
+  status: proposed
+summary:
+  what:
+    - 'Fold strict-spec-auto from 13 steps into 7: the complexity assessment joins requirement interrogation, implementation, Testing tasks, and gitignore hygiene become one step, the uncaptured-convention reflection and lesson-outcome declaration close the review step, and regression evidence, the technical-standard checkpoint, and archive execution become one archive step.'
+    - 'Replace the regression-evidence carve-out prose with one rule: passing evidence stands only while nothing the configured regression command compiles or reads has changed since it passed.'
+    - Fold strict-spec-archive's separate lesson-confirmation step into its readiness step.
+    - Add a structural validate-skills check that strict-spec-auto keeps Verify, Review, and Archive as numbered steps, deferred here from replace-skill-snippet-expectations-with-structure.
+  why:
+    - The skill-only checkpoints in strict-spec-auto (complexity assessment, lesson outcome, technical-standard checkpoint) each cost a separate step of prose although no CLI gate enforces them, and the regression carve-out was restated at length; the milestone streamline-skill-guidance requires auto to declare no more than 8 steps while verify, complete regression, and archive stay blocking.
+scope:
+  in:
+    - skills/strict-spec-auto/SKILL.md steps and rules; skills/strict-spec-archive/SKILL.md lesson and readiness steps.
+    - 'src/skills/model.ts and src/skills/content.ts: requiredStepAnchors on skill expectations, set for strict-spec-auto.'
+    - A delta spec adding the auto gate-step requirement to cli-foundation.
+    - Test updates for auto skill-text pins and a negative test for a missing gate step.
+  out:
+    - Rewriting strict-spec-review, strict-spec-apply, strict-spec-verify, or strict-spec-ship beyond what the fold needs; the execution-family rewrite owns that.
+    - 'Any change to CLI gates: verify, the coverage-gated regression command, and archive behave exactly as before.'
+unchanged_behavior:
+  - strict-spec-auto still stops only at requirement interrogation and open questions, and still requires verify, direct code review evidence, passing complete regression evidence for the final state, and a cleared technical-standard checkpoint before archive.
+  - The technical-standard sync still runs immediately before archive through the delegated archive-tech-sync procedure, as cli-archive-runs-current-change-tech-sync requires.
+  - Every delegation strict-spec-auto declares still resolves to its owner's anchor.
+roadmap:
+  milestone: streamline-skill-guidance
+  planned_change: fold-auto-skill-checkpoints

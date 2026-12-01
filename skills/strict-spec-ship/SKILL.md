@@ -8,44 +8,23 @@ metadata:
   version: 1.0.0
 ---
 
-You are helping the user ship an archived strict YAML change with a focused git commit.
+Ship an archived strict change as one focused git commit, and leave the push to
+the operator. The change must already be archived under
+`.strict-spec-driven/changes/archive/`, the only ship source; run
+`strict-spec-archive` first when it is not.
 
 ## This Skill's Commands
-
-If you cannot remember the exact command used by this skill, look it up here
-before running anything. Do not guess.
 
 ```yaml
 check-workflow-state: strict-spec-cli check-workflow-state
 ship: strict-spec-cli ship <change-name>
 ```
 
-## Responsibility Split
-
-**Handled by CLI scripts**
-- resolve the archived change directory under `.strict-spec-driven/changes/archive/`
-- read the proposal summary from archived change artifacts
-- snapshot current roadmap state
-- emit structured JSON for the skill to consume
-
-**Handled by the AI**
-- construct the focused git commit message from ship command output
-- stage the relevant files with `git add`
-- run `git commit`
-- present `git push` for operator confirmation before executing
-
-## Prerequisites
-
-The change must already be archived under
-`.strict-spec-driven/changes/archive/`. Run `/strict-spec-archive` first if it is
-not.
-
 ## Preferred Human Language
 
-Comply with `preferred_human_language` from `.strict-spec-driven/config.yaml` —
-the user's common human language, not a programming language — for all
-user-facing and generated operator-facing text, unless that file is absent or
-the active user message asks otherwise.
+Write user-facing and generated operator-facing text in the human language named
+by `preferred_human_language` in `.strict-spec-driven/config.yaml`, unless the
+active user message asks otherwise.
 
 ## Steps
 
@@ -53,42 +32,28 @@ Before any other step, run `strict-spec-cli check-workflow-state`. If `.strict-s
 missing, stop immediately and tell the user to run `/strict-spec-init`. Do not
 run `init` from this skill.
 
-1. **Run the ship command** to get verification JSON:
-   ```bash
-   strict-spec-cli ship <change-name>
-   ```
-   Stop if the command exits non-zero. The output includes `changeName`,
-   `archivePath`, `proposalSummary`, and `roadmapSnapshot`.
+1. **Collect the ship record** — run `ship <change-name>`; it resolves the
+   archived change, reads its proposal summary, and snapshots roadmap state as
+   structured output (`strict-spec-cli ship --help --json` describes it). Stop
+   when it exits non-zero.
 
-2. **Construct the commit message** using the JSON output:
-   - Title line: `feat: <changeName>` (use `fix:`, `chore:`, or `docs:` if
-     `proposalSummary` clearly indicates a different commit type)
-   - Keep the title under 72 characters
-   - Optionally add a short body line from `proposalSummary` if it adds
-     meaningful context beyond the title
+2. **Build the commit message from that output** — a conventional title under
+   72 characters naming the change: `feat:` by default, or `fix:`, `chore:`,
+   or `docs:` when the proposal summary clearly says so. Add a short body line
+   only when the summary adds context the title lacks.
 
-3. **Review git status** to confirm which files have changed:
-   ```bash
-   git status
-   ```
-   Confirm the staged and unstaged changes correspond to the archived change
-   before proceeding. Stop if unrelated work-in-progress changes are present.
+3. **Stage only this change** — read `git status` and confirm the changes
+   correspond to the archived change; stop when unrelated work in progress is
+   present. Stage the implementation, test, skill, spec, and workflow files
+   that belong to the change, and nothing else.
 
-4. **Stage the relevant files** — use `git add` for the implementation files,
-   test files, skill files, spec files, and workflow artifacts that belong to
-   this change. Do not stage unrelated files.
+4. **Commit** — run `git commit` with the constructed message.
 
-5. **Commit** with the constructed message:
-   ```bash
-   git commit -m "<commit-message>"
-   ```
-
-6. **Present push** — show the operator the `git push` command and wait for
-   explicit confirmation before executing it.
+5. **Hand off the push** — show the operator the `git push` command and run it
+   only after explicit confirmation.
 
 ## Rules
 
-- Do not push without explicit operator confirmation
-- Use the `ship` command output as the source for change name and summary
-- Do not stage files that do not belong to the archived change
-- Do not re-run verify or archive as part of this skill — those steps are done
+- Never push without explicit operator confirmation.
+- The `ship` output is the source for the change name and summary.
+- Do not rerun verify or archive; both are already done.

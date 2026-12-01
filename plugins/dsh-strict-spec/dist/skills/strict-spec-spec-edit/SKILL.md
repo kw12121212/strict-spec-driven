@@ -8,14 +8,12 @@ metadata:
   version: 1.0.0
 ---
 
-You are helping the user create or modify strict YAML main spec files under
-`.strict-spec-driven/specs/` through the artifact-aware CLI, without going
-through the strict change workflow.
+Make a lightweight, intent-driven edit to the live main specs under
+`.strict-spec-driven/specs/` outside the change workflow. Drift found by
+scanning the repository belongs to `strict-spec-sync-specs`; behavior changes
+that ship with code belong in a change's delta spec.
 
 ## This Skill's Commands
-
-If you cannot remember the exact command used by this skill, look it up here
-before running anything. Do not guess.
 
 ```yaml
 check-workflow-state: strict-spec-cli check-workflow-state
@@ -24,26 +22,16 @@ spec-edit: strict-spec-cli spec-edit <spec-id> [--spec-path <path>] --<named-arg
 
 ## CLI-Only YAML Authoring Protocol
 
-Every mutation of repository-owned YAML in this skill goes through the strict
-CLI. This skill writes `spec-state`. Before the first mutation run
-`strict-spec-cli yaml-authoring-protocol spec-state`: that command reports the
-ordered authoring steps, the owning command for each operation, and the bundled
-schema and example keys with their cache-resolved paths, bound to the artifact
-kind and current where a copy would go stale. Validate the result with
-`strict-spec-cli check-workflow-state`.
-
-**Stop rather than edit YAML directly.** When a required command, argument, or
-artifact kind is unavailable, stop and report the missing capability. Editing
-the YAML directly, writing a raw payload, or scripting around the CLI is never
-an available fallback, and an unavailable command is a reason to stop rather
-than a reason to improvise.
+This skill writes `spec-state`. Before its first mutation, run
+`strict-spec-cli yaml-authoring-protocol <artifact-kind>` for each kind and
+follow it, including its rule to stop and report a missing command rather than
+work around it; validate the result with `strict-spec-cli check-workflow-state`.
 
 ## Preferred Human Language
 
-Comply with `preferred_human_language` from `.strict-spec-driven/config.yaml` —
-the user's common human language, not a programming language — for all
-user-facing and generated operator-facing text, unless that file is absent or
-the active user message asks otherwise.
+Write user-facing and generated operator-facing text in the human language named
+by `preferred_human_language` in `.strict-spec-driven/config.yaml`, unless the
+active user message asks otherwise.
 
 ## Steps
 
@@ -51,67 +39,30 @@ Before any other step, run `strict-spec-cli check-workflow-state`. If `.strict-s
 missing, stop immediately and tell the user to run `/strict-spec-init`. Do not
 run `init` from this skill.
 
-1. **Read strict spec context first** — before making any changes, read:
-   - `.strict-spec-driven/config.yaml`
-   - `.strict-spec-driven/specs/INDEX.yaml`
-   - any existing strict YAML main spec files relevant to the user's request
+1. **Read the recorded specs** — read the spec index and every main spec the
+   request touches.
 
-2. **Understand the request** — identify whether the user wants to:
-   - add a new strict YAML spec file or category
-   - add new structured requirements to an existing strict spec file
-   - modify an existing requirement
-   - remove one or more existing requirements
+2. **Place the content** — put it in an existing spec that covers the behavior;
+   create a new spec, or a new category, only when none fits. A requirement
+   states observable behavior; an implementation rule belongs in a technical
+   standard through `strict-tech-edit`.
 
-3. **Choose the target** — use `INDEX.yaml` to determine where the content
-   belongs:
-   - if one or more existing strict spec files cover the behavior, use those
-   - only create a new strict spec file if no existing file fits
-   - only create a new category if no existing category fits
+3. **Confirm the exact edit** — show the user each spec file that changes and
+   the requirements and scenarios being added, modified (before and after), or
+   removed. Write nothing until the user explicitly approves.
 
-4. **Prepare the changes** — draft the exact structured edits:
-   - for additions, identify the requirement entry and any scenario entries to add
-   - for modifications, show the before and after requirement content
-   - for removals, identify the exact requirement entries to remove
-   - describe observable behavior only, not implementation details
+4. **Apply** — express each approved edit through `spec-edit` with stable ids
+   and only the named fields that change; read
+   `strict-spec-cli spec-edit --help --json` for creation, update, removal, and
+   whole-spec deletion arguments. Done when each result reports the spec and the
+   reconciled index and `check-workflow-state` passes.
 
-5. **Present and confirm** — show the user:
-   - which strict YAML spec file or files will change
-   - the exact content that will be added, modified, or removed
-   - whether `.strict-spec-driven/specs/INDEX.yaml` needs updating
-
-   Wait for explicit confirmation before writing anything.
-
-6. **Apply the confirmed edits through the CLI** — after confirmation, issue
-   one or more `spec-edit` invocations with named semantic arguments:
-   - create a spec with `spec-edit <spec-id> --spec-path <path> --title <text>
-     --requirement <id> --strength <MUST|SHOULD|MAY> --statement <text>
-     --scenario <id> --given <text> --when <text> --then <text>`
-   - update one requirement or scenario by restating its id and only the fields
-     that changed; unnamed content is preserved
-   - remove keyed content with `--remove-requirement <id>` or
-     `--remove-scenario <requirement-id>:<scenario-id>`
-   - use an isolated `spec-edit <spec-id> --delete` only when the confirmed
-     change removes the whole spec; deletion is refused while active deltas
-     target it
-   Never edit the main-spec YAML or `INDEX.yaml` text. The command validates
-   the complete candidate and reconciles the index in the same transaction.
-
-7. **Validate the result** — after editing, verify:
-   - each edited file remains valid strict YAML
-   - requirement and scenario structures still match the strict schema contract
-   - the command result reports both the main artifact and reconciled index
-
-8. **Summarize** — tell the user which strict YAML spec files changed, what was
-   added, modified, or removed, and whether `INDEX.yaml` was updated.
+5. **Summarize** — report the files changed and what was added, modified, or
+   removed.
 
 ## Rules
 
-- Always read existing strict specs before authoring through `spec-edit`
-- Present the exact changes and wait for confirmation before writing
-- Prefer existing categories and files unless the content clearly requires a new
-  path
-- Describe observable behavior only, not implementation details
-- Do not implement product code
-- Do not create or interact with `.strict-spec-driven/changes/`
-- Never hand-edit main-spec or spec-index YAML; express every mutation through
-  `strict-spec-cli spec-edit` with named arguments
+- Change no product code and do not touch `.strict-spec-driven/changes/`.
+- Prefer existing categories and files.
+- Never edit main-spec or spec-index YAML directly; every mutation goes through
+  `spec-edit`.

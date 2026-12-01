@@ -1,0 +1,18 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: rewrite-artifact-maintenance-skills
+approach:
+  - Delegate the prose rewrite to a fresh agent briefed with the skill-guidance-authoring standard, the structural anchors validate-skills requires, and the main-spec requirements that name each skill; review its result against those requirements before archive.
+  - Where a test pins a sentence of a rewritten skill, replace it with a structural assertion (command mapping, heading, anchor) or an identifier-level one (a command, field, or file name the guidance must name), never with the new sentence.
+decisions:
+  no-scene-applies:
+    decision: Author no delta scene and no delta spec.
+    rationale: The change rewrites skill guidance without changing any obligation a main spec states, which the spec-artifact routing treats as technical-only.
+  no-delta-spec:
+    decision: Carry no delta spec.
+    rationale: The rewrite keeps every obligation the main specs state for these skills, so no main-spec requirement changes; structural validation already reflects the current requirements.
+alternatives: []
+risks:
+  - A rewrite can drop an obligation the specs state while every structural check still passes; review compares each skill to its requirements.

@@ -22,7 +22,7 @@ categories:
     an-existing-must-requirement-may-forbid-the-beha-381ce3:
       title: An existing MUST requirement may forbid the behavior a new change is adding
       status: active
-      occurrences: 1
+      occurrences: 2
       path: .strict-spec-driven/lessons/architecture/an-existing-must-requirement-may-forbid-the-beha-381ce3.yaml
     a-contract-first-schema-can-declare-a-merge-rule-3b1ad1:
       title: A contract-first schema can declare a merge rule its own shape cannot satisfy
@@ -129,7 +129,7 @@ categories:
     a-snippet-removal-probe-is-defeated-by-a-line-wr-32e95c:
       title: A snippet-removal probe is defeated by a line-wrapped occurrence
       status: active
-      occurrences: 1
+      occurrences: 2
       path: .strict-spec-driven/lessons/testing/a-snippet-removal-probe-is-defeated-by-a-line-wr-32e95c.yaml
     reusing-a-check-s-registry-does-not-reuse-its-er-7ace0f:
       title: Reusing a check's registry does not reuse its error handling
@@ -250,7 +250,7 @@ categories:
     a-deleted-but-unstaged-file-still-exists-to-any-0f7e75:
       title: A deleted-but-unstaged file still exists to any check that discovers files through git ls-files
       status: active
-      occurrences: 2
+      occurrences: 3
       path: .strict-spec-driven/lessons/tooling/a-deleted-but-unstaged-file-still-exists-to-any-0f7e75.yaml
     a-set-field-path-that-does-not-exist-creates-a-n-02ec26:
       title: A --set field path that does not exist creates a new branch instead of failing
@@ -357,6 +357,21 @@ categories:
       status: active
       occurrences: 1
       path: .strict-spec-driven/lessons/tooling/a-release-pipeline-that-always-builds-hides-a-so-09fbf2.yaml
+    editing-a-bundled-skill-drifts-the-dsh-plugin-s-21f700:
+      title: Editing a bundled skill drifts the dsh plugin's packaged skill copy
+      status: active
+      occurrences: 1
+      path: .strict-spec-driven/lessons/tooling/editing-a-bundled-skill-drifts-the-dsh-plugin-s-21f700.yaml
+    a-delta-spec-target-is-the-spec-s-declared-id-no-c8010d:
+      title: A delta-spec target is the spec's declared id, not its path
+      status: active
+      occurrences: 1
+      path: .strict-spec-driven/lessons/tooling/a-delta-spec-target-is-the-spec-s-declared-id-no-c8010d.yaml
+    a-pgrep-f-wait-loop-matches-its-own-command-line-f44751:
+      title: A pgrep -f wait loop matches its own command line and never exits
+      status: active
+      occurrences: 1
+      path: .strict-spec-driven/lessons/tooling/a-pgrep-f-wait-loop-matches-its-own-command-line-f44751.yaml
   ui:
     a-shared-dsh-ui-package-drags-its-dependency-clo-81fa91:
       title: A shared dsh UI package drags its dependency closure into the plugin
