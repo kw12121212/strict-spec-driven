@@ -1,0 +1,12 @@
+schema: strict-spec-driven/planned-change/v1
+schema_version: 1
+artifact_type: planned_change
+schema_file: ../../templates/strict-spec-driven/schemas/planned-change.yaml
+planned_change:
+  id: rewrite-artifact-maintenance-skills
+  milestone: streamline-skill-guidance
+status: complete
+summary: Rewrite the ten artifact and maintenance skills (init, maintenance, sync-specs, spec-edit, tech-edit, tech-sync, scene-edit, architecture, design, design-sync) into goal, constraint, and exit-criteria guidance within the 250-line per-skill budget.
+details: These ten skills total 1493 lines today. Keep each skill's placement judgment (what belongs in the architecture artifact, the design-system artifact, a spec versus a technical standard, a live scene versus a delta scene) and the user-confirmation stop before drift synchronization writes anything. Remove restated CLI flags and per-field walkthroughs that schema-show and sample-show already serve.
+depends_on:
+  - replace-skill-snippet-expectations-with-structure

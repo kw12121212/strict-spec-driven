@@ -38,10 +38,6 @@ type CliRegistryModule = {
   COMMAND_REGISTRATION_ORDER: string[];
 };
 
-type SkillModelModule = {
-  CORE_STRICT_SKILL_EXPECTATIONS: Record<string, { requiredSnippets?: string[] }>;
-};
-
 type SceneSkillModelModule = {
   CORE_STRICT_SKILL_EXPECTATIONS: Record<string, { requiredCommands?: Record<string, string> }>;
   PLANNING_STRICT_SKILL_EXPECTATIONS: Record<string, { requiredCommands?: Record<string, string> }>;
@@ -1013,9 +1009,8 @@ context.assert(validateSkillsJson.valid === true, "validate-skills CLI emits val
   /**
    * The regression-evidence carve-out: a write the suite neither compiles nor reads — a delta-tech
    * artifact or a lesson — does not cost a regression rerun. This suite asserts the wording reaches
-   * the shipped skill packages, and validate-skills requires it through its own snippet registry.
-   * Two declarations of one sentence drift silently unless they are compared, so the cross-check
-   * below reads the registry rather than trusting it.
+   * the shipped skill packages; validate-skills no longer pins it, so these assertions are the only
+   * check on it until the skill-family rewrites replace them.
    */
   const REGRESSION_EVIDENCE_CARVE_OUT_WORDING =
     "a write the configured regression command neither compiles nor reads — currently a change-local"
@@ -1026,91 +1021,69 @@ context.assert(validateSkillsJson.valid === true, "validate-skills CLI emits val
 const questionGateSkillChecks: Array<[string, string]> = [
   [normalizedProposeSkillContent, "strict-spec-propose"],
 ];
+// Structural and identifier-level: the gate is its own section, and it names the evidence it reads
+// first, the open and resolved question lists it writes, the language field, and the context flag
+// that carries impact and recommendation. Its wording is reviewed, not pinned.
 for (const [normalizedSkillContent, skillName] of questionGateSkillChecks) {
+  const gateSection = normalizedSkillContent.split("## Change Intake Question Gate")[1]?.split(" ## ")[0] ?? "";
   context.assert(
-    normalizedSkillContent.includes("Change Intake Question Gate")
-      && normalizedSkillContent.includes("plain change-intake checklist")
-      && normalizedSkillContent.includes("Do not ask the human for information already recoverable from the request or repository evidence")
-      && normalizedSkillContent.includes("Do ask when a required answer remains absent after discovery")
-      && normalizedSkillContent.includes("the implementation and test files the change touches")
-      && normalizedSkillContent.includes("focused code search")
-      && normalizedSkillContent.includes("questions.yaml.open")
-      && normalizedSkillContent.includes("stable language-neutral ids")
-      && normalizedSkillContent.includes("`preferred_human_language` question text")
-      && normalizedSkillContent.includes("context that includes impact analysis and a recommended answer or options")
-      && normalizedSkillContent.includes("The `questions` generator has no `--impact` or `--recommendation` flags")
-      && normalizedSkillContent.includes("Stop before implementation while `questions.yaml.open` is non-empty")
-      && normalizedSkillContent.includes("questions.yaml.resolved")
-      && normalizedSkillContent.includes("where the work likely lives, how it will be tested, and which technical rules apply"),
+    ["`git status`", "`questions.yaml.open`", "`questions.yaml.resolved`", "`preferred_human_language`", "`--context`"]
+      .every((identifier) => gateSection.includes(identifier)),
     `${skillName} runs the change-intake question gate before implementation handoff`,
   );
 }
-const roadmapBackedIntakeSkillChecks: Array<[string, string]> = [
-  [normalizedRoadmapRecommendSkillContent, "strict-roadmap-recommend"],
-  ];
-for (const [normalizedSkillContent, skillName] of roadmapBackedIntakeSkillChecks) {
-  context.assert(
-    normalizedSkillContent.includes("Roadmap-Backed Intake Evidence")
-      && normalizedSkillContent.includes("planned-change `summary`, `details`, `depends_on`, labels, and owning milestone")
-      && normalizedSkillContent.includes("owning milestone `details`")
-      && normalizedSkillContent.includes("Carry those answers into generated proposal, design, task, question, and delta artifacts instead of asking the human again")
-      && normalizedSkillContent.includes("chooses exactly one eligible planned change through the scripted command")
-      && normalizedSkillContent.includes("Do not mutate roadmap planned-change files during proposal creation")
-      && normalizedSkillContent.includes("questions.yaml.open")
-      && normalizedSkillContent.includes("preferred_human_language")
-      && normalizedSkillContent.includes("proposal scope, spec delta, implementation files, tests, dependencies, or technical standards")
-      && normalizedSkillContent.includes("thin roadmap details")
-      && normalizedSkillContent.includes("missing implementation/test/spec impact"),
-    `${skillName} uses roadmap-backed detail as change-intake evidence`,
-  );
-}
+// Identifier-level: strict-roadmap-recommend names the roadmap fields it carries forward as intake
+// evidence and the open-question list thin detail lands in, and reaches the intake gate through its
+// declared delegation to strict-spec-propose; the surrounding wording is reviewed, not pinned.
+const roadmapRecommendDelegations = normalizedRoadmapRecommendSkillContent
+  .split("## Delegated Procedures")[1]?.split(" ## ")[0] ?? "";
 context.assert(
-  normalizedAutoSkillContent.includes("When resuming a roadmap-backed scaffold")
-    && normalizedAutoSkillContent.includes("selected standalone planned-change `summary`, `details`, `depends_on`, labels, and owning milestone `details` as valid intake evidence")
-    && normalizedAutoSkillContent.includes("For roadmap-backed scaffolds, make the context say whether the uncertainty affects proposal scope, spec delta, implementation files, tests, dependencies, or technical standards")
-    && normalizedAutoSkillContent.includes("preserve selected planned-change provenance as intake evidence"),
-  "strict-spec-auto preserves roadmap-backed intake evidence when resuming populated scaffolds",
+  ["`summary`", "`details`", "`depends_on`", "`questions.yaml.open`", "`preferred_human_language`"]
+    .every((identifier) => normalizedRoadmapRecommendSkillContent.includes(identifier))
+    && roadmapRecommendDelegations.includes("- change-intake-gate: owned by `strict-spec-propose`"),
+  "strict-roadmap-recommend uses roadmap-backed detail as change-intake evidence",
 );
+/** Whether `content` carries `label` as the bold label of a numbered step. */
+const carriesStepLabel = (content: string, label: string): boolean =>
+  content.split("\n").some((line) => line.match(/^\s*\d+[a-z]?\.\s+\*\*(.+?)\*\*/)?.[1] === label);
+// Identifier-level: the resume path names the roadmap fields it carries forward as intake evidence
+// and the skill that creates populated scaffolds; the surrounding wording is reviewed, not pinned.
 context.assert(
-  normalizedReviewSkillContent.includes("complete project-level regression test evidence")
-    && normalizedReviewSkillContent.includes("actionable setup or waiting guidance")
-    && normalizedReviewSkillContent.includes("direct code review evidence")
-    && normalizedReviewSkillContent.includes("Automatically fix safe in-scope review findings")
-    && normalizedReviewSkillContent.includes("rerun strict verification plus the configured complete regression command after review-time changes")
-    && normalizedReviewSkillContent.includes("Do not call or rely on a `strict-spec-cli review` command")
+  ["`summary`", "`details`", "`depends_on`", "`strict-roadmap-recommend`", "`propose`", "`ready <change-name>`"]
+    .every((identifier) => autoSkillContent.includes(identifier)),
+  "strict-spec-auto names the roadmap intake fields it carries forward when resuming populated scaffolds",
+);
+// Structural: the review keeps its fix, regression-evidence, and report steps, names the configured
+// regression command field, and never invokes the retired review command.
+context.assert(
+  ["Fix safe in-scope findings", "Confirm complete regression evidence", "Report"]
+    .every((label) => carriesStepLabel(reviewSkillContent, label))
+    && reviewSkillContent.includes("review_evidence.project_regression.command")
+    && reviewSkillContent.includes("`strict-spec-cli review`")
     && !reviewSkillContent.includes("strict-spec-cli review <change-name>"),
-  "strict-spec-review requires direct code review, automatic safe fixes, and regression evidence before archive recommendation",
+  "strict-spec-review keeps its fix, regression-evidence, and report steps and never invokes a review command",
 );
-  context.assert(
-  normalizedApplySkillContent.includes("~/.strict-spec-schemas/")
-    && normalizedApplySkillContent.includes("When a YAML artifact already declares `schema_file`")
-    && normalizedApplySkillContent.includes("sample-show")
-    && normalizedApplySkillContent.includes("do not rely on a local `examples` directory")
-    && normalizedProposeSkillContent.includes("~/.strict-spec-schemas/")
-    && normalizedProposeSkillContent.includes("When a YAML artifact already declares `schema_file`")
-    && normalizedProposeSkillContent.includes("sample-show")
-    && normalizedProposeSkillContent.includes("do not rely on a local `examples` directory")
-    && normalizedAutoSkillContent.includes("~/.strict-spec-schemas/")
-    && normalizedAutoSkillContent.includes("When a YAML artifact already declares `schema_file`")
-    && normalizedAutoSkillContent.includes("sample-show")
-    && normalizedAutoSkillContent.includes("do not rely on a local `examples` directory")
-    && normalizedModifySkillContent.includes("~/.strict-spec-schemas/")
-    && normalizedModifySkillContent.includes("When a YAML artifact already declares `schema_file`")
-    && normalizedModifySkillContent.includes("sample-show")
-    && normalizedModifySkillContent.includes("do not rely on a local `examples` directory"),
-  "core YAML authoring skills mention shared schema cache and sample lookup guidance",
-);
+// Identifier-level: apply keeps the two steps other skills delegate to, records out-of-order work
+// through the tasks generator with its positional anchors, and runs gitignore hygiene before the
+// verify handoff.
 context.assert(
-  normalizedProposeSkillContent.includes("proposal checkpoint")
-      && normalizedProposeSkillContent.includes("strict-roadmap-recommend")
-      && normalizedProposeSkillContent.includes("Do not auto-invoke `/strict-spec-auto` during strict-spec-propose")
-      && normalizedProposeSkillContent.includes("before validation")
-      && normalizedProposeSkillContent.includes("semantic self-check")
-      && normalizedProposeSkillContent.includes("decision-ready detail")
-      && normalizedProposeSkillContent.includes("scope, unchanged behavior, design decisions, task coverage, unresolved-question impact, delta spec scenarios, and delta tech use when applicable")
-      && normalizedProposeSkillContent.includes("fix safe, in-scope documentation gaps")
-      && normalizedProposeSkillContent.includes("Do not expand scope or answer unresolved human questions")
-      && normalizedProposeSkillContent.includes("proposal checkpoint refinements made")
+  ["Implement tasks in order", "Gitignore hygiene"].every((label) => carriesStepLabel(applySkillContent, label))
+    && applySkillContent.includes("generate: strict-spec-cli generate <change-name> tasks --<named-args>")
+    && ["`--before`", "`--after`", "`.gitignore`", "`strict-spec-verify`"]
+      .every((identifier) => normalizedApplySkillContent.includes(identifier))
+    && normalizedApplySkillContent.indexOf("`.gitignore`") < normalizedApplySkillContent.lastIndexOf("`strict-spec-verify`"),
+  "strict-spec-apply keeps its delegated steps, task-order adjustment identifiers, and gitignore hygiene before verify",
+);
+  // Every mutation-capable skill, propose and modify included, reaches schema and sample lookup
+  // through the yaml-authoring-protocol pointer its authoring section names, checked by
+  // validate-skills, so no skill restates the schema cache or sample commands.
+// Structural: the checkpoint is its own step ahead of the validation and handoff steps, the handoff
+// names the automatic workflow it recommends, and the planning-stage gate is never called a review.
+context.assert(
+  ["Run the proposal checkpoint", "Validate", "Hand off"].every((label) => carriesStepLabel(proposeSkillContent, label))
+      && proposeSkillContent.indexOf("**Run the proposal checkpoint**") < proposeSkillContent.indexOf("**Validate**")
+      && ["`strict-spec-auto`", "`strict-roadmap-recommend`", "`questions.yaml`"]
+        .every((identifier) => proposeSkillContent.includes(identifier))
       && !normalizedProposeSkillContent.includes("proposal review"),
     "strict-spec-propose runs a proposal checkpoint over generated planning artifacts before ready/verify handoff",
   );
@@ -1118,12 +1091,14 @@ context.assert(
   // contradicted the requirement that propose carry a roadmap-backed mode. The negation this
   // replaces asserted the opposite, so it is the assertion that had to move rather than the
   // guidance.
+  // Structural and identifier-level: the mode is its own section, it runs the recommending command
+  // with the resolved milestone, and it names the planned-change fields it carries forward and the
+  // proposal link flags.
+  const milestoneModeSection = normalizedProposeSkillContent.split("## Roadmap-Backed Milestone Mode")[1]?.split(" ## ")[0] ?? "";
   context.assert(
-    normalizedProposeSkillContent.includes("Resolve the selector to exactly one milestone id")
-      && normalizedProposeSkillContent.includes("strict-spec-cli roadmap-recommend --milestone <resolved-milestone-id>")
-      && normalizedProposeSkillContent.includes("treat the command's selected planned change as authoritative")
-      && normalizedProposeSkillContent.includes("before reading broad roadmap context")
-      && normalizedProposeSkillContent.includes("--milestone <milestone-id> --planned-change <change-name>")
+    milestoneModeSection.includes("strict-spec-cli roadmap-recommend --milestone <resolved-milestone-id>")
+      && ["`summary`", "`details`", "`depends_on`", "`--milestone`", "`--planned-change`"]
+        .every((identifier) => milestoneModeSection.includes(identifier))
       && !normalizedProposeSkillContent.includes("If the user asks to source a change from the roadmap, stop and tell them to use"),
     "strict-spec-propose sources a named milestone through roadmap-recommend instead of refusing roadmap-backed work",
   );
@@ -1133,104 +1108,71 @@ context.assert(
     normalizedProposeSkillContent.includes("strict-spec-cli roadmap-recommend --milestone <resolved-milestone-id> --create")
       && normalizedProposeSkillContent.includes("`createdChange.name`")
       && !normalizedProposeSkillContent.includes("the change name unless the user gave one")
-      && normalizedRoadmapRecommendSkillContent.includes("run `strict-spec-cli roadmap-recommend --milestone <resolved-milestone-id> --create`")
-      && normalizedRoadmapRecommendSkillContent.includes("Without a user roadmap hint, run `strict-spec-cli roadmap-recommend --create`")
-      && normalizedRoadmapRecommendSkillContent.includes("The change is created in the same call that recommends it")
+      && normalizedRoadmapRecommendSkillContent.includes("`strict-spec-cli roadmap-recommend --milestone <resolved-milestone-id> --create`")
+      && normalizedRoadmapRecommendSkillContent.includes("`strict-spec-cli roadmap-recommend --create`")
       && normalizedProposeSkillContent.includes("The change is created in the same call that recommends it")
       && !normalizedRoadmapRecommendSkillContent.includes("Run the same command as step 1 with `--create` added")
       && !normalizedProposeSkillContent.includes("Then obtain the planned change from the command that owns selection:")
-      && normalizedRoadmapRecommendSkillContent.includes("Use `createdChange.name` as `<change-name>` in every later command")
+      && normalizedRoadmapRecommendSkillContent.includes("`createdChange.name`")
       && !roadmapRecommendSkillContent.includes("propose: strict-spec-cli propose <change-name>")
       && !roadmapRecommendSkillContent.includes("strict-spec-cli propose <change-name>"),
     "roadmap-backed skill guidance creates the change in the recommending roadmap-recommend --create call and never takes a caller-chosen change name",
   );
+  // Identifier-level: the no-candidate path names each status that ends it and the override flag it
+  // must leave to the human; the surrounding wording is reviewed.
   context.assert(
-    normalizedProposeSkillContent.includes("When no planned change comes back, report the reason and stop.")
-      && normalizedProposeSkillContent.includes("an incomplete dependency, a paused milestone, a milestone awaiting refinement, or invalid roadmap state")
-      && normalizedProposeSkillContent.includes("do not add `--allow-unrefined`"),
+    ["`createdChange`", "`no-candidate`", "`refine-milestone`", "`roadmap-error`", "`--allow-unrefined`"]
+      .every((identifier) => milestoneModeSection.includes(identifier)),
     "strict-spec-propose reports the milestone's own blockers instead of selecting or overriding",
   );
+  // strict-spec-auto's guidance is verified by review; what the suite pins is structure: each
+  // blocking gate stays its own numbered step and no step calls the retired review command.
   context.assert(
-    normalizedAutoSkillContent.includes("complete project-level regression test evidence")
-      && normalizedAutoSkillContent.includes("stop before archive")
-      && normalizedAutoSkillContent.includes("actionable setup or waiting guidance")
-      && normalizedAutoSkillContent.includes("direct code review evidence")
-      && normalizedAutoSkillContent.includes("Automatically fix safe in-scope review findings")
-      && normalizedAutoSkillContent.includes("rerun strict verification plus the configured complete regression command after review-time changes")
-      && normalizedAutoSkillContent.includes("correctness, spec alignment")
-      && normalizedAutoSkillContent.includes("dedicated lint Testing task before full unit or regression test tasks")
-      && normalizedAutoSkillContent.includes("Reset context from targeted files")
-      && normalizedAutoSkillContent.includes("resume the existing populated strict change scaffold without regenerating planning artifacts")
-      && normalizedAutoSkillContent.includes("exactly matches the configured complete project regression command")
-      && normalizedAutoSkillContent.includes("proposal checkpoint")
-      && normalizedAutoSkillContent.includes("semantic self-check")
-      && normalizedAutoSkillContent.includes("decision-ready detail")
-      && normalizedAutoSkillContent.includes("scope, unchanged behavior, design decisions, task coverage, unresolved-question impact, delta spec scenarios, and delta tech use when applicable")
-      && normalizedAutoSkillContent.includes("fix safe, in-scope documentation gaps")
-      && normalizedAutoSkillContent.includes("Do not expand scope or answer unresolved human questions")
+    ["Verify", "Review", "Archive"].every((label) =>
+      new RegExp(`^\\s*\\d+\\.\\s+\\*\\*${label}\\*\\*`, "m").test(autoSkillContent))
       && !autoSkillContent.includes("strict-spec-cli review <change-name>"),
-    "strict-spec-auto runs proposal checkpoints, resumes populated scaffolds, and blocks archive without automatic safe fixes, complete regression, and direct code review evidence",
+    "strict-spec-auto keeps Verify, Review, and Archive as gate steps and never calls a review command",
   );
-  const techConventionReflectionAnchor =
-    "reusable engineering convention not yet captured under `.strict-spec-driven/tech/`";
   context.assert(
-    normalizedReviewSkillContent.includes(techConventionReflectionAnchor)
-      && normalizedReviewSkillContent.includes("(non-blocking)")
-      && normalizedReviewSkillContent.includes("mandatory final current-change tech sync")
-      && normalizedReviewSkillContent.includes("may not be deferred until after archive")
-      // The reflection reports a recommendation rather than handing the operator a choice, because
-      // the checkpoint it feeds no longer needs an answer. Asserting the absence of the old
-      // two-option wording is what keeps a later edit from reintroducing the prompt beside the
-      // recommendation and leaving both readings shipped at once.
-      && normalizedReviewSkillContent.includes("report the finding with the recommendation you derived")
-      && normalizedReviewSkillContent.includes("Do not put that choice to the operator")
+    // Structural: the reflection is its own step labelled non-blocking, it names the standards
+    // directory it compares against and the archive skill whose checkpoint applies its
+    // recommendation; the recommendation-not-choice wording itself is reviewed.
+    carriesStepLabel(reviewSkillContent, "Reflect on uncaptured engineering conventions (non-blocking)")
+      && reviewSkillContent.includes("`.strict-spec-driven/tech/`")
+      && reviewSkillContent.includes("`strict-spec-archive`")
+      // Asserting the absence of the old two-option wording keeps a later edit from reintroducing
+      // the operator prompt beside the recommendation.
       && !normalizedReviewSkillContent.includes("surface two options")
-      && normalizedAutoSkillContent.includes(techConventionReflectionAnchor)
-      && normalizedAutoSkillContent.includes("report the finding with the recommendation you derived")
-      && normalizedAutoSkillContent.includes("which applies that recommendation")
       && !normalizedAutoSkillContent.includes("surface two options"),
     "strict-spec-review and strict-spec-auto keep early convention reflection non-blocking and report a recommendation instead of an operator choice",
   );
   context.assert(
-    normalizedTechSyncSkillContent.includes("active-change sync")
-      && normalizedTechSyncSkillContent.includes("selected change's proposal, design, tasks, questions, delta specs, delta tech")
-      && normalizedTechSyncSkillContent.includes("attributable tracked and untracked files")
-      && normalizedTechSyncSkillContent.includes("explicitly approves both the normative content and its strength")
-      // Standalone maintenance keeps the confirmation; the pre-archive checkpoint that applies these
-      // same steps does not. Both halves are asserted so neither mode can absorb the other.
-      && normalizedTechSyncSkillContent.includes("Get operator confirmation, except at archive time")
-      && normalizedTechSyncSkillContent.includes("reported rather than put to the operator")
-      && normalizedTechSyncSkillContent.includes("generate <change-name> delta-tech")
-      && normalizedTechSyncSkillContent.includes("never edit a live main standard directly")
-      && normalizedTechSyncSkillContent.includes("use `tech-edit` for live standards only in standalone mode")
-      && normalizedTechSyncSkillContent.includes("Never hand-edit main-tech or tech-index YAML")
+    // Identifier-level: both modes are named, the active-change scope names the change's own
+    // artifacts and attributable files, standalone writes go through tech-edit and active-change
+    // writes through the delta-tech generator, and the archive-time checkpoint owner is named so
+    // standalone confirmation and the archive-time applied recommendation stay distinct.
+    ["active-change sync", "standalone sync", "attributable", "delta tech", "confirmation",
+      "`strict-spec-archive`", "`tech-edit`", "`generate`", "`lesson-edit`"]
+      .every((identifier) => normalizedTechSyncSkillContent.includes(identifier))
+      && techSyncSkillContent.includes("generate: strict-spec-cli generate <change-name> delta-tech --<named-args>")
+      && techSyncSkillContent.includes("tech-edit: strict-spec-cli tech-edit <standard-id>")
       && normalizedTechSyncSkillContent.includes(REGRESSION_EVIDENCE_CARVE_OUT_WORDING)
-      && normalizedArchiveSkillContent.includes("final current-change tech sync")
+      && carriesStepLabel(archiveSkillContent, "Run the final current-change tech sync")
+      && archiveSkillContent.includes("generate: strict-spec-cli generate <change-name> delta-tech --<named-args>")
+      && archiveSkillContent.includes("`strict-tech-sync`")
       // Both branches of the checkpoint decision are pinned, plus the report that replaces the
       // confirmation. Asserting only the capture branch would let a skill ship with no sanctioned
       // way to close a finding it judged change-local, and asserting neither report nor branches
       // would let the checkpoint decide invisibly.
       && normalizedArchiveSkillContent.includes("apply the recommendation the bounded evidence supports without pausing for operator confirmation")
       && normalizedArchiveSkillContent.includes("record the classification that the pattern is not reusable")
-      && normalizedArchiveSkillContent.includes("report the applied decision in the archive summary")
       && !normalizedArchiveSkillContent.includes("do not continue until the operator")
       && normalizedArchiveSkillContent.includes("Never defer a confirmed reusable convention until after archive")
       && normalizedArchiveSkillContent.includes(REGRESSION_EVIDENCE_CARVE_OUT_WORDING)
-      && normalizedArchiveSkillContent.includes("raw command only as the deterministic")
-      // strict-spec-auto delegates the sync procedure to strict-spec-archive, asserted just above,
-      // so the phrases that state the procedure are checked there rather than twice. What stays
-      // required of the orchestrating skill is the gate it owns — that it does not archive until
-      // the checkpoint clears — and the regression carve-out, which governs its own rerun decision
-      // rather than the sync and is therefore excluded from the delegated obligation.
-      && normalizedAutoSkillContent.includes("follow the delegated archive-tech-sync procedure")
-      && normalizedAutoSkillContent.includes("this skill does not archive until it has cleared")
-      // The delegation makes strict-spec-archive the statement of the procedure, so nothing in the
-      // shipped checks would notice auto describing that procedure as a pause: the phrase is not a
-      // required snippet it would be missing, and it is not one of the waived snippets the
-      // restatement check forbids. Pinning its absence is what keeps the orchestrating skill's own
-      // prose from contradicting the owner it delegates to.
-      && !normalizedAutoSkillContent.includes("pauses for an operator decision")
-      && normalizedAutoSkillContent.includes(REGRESSION_EVIDENCE_CARVE_OUT_WORDING),
+      && carriesStepLabel(archiveSkillContent, "Archive the change")
+      // strict-spec-auto delegates the sync to strict-spec-archive; the delegation is resolved
+      // structurally, and auto must not describe the applied recommendation as a pause.
+      && !normalizedAutoSkillContent.includes("pauses for an operator decision"),
     "tech sync, archive, and automatic workflows enforce bounded current-change delta-tech capture before deterministic archive",
   );
   /**
@@ -1243,118 +1185,82 @@ context.assert(
       && normalizedBugfixSkillContent.includes(REGRESSION_EVIDENCE_CARVE_OUT_WORDING),
     "the skills that record a lesson after their regression evidence state the carve-out at that step",
   );
-  const skillModel = await loadDistModule<SkillModelModule>("skills/model.js");
-  const carveOutRegistrySkills = [
-    "strict-spec-archive",
-    "strict-spec-auto",
-    "strict-spec-bugfix",
-    "strict-spec-review",
-    "strict-tech-sync",
-  ];
-  const registryMissingCarveOut = carveOutRegistrySkills.filter(
-    (skillName) => !(skillModel.CORE_STRICT_SKILL_EXPECTATIONS[skillName]?.requiredSnippets ?? [])
-      .includes(REGRESSION_EVIDENCE_CARVE_OUT_WORDING),
-  );
+  // Structural: the checkpoint is its own step between scaffolding and validation, and the
+  // planning-stage gate is never called a review.
   context.assert(
-    registryMissingCarveOut.length === 0,
-    "validate-skills requires the regression-evidence carve-out wording for every skill this suite asserts it in",
-    registryMissingCarveOut.join(", "),
-  );
-  const registryCarveOutSkills = Object.entries(skillModel.CORE_STRICT_SKILL_EXPECTATIONS)
-    .filter(([, expectation]) => (expectation.requiredSnippets ?? []).includes(REGRESSION_EVIDENCE_CARVE_OUT_WORDING))
-    .map(([skillName]) => skillName)
-    .sort();
-  context.assert(
-    registryCarveOutSkills.join(",") === [...carveOutRegistrySkills].sort().join(","),
-    "no skill requires the carve-out wording without this suite asserting it reaches that package",
-    registryCarveOutSkills.join(", "),
-  );
-  context.assert(
-    normalizedBrainstormSkillContent.includes("proposal checkpoint")
-      && normalizedBrainstormSkillContent.includes("before validation")
-      && normalizedBrainstormSkillContent.includes("semantic self-check")
-      && normalizedBrainstormSkillContent.includes("confirmed brainstorm summary")
-      && normalizedBrainstormSkillContent.includes("decision-ready detail")
-      && normalizedBrainstormSkillContent.includes("scope, unchanged behavior, design decisions, task coverage, unresolved-question impact, delta spec scenarios, and delta tech use when applicable")
-      && normalizedBrainstormSkillContent.includes("fix safe, in-scope documentation gaps")
-      && normalizedBrainstormSkillContent.includes("Do not expand scope or answer unresolved human questions")
-      && normalizedBrainstormSkillContent.includes("proposal checkpoint refinements made")
+    ["Scaffold and populate", "Run the proposal checkpoint", "Validate"]
+      .every((label) => carriesStepLabel(brainstormSkillContent, label))
+      && brainstormSkillContent.indexOf("**Scaffold and populate**") < brainstormSkillContent.indexOf("**Run the proposal checkpoint**")
+      && brainstormSkillContent.indexOf("**Run the proposal checkpoint**") < brainstormSkillContent.indexOf("**Validate**")
       && !normalizedBrainstormSkillContent.includes("proposal review"),
     "strict-spec-brainstorm runs a proposal checkpoint over generated planning artifacts before ready/verify handoff",
   );
   // brainstorm reaches the routing and task-authoring rules through strict-spec-propose, so what is
   // asserted here is the step that reaches each one plus the part propose does not state: that the
   // intake gate runs before brainstorm's own confirmation checkpoint, not only before handoff.
+  // Structural: every delegated id is reached from Steps, and the intake gate, interrogation, scene
+  // routing, and spec routing are all reached before the confirmation step, which precedes the step
+  // that scaffolds anything.
+  const brainstormSteps = brainstormSkillContent.split("## Steps")[1] ?? "";
+  const brainstormConfirmAt = brainstormSteps.indexOf("**Confirm the proposal summary**");
   context.assert(
-    normalizedBrainstormSkillContent.includes("decided with the delegated spec-artifact-routing procedure")
-      && normalizedBrainstormSkillContent.includes("populate `tasks.yaml` by following the delegated task-list-authoring procedure")
-      && normalizedBrainstormSkillContent.includes("following the delegated delta-artifact-authoring procedure")
-      && normalizedBrainstormSkillContent.includes("run the delegated change-intake-gate procedure")
-      && normalizedBrainstormSkillContent.includes("the delegated requirement-interrogation procedure asks for")
-      && normalizedBrainstormSkillContent.includes("before this skill's own proposal confirmation checkpoint, not only before implementation handoff"),
+    brainstormConfirmAt > 0
+      && brainstormConfirmAt < brainstormSteps.indexOf("**Scaffold and populate**")
+      && ["change-intake-gate", "requirement-interrogation", "scene-first-routing", "spec-artifact-routing"]
+        .every((obligation) => { const at = brainstormSteps.indexOf(obligation); return at >= 0 && at < brainstormConfirmAt; })
+      && ["task-list-authoring", "delta-artifact-authoring"]
+        .every((obligation) => brainstormSteps.indexOf(obligation) > brainstormConfirmAt),
     "strict-spec-brainstorm reaches each delegated procedure from a step and keeps the confirmation-gate increment",
   );
-  const technicalOnlyChangeCreationSkillChecks: Array<[string, string]> = [
-    [normalizedProposeSkillContent, "strict-spec-propose"],
-    [normalizedRoadmapRecommendSkillContent, "strict-roadmap-recommend"],
-  ];
-  // strict-spec-auto, strict-spec-bugfix and strict-spec-brainstorm are absent here and from the
-  // technical-only list below because they delegate delta-artifact-authoring and spec-artifact-
-  // routing rather than stating them; every such delegation is resolved against its owner by the
-  // shipped delegation check.
-  const incrementalDeltaScenarioGuidanceChecks: Array<[string, string]> = [
-    [normalizedProposeSkillContent, "strict-spec-propose"],
-    [normalizedRoadmapRecommendSkillContent, "strict-roadmap-recommend"],
-  ];
-  for (const [normalizedSkillContent, skillName] of incrementalDeltaScenarioGuidanceChecks) {
-    context.assert(
-      normalizedSkillContent.includes("One requirement can include multiple scenario groups by repeating `--scenario`")
-        && normalizedSkillContent.includes("later compatible call for the same operation, requirement id, strength, and statement appends new scenario ids")
-        && normalizedSkillContent.includes("remains idempotent for equivalent scenarios")
-        && normalizedSkillContent.includes("Scenarios append on their own, so nothing needs rebuilding or hand-editing to add one")
-        && normalizedSkillContent.includes("Drop a single scenario with `--remove-scenario <requirement-id>:<scenario-id>`"),
-      `${skillName} documents non-destructive incremental delta scenario generation`,
-    );
-  }
-  for (const [normalizedSkillContent, skillName] of technicalOnlyChangeCreationSkillChecks) {
-    context.assert(
-      normalizedSkillContent.includes("A strict change may legitimately have no delta spec")
-        && normalizedSkillContent.includes("Do not invent a `delta-spec` just to satisfy artifact shape")
-        && normalizedSkillContent.includes("only when the change has observable spec impact")
-        && normalizedSkillContent.includes("leave the `specs/` directory empty rather than inventing a prose-only file")
-        && normalizedSkillContent.includes("script or tooling")
-        && normalizedSkillContent.includes("validation commands")
-        && normalizedSkillContent.includes("`ready`/`verify`")
-        && normalizedSkillContent.includes("archive or archive-merge checks"),
-      `${skillName} explains technical-only changes can omit delta specs while still covering scripts, validation, verification, and archive checks`,
-    );
-  }
+  // Identifier-level: modify edits through the tasks generator help, keeps each delta's target
+  // identity, and places tasks with the positional anchors rather than appending them.
+  context.assert(
+    carriesStepLabel(modifySkillContent, "Apply targeted edits through `generate`")
+      && ["`strict-spec-cli generate --help --json`", "`target_spec`", "`target_standard`", "`--before`", "`--after`"]
+        .every((identifier) => normalizedModifySkillContent.includes(identifier)),
+    "strict-spec-modify edits through generate, preserves delta target identity, and places tasks by anchor",
+  );
+  // strict-roadmap-recommend, strict-spec-auto, strict-spec-bugfix and strict-spec-brainstorm
+  // delegate delta-artifact-authoring and spec-artifact-routing to strict-spec-propose rather than
+  // stating them; every such delegation is resolved against its owner by the shipped delegation check.
+  // strict-spec-propose owns both procedures; its guidance is reviewed and what is asserted is
+  // structure: the delta-spec authoring step and the routing section other skills delegate to, the
+  // per-target generator they direct, and the directories and the empty-spec decision id the routing
+  // decides between. Incremental scenario semantics belong to generate help, which the step names.
+  const proposeRoutingSection = normalizedProposeSkillContent.split("## Spec and Technical Artifact Routing")[1]?.split(" ## ")[0] ?? "";
+  context.assert(
+    carriesStepLabel(proposeSkillContent, "Generate strict YAML delta specs only when specs change")
+      && normalizedProposeSkillContent.includes("`generate <change-name> delta-spec`")
+      && normalizedProposeSkillContent.includes("`strict-spec-cli generate --help --json`"),
+    "strict-spec-propose keeps the delta-spec authoring step and points at generate help for its semantics",
+  );
+  context.assert(
+    ["`specs/`", "`tech/`", "`no-delta-spec`", "`ready`/`verify`"]
+      .every((identifier) => proposeRoutingSection.includes(identifier)),
+    "strict-spec-propose routes technical-only changes to an empty specs directory with a recorded decision and complete validation tasks",
+  );
   // bugfix reaches the general routing rule through strict-spec-propose, so what is asserted here is
   // the part propose does not state: how a bugfix instantiates that rule, and the step that reaches
   // the delegated procedure. Asserting the general rule again would be asserting the delegation's
   // own target, which the delegation check already covers.
+  const bugfixPlanStep = normalizedBugfixSkillContent.split("**Plan the fix**")[1]?.split("**Run the proposal checkpoint**")[0] ?? "";
   context.assert(
-    normalizedBugfixSkillContent.includes("route them with the delegated spec-artifact-routing and delta-artifact-authoring procedures")
-      && normalizedBugfixSkillContent.includes("Leave `specs/` empty only for a purely internal defect with no observable spec impact")
-      && normalizedBugfixSkillContent.includes("prefer `MODIFIED` operations when the bug corrects an existing requirement")
-      && normalizedBugfixSkillContent.includes("reproduction evidence")
-      && normalizedBugfixSkillContent.includes("validation commands")
-      && normalizedBugfixSkillContent.includes("`ready`/`verify`")
-      && normalizedBugfixSkillContent.includes("archive or archive-merge checks"),
+    ["spec-artifact-routing", "delta-artifact-authoring", "task-list-authoring", "requirement-interrogation",
+      "`MODIFIED`", "`specs/`", "`ready`/`verify`"]
+      .every((identifier) => bugfixPlanStep.includes(identifier)),
     "strict-spec-bugfix states how a bugfix instantiates the delegated spec-artifact routing, and still covers reproduction, validation, verification, and archive checks",
   );
+  // Structural: the bugfix boundary is a fixed sequence of steps — fit check, reproduction before any
+  // planning, the proposal checkpoint, the minimal fix, regression evidence, review, and archive —
+  // the unclear-issue handoff names a packaged skill, and no step invokes a review command.
+  const bugfixStepLabels = ["Confirm bugfix fit", "Reproduce before fixing", "Run the proposal checkpoint",
+    "Implement the minimal fix", "Run regression evidence", "Verify and review", "Archive only when clean"];
   context.assert(
-    normalizedBugfixSkillContent.includes("known bug")
-      && normalizedBugfixSkillContent.includes("Reproduce before fixing")
-      && normalizedBugfixSkillContent.includes("failing regression")
-      && normalizedBugfixSkillContent.includes("minimal fix")
-      && normalizedBugfixSkillContent.includes("strict-spec-brainstorm")
-      && normalizedBugfixSkillContent.includes("proposal checkpoint")
-      && normalizedBugfixSkillContent.includes("fix safe, in-scope documentation gaps")
-      && normalizedBugfixSkillContent.includes("direct review")
-      && normalizedBugfixSkillContent.includes("Automatically fix safe in-scope review findings")
-      && normalizedBugfixSkillContent.includes("rerun strict verification plus the configured complete regression command after review-time changes")
-      && normalizedBugfixSkillContent.includes("Do not call or rely on a `strict-spec-cli review` command")
+    bugfixStepLabels.every((label) => carriesStepLabel(bugfixSkillContent, label))
+      && bugfixStepLabels.every((label, index) => index === 0
+        || bugfixSkillContent.indexOf(`**${label}**`) > bugfixSkillContent.indexOf(`**${bugfixStepLabels[index - 1]}**`))
+      && bugfixSkillContent.split("**Confirm bugfix fit**")[1]?.split("**Load context**")[0]?.includes("`strict-spec-brainstorm`") === true
+      && bugfixSkillContent.includes("`strict-spec-cli review`")
       && !bugfixSkillContent.includes("strict-spec-cli review <change-name>"),
     "strict-spec-bugfix is constrained to known bugs with reproduction, regression coverage, minimal fixes, and brainstorm handoff for unclear issues",
   );
@@ -1364,37 +1270,29 @@ context.assert(
       && roadmapPlanSkillContent.includes("roadmap-generate-planned-change: strict-spec-cli roadmap-generate planned-change")
       && normalizedRoadmapPlanSkillContent.includes("Before any other step, run `strict-spec-cli check-workflow-state`")
       && normalizedRoadmapPlanSkillContent.includes("stop immediately and tell the user to run `/strict-spec-init`")
-      && normalizedRoadmapPlanSkillContent.includes("roadmap-generate milestone")
-      && normalizedRoadmapPlanSkillContent.includes("<milestone-id>-<planned-change-id>.yaml")
-      && normalizedRoadmapPlanSkillContent.includes("never choose or edit planned-change filenames by hand")
-      && normalizedRoadmapPlanSkillContent.includes("roadmap-sync --fix-names")
-      && normalizedRoadmapPlanSkillContent.includes("executable planning context")
-      && normalizedRoadmapPlanSkillContent.includes("Review the roadmap plan before handoff")
+      && ["`roadmap-generate milestone`", "`roadmap-generate planned-change`", "`<milestone-id>-<planned-change-id>.yaml`",
+        "`--fix-names`", "`roadmap-defer`", "`order`"]
+        .every((identifier) => normalizedRoadmapPlanSkillContent.includes(identifier))
+      && carriesStepLabel(roadmapPlanSkillContent, "Author executable detail")
+      && carriesStepLabel(roadmapPlanSkillContent, "Review the roadmap plan before handoff")
       && !roadmapPlanSkillContent.includes("strict-spec-cli init"),
     "strict-roadmap-plan requires existing strict workflow state, CLI-owned planned-change naming, executable detail guidance, and review guidance",
   );
   context.assert(
     roadmapTransitionSkillContent.includes("roadmap-archive: strict-spec-cli roadmap-archive [milestone-id]")
-      && normalizedRoadmapTransitionSkillContent.includes("default to all unarchived milestones")
-      && normalizedRoadmapTransitionSkillContent.includes("only milestones whose derived status is complete")
-      && normalizedRoadmapTransitionSkillContent.includes("completed standalone planned-change")
+      && /^\| `archive` \| `roadmap-archive` \|/m.test(roadmapTransitionSkillContent)
       && !roadmapTransitionSkillContent.includes("strict-spec-cli init"),
     "strict-roadmap-transition carries the default-all completed milestone archive guidance the deleted strict-roadmap-archive skill asserted",
   );
   context.assert(
     roadmapRecommendSkillContent.includes("roadmap-recommend: strict-spec-cli roadmap-recommend [--milestone <milestone-id>]")
-      && normalizedRoadmapRecommendSkillContent.includes("treat the command's selected planned change as authoritative")
-      && normalizedRoadmapRecommendSkillContent.includes("matching numeric prefix after ignoring leading zeros")
       && normalizedRoadmapRecommendSkillContent.includes("strict-spec-cli roadmap-recommend --milestone <resolved-milestone-id>")
-      && normalizedRoadmapRecommendSkillContent.includes("matches zero milestones or more than one milestone")
-      && normalizedRoadmapRecommendSkillContent.includes("before reading broad roadmap context")
-      && normalizedRoadmapRecommendSkillContent.includes("Use `ready` as the proposal handoff validation")
-      && normalizedRoadmapRecommendSkillContent.includes("populated change scaffold")
-      && normalizedRoadmapRecommendSkillContent.includes("proposal checkpoint")
-      && normalizedRoadmapRecommendSkillContent.includes("decision-ready detail")
-      && normalizedRoadmapRecommendSkillContent.includes("scope, unchanged behavior, design decisions, task coverage, unresolved-question impact, delta spec scenarios, and delta tech use when applicable")
-      && normalizedRoadmapRecommendSkillContent.includes("fix safe, in-scope documentation gaps")
-      && normalizedRoadmapRecommendSkillContent.includes("instead of manually choosing among planned changes"),
+      && ["Recommend and create in one call", "Stop when nothing was created", "Run the proposal checkpoint, then `ready`",
+        "Continue automatically"]
+        .every((label) => carriesStepLabel(roadmapRecommendSkillContent, label))
+      && ["`ready <change-name>`", "`strict-spec-auto`", "`roadmap-error`", "`refine-milestone`", "`no-candidate`",
+        "`--allow-unrefined`"]
+        .every((identifier) => normalizedRoadmapRecommendSkillContent.includes(identifier)),
     "strict-roadmap-recommend requires scripted-first recommendation, proposal checkpoint, ready handoff, and populated auto resume guidance",
   );
   context.assert(
@@ -1406,21 +1304,19 @@ context.assert(
       && roadmapReviewSkillContent.includes("roadmap-generate-milestone: strict-spec-cli roadmap-generate milestone --<named-args>")
       && roadmapReviewSkillContent.includes("roadmap-generate-planned-change: strict-spec-cli roadmap-generate planned-change")
       && roadmapReviewSkillContent.includes("roadmap-sync: strict-spec-cli roadmap-sync")
-      && normalizedRoadmapReviewSkillContent.includes("all milestones whose status is not complete")
-      && normalizedRoadmapReviewSkillContent.includes("use roadmap-generate milestone for milestone YAML shape")
-      && normalizedRoadmapReviewSkillContent.includes("<milestone-id>-<planned-change-id>.yaml")
-      && normalizedRoadmapReviewSkillContent.includes("roadmap-sync --fix-names")
-      && normalizedRoadmapReviewSkillContent.includes("concrete and executable")
-      && normalizedRoadmapReviewSkillContent.includes("check milestone intake_questions for answer evidence")
-      && normalizedRoadmapReviewSkillContent.includes("goal`, `scope`, `done_criteria`, `dependencies`, `risks`, `details`, `notes`")
-      && normalizedRoadmapReviewSkillContent.includes("owned planned-change `summary`, `details`, `depends_on`, and metadata")
-      && normalizedRoadmapReviewSkillContent.includes("Do not record milestone-level intake gaps in change-level `questions.yaml`"),
+      && ["Respect deliberate deferral", "Assess each milestone", "Apply fixes directly", "Resync and report"]
+        .every((label) => carriesStepLabel(roadmapReviewSkillContent, label))
+      && ["`roadmap-generate milestone`", "`roadmap-generate planned-change`", "`<milestone-id>-<planned-change-id>.yaml`",
+        "`--fix-names`", "`intake_questions`", "`awaiting_refinement`", "`questions.yaml`"]
+        .every((identifier) => normalizedRoadmapReviewSkillContent.includes(identifier)),
     "strict-roadmap-review validates all-incomplete milestone, direct-fix, and intake-answer guidance",
   );
   context.assert(
-    normalizedInitSkillContent.includes("Ensure AGENTS.md exists")
-      && normalizedInitSkillContent.includes("generate a concise `AGENTS.md`")
-      && normalizedInitSkillContent.includes("never overwrite an existing `AGENTS.md`"),
+    // The step anchor keeps the AGENTS.md obligation its own step; the identifier and the
+    // non-overwrite prohibition are what the requirement states, independent of wording.
+    /^\s*\d+\.\s+\*\*Ensure AGENTS\.md exists\*\*/m.test(initSkillContent)
+      && normalizedInitSkillContent.includes("`AGENTS.md`")
+      && /never overwrite[^.]*`AGENTS\.md`/i.test(normalizedInitSkillContent),
     "strict-spec-init directs the agent to generate AGENTS.md when missing and never overwrite an existing one",
   );
   context.assert(
@@ -1663,6 +1559,7 @@ try {
       "```yaml",
       "init: strict-spec-cli init",
       "demo: strict-spec-cli verify demo",
+      "bogus: strict-spec-cli not-a-registered-command <change-name>",
       "```",
       "",
       "## Notes",
@@ -1698,8 +1595,21 @@ try {
     "invalid packaging reports stale legacy workflow reference diagnostic",
   );
   context.assert(
-    invalidResultA.diagnostics.some((diagnostic) => diagnostic.code === "skill.strict_workflow.precheck.missing"),
-    "invalid packaging reports missing strict workflow precheck guidance",
+    invalidResultA.diagnostics.some(
+      (diagnostic) =>
+        diagnostic.code === "skill.commands_section.command.unregistered"
+        && diagnostic.path.endsWith("#commands.bogus")
+        && diagnostic.actual === "not-a-registered-command",
+    ),
+    "a command mapping invoking an unregistered subcommand reports the mapping key and the subcommand",
+  );
+  context.assert(
+    !invalidResultA.diagnostics.some(
+      (diagnostic) =>
+        diagnostic.code === "skill.commands_section.command.unregistered"
+        && (diagnostic.path.endsWith("#commands.demo") || diagnostic.path.endsWith("#commands.init")),
+    ),
+    "command mappings invoking registered subcommands report no unregistered-subcommand diagnostic",
   );
   context.assert(
     invalidResultA.diagnostics.some((diagnostic) => diagnostic.code === "skill.strict_workflow.check_command.missing"),
@@ -1885,23 +1795,6 @@ try {
     "utf8",
   );
 
-  const canonicalIdLines = [
-    "- `requirement-problem` — what is going wrong",
-    "- `requirement-outcome` — what proves it solved",
-    "- `requirement-trigger` — why now",
-    "- `requirement-non-goals` — what must not change",
-    "- `requirement-interpretation` — which reading is meant",
-  ];
-  const askingTechniqueLines = [
-    "Ask one question at a time.",
-    "Carry a concrete guess into every question.",
-    "Reject an answer that names a solution.",
-  ];
-  const explanationDutyLines = [
-    "Always explain why the question matters before posing it.",
-    "When an answer cannot be used, state the reason for the pushback.",
-  ];
-
   function writeInterrogationSkill(bodyLines: string[]): void {
     writeFileSync(
       path.join(interrogationSkillDir, "SKILL.md"),
@@ -1930,68 +1823,63 @@ try {
     );
   }
 
-  function interrogationDiagnostics(): Array<{ code: string; expected?: string }> {
+  // Judgment-section checks are structural: a governed skill carries the section or delegates the
+  // obligation. The diagnostics are filtered to the judgment codes, because a delegation in this
+  // single-package root also reports its absent owner through the separate delegation check.
+  const judgmentCodes = [
+    "skill.requirement_interrogation.heading.missing",
+    "skill.change_intake_gate.heading.missing",
+    "skill.scene_first_routing.heading.missing",
+  ];
+  function judgmentDiagnostics(): Array<{ code: string; path: string; expected?: string }> {
     return skillValidationModule
       .validateStrictSkillPackaging(interrogationGuidanceRoot)
-      .diagnostics.filter((diagnostic) => diagnostic.code.startsWith("skill.requirement_interrogation."));
+      .diagnostics.filter((diagnostic) => judgmentCodes.includes(diagnostic.code));
   }
 
   writeInterrogationSkill(["## Steps", "", "Do the work."]);
-  const missingSection = interrogationDiagnostics();
-  context.assert(
-    missingSection.some((diagnostic) => diagnostic.code === "skill.requirement_interrogation.heading.missing"),
-    "validate-skills rejects a proposal-oriented skill missing the requirement-interrogation section",
-  );
+  const missingSections = judgmentDiagnostics();
+  for (const code of judgmentCodes) {
+    context.assert(
+      missingSections.some(
+        (diagnostic) => diagnostic.code === code && diagnostic.path.includes("strict-spec-brainstorm"),
+      ),
+      `validate-skills rejects a governed skill carrying neither the section nor a delegation (${code})`,
+      `diagnostics: ${JSON.stringify(missingSections)}`,
+    );
+  }
 
+  // Any wording under the required headings passes: the check names structure, not phrases.
   writeInterrogationSkill([
     "## Requirement Interrogation",
     "",
-    "Requirement answers are never answered from repository evidence.",
-    ...canonicalIdLines,
-    ...explanationDutyLines,
+    "Ask the requester what is wrong, in whatever words fit the conversation.",
+    "",
+    "## Change Intake Question Gate",
+    "",
+    "Answer what the repository can answer; ask about the rest.",
+    "",
+    "## Scene-First Requirement Routing",
+    "",
+    "Describe the situation before the requirements.",
   ]);
-  const missingTechnique = interrogationDiagnostics();
   context.assert(
-    missingTechnique.length > 0
-      && missingTechnique.every((diagnostic) => diagnostic.code === "skill.requirement_interrogation.guidance.missing"),
-    "validate-skills rejects interrogation guidance that omits the asking technique",
-  );
-  context.assert(
-    missingTechnique.some((diagnostic) => diagnostic.expected === "one question at a time"),
-    "the asking-technique diagnostic names the missing rule",
-    `diagnostics: ${JSON.stringify(missingTechnique)}`,
+    judgmentDiagnostics().length === 0,
+    "validate-skills accepts reworded prose under the required judgment section headings",
+    `diagnostics: ${JSON.stringify(judgmentDiagnostics())}`,
   );
 
   writeInterrogationSkill([
-    "## Requirement Interrogation",
+    "## Delegated Procedures",
     "",
-    "Requirement answers are never answered from repository evidence.",
-    ...canonicalIdLines,
-    ...askingTechniqueLines,
-  ]);
-  const missingExplanation = interrogationDiagnostics();
-  context.assert(
-    missingExplanation.some((diagnostic) => diagnostic.expected === "explain why the question matters"),
-    "validate-skills rejects interrogation guidance that omits the explain-before-asking duty",
-    `diagnostics: ${JSON.stringify(missingExplanation)}`,
-  );
-  context.assert(
-    missingExplanation.some((diagnostic) => diagnostic.expected === "state the reason for the pushback"),
-    "validate-skills rejects interrogation guidance that omits the explained-pushback duty",
-  );
-
-  writeInterrogationSkill([
-    "## Requirement Interrogation",
-    "",
-    "Requirement answers are never answered from repository evidence.",
-    ...canonicalIdLines,
-    ...askingTechniqueLines,
-    ...explanationDutyLines,
+    "- requirement-interrogation: owned by `strict-spec-propose`",
+    "- change-intake-gate: owned by `strict-spec-propose`",
+    "- scene-first-routing: owned by `strict-spec-propose`",
   ]);
   context.assert(
-    interrogationDiagnostics().length === 0,
-    "validate-skills accepts complete requirement-interrogation guidance",
-    `diagnostics: ${JSON.stringify(interrogationDiagnostics())}`,
+    judgmentDiagnostics().length === 0,
+    "a declared delegation satisfies each judgment-section obligation without the section inline",
+    `diagnostics: ${JSON.stringify(judgmentDiagnostics())}`,
   );
 } finally {
   rmSync(interrogationGuidanceRoot, { recursive: true, force: true });
@@ -2023,11 +1911,6 @@ try {
   );
 
   const taskAuthoringLine = "Populate the list with `strict-spec-cli generate <change-name> tasks --implementation`.";
-  const placementGuidanceLines = [
-    "Place a task with `--before <task-id>` or `--after <task-id>` instead of letting it append;",
-    "task order is the order `apply` walks, so a task that must run before existing pending work",
-    "is anchored rather than appended.",
-  ];
 
   const authoringCommandLine = "generate: strict-spec-cli generate <change-name> tasks --<named-args>";
   const readOnlyCommandLine = "verify: strict-spec-cli verify <change-name>";
@@ -2065,37 +1948,45 @@ try {
       .validateStrictSkillPackaging(taskOrderGuidanceRoot)
       .diagnostics.filter((diagnostic) => diagnostic.code.startsWith("skill.task_order."));
 
-  // Negative case: a task-authoring skill with the guidance removed must fail, naming its file.
-  writeTaskOrderSkill(["## Steps", "", taskAuthoringLine]);
-  const missingPlacement = taskOrderDiagnostics();
+  // Negative case: a scanned task-authoring skill that neither maps generate nor delegates fails.
+  writeTaskOrderSkill(["## Steps", "", taskAuthoringLine], readOnlyCommandLine);
+  const missingMapping = taskOrderDiagnostics();
   context.assert(
-    missingPlacement.length > 0
-      && missingPlacement.every((diagnostic) => diagnostic.code === "skill.task_order.placement_guidance.missing"),
-    "validate-skills rejects a task-authoring skill whose ordering guidance was removed",
-    `diagnostics: ${JSON.stringify(missingPlacement)}`,
+    missingMapping.length > 0
+      && missingMapping.every((diagnostic) => diagnostic.code === "skill.task_order.generate_mapping.missing"),
+    "validate-skills rejects a scanned task-authoring skill that neither maps generate nor delegates task-list authoring",
+    `diagnostics: ${JSON.stringify(missingMapping)}`,
   );
   context.assert(
-    missingPlacement.every((diagnostic) => diagnostic.path.includes(taskOrderSkillName)),
+    missingMapping.every((diagnostic) => diagnostic.path.includes(taskOrderSkillName)),
     "the task-order diagnostic names the offending skill file",
-    `diagnostics: ${JSON.stringify(missingPlacement)}`,
+    `diagnostics: ${JSON.stringify(missingMapping)}`,
   );
-  for (const expected of [
-    "`--before <task-id>` or `--after <task-id>`",
-    "task order is the order `apply` walks",
-    "must run before existing pending work is anchored rather than appended",
-  ]) {
-    context.assert(
-      missingPlacement.some((diagnostic) => diagnostic.expected === expected),
-      `each task-order matcher category fires on realistic input (${expected})`,
-      `diagnostics: ${JSON.stringify(missingPlacement)}`,
-    );
-  }
 
-  // Positive case: the scan governs a skill no list names, purely from its task-authoring text.
-  writeTaskOrderSkill(["## Steps", "", taskAuthoringLine, "", ...placementGuidanceLines]);
+  // Positive case: the scan governs a skill no list names, and its generate mapping satisfies it.
+  writeTaskOrderSkill(["## Steps", "", taskAuthoringLine]);
   context.assert(
     taskOrderDiagnostics().length === 0,
-    "validate-skills accepts a scanned task-authoring skill that carries the ordering guidance",
+    "validate-skills accepts a scanned task-authoring skill that maps the generate command",
+    `diagnostics: ${JSON.stringify(taskOrderDiagnostics())}`,
+  );
+
+  // A delegation satisfies it without the mapping.
+  writeTaskOrderSkill(
+    [
+      "## Delegated Procedures",
+      "",
+      "- task-list-authoring: owned by `strict-spec-propose`",
+      "",
+      "## Steps",
+      "",
+      taskAuthoringLine,
+    ],
+    readOnlyCommandLine,
+  );
+  context.assert(
+    taskOrderDiagnostics().length === 0,
+    "a task-list-authoring delegation satisfies a scanned skill without a generate mapping",
     `diagnostics: ${JSON.stringify(taskOrderDiagnostics())}`,
   );
 
@@ -2112,7 +2003,7 @@ try {
   const sectionProseOnly = taskOrderDiagnostics();
   context.assert(
     sectionProseOnly.length > 0
-      && sectionProseOnly.every((diagnostic) => diagnostic.code === "skill.task_order.placement_guidance.missing"),
+      && sectionProseOnly.every((diagnostic) => diagnostic.code === "skill.task_order.generate_mapping.missing"),
     "a skill that prescribes task-list section content is governed even without naming the generator",
     `diagnostics: ${JSON.stringify(sectionProseOnly)}`,
   );
@@ -2129,93 +2020,6 @@ try {
   );
 } finally {
   rmSync(taskOrderGuidanceRoot, { recursive: true, force: true });
-}
-
-// The apply skill carries the out-of-order completion guidance rather than the placement guidance,
-// so its branch needs its own negative case.
-const applyGuidanceRoot = mkdtempSync(path.join(os.tmpdir(), "strict-skill-apply-order-"));
-try {
-  const applySkillDir = path.join(applyGuidanceRoot, "skills", "strict-spec-apply");
-  mkdirSync(path.join(applyGuidanceRoot, "dist", "scripts"), { recursive: true });
-  mkdirSync(path.join(applyGuidanceRoot, "dist", "templates"), { recursive: true });
-  mkdirSync(applySkillDir, { recursive: true });
-  symlinkSync("../../dist/scripts", path.join(applySkillDir, "scripts"));
-  symlinkSync("../../dist/templates", path.join(applySkillDir, "templates"));
-  writeFileSync(
-    path.join(applyGuidanceRoot, "skills", "marketplace.json"),
-    JSON.stringify(
-      {
-        schema: "strict-spec-driven/skill-marketplace/v1",
-        namespace: "strict-spec-driven",
-        skills: [{ name: "strict-spec-apply", family: "strict-spec" }],
-      },
-      null,
-      2,
-    ) + "\n",
-    "utf8",
-  );
-
-  function writeApplySkill(bodyLines: string[]): void {
-    writeFileSync(
-      path.join(applySkillDir, "SKILL.md"),
-      [
-        "---",
-        "name: strict-spec-apply",
-        "description: stub",
-        "metadata:",
-        "  skill_id: strict_spec_apply",
-        "  author: strict-spec-driven",
-        "  type: agent_skill",
-        "  version: 1.0.0",
-        "---",
-        "",
-        "# strict-spec-apply",
-        "",
-        "## This Skill's Commands",
-        "",
-        "```yaml",
-        "apply: strict-spec-cli apply <change-name>",
-        "```",
-        "",
-        ...bodyLines,
-      ].join("\n") + "\n",
-      "utf8",
-    );
-  }
-
-  const applyOrderDiagnostics = (): Array<{ code: string; path: string; expected?: string }> =>
-    skillValidationModule
-      .validateStrictSkillPackaging(applyGuidanceRoot)
-      .diagnostics.filter((diagnostic) => diagnostic.code.startsWith("skill.task_order."));
-
-  writeApplySkill(["## Steps", "", "Run the apply command after finishing a task."]);
-  const missingApplyGuidance = applyOrderDiagnostics();
-  context.assert(
-    missingApplyGuidance.length > 0
-      && missingApplyGuidance.every((diagnostic) => diagnostic.code === "skill.task_order.apply_guidance.missing"),
-    "validate-skills rejects an apply skill missing the out-of-order completion guidance",
-    `diagnostics: ${JSON.stringify(missingApplyGuidance)}`,
-  );
-  context.assert(
-    missingApplyGuidance.some((diagnostic) => diagnostic.expected === "`apply` is positional, not addressed"),
-    "the apply-guidance diagnostic names the positional-versus-addressed rule",
-    `diagnostics: ${JSON.stringify(missingApplyGuidance)}`,
-  );
-
-  writeApplySkill([
-    "## Steps",
-    "",
-    "`apply` is positional, not addressed: it completes whichever task is next in list order.",
-    "Record work finished out of order with `--task <id> --status complete`, and fix a wrong",
-    "sequence with `--before <task-id>` or `--after <task-id>`.",
-  ]);
-  context.assert(
-    applyOrderDiagnostics().length === 0,
-    "validate-skills accepts an apply skill carrying the out-of-order completion guidance",
-    `diagnostics: ${JSON.stringify(applyOrderDiagnostics())}`,
-  );
-} finally {
-  rmSync(applyGuidanceRoot, { recursive: true, force: true });
 }
 
 const invalidGenericCommandSkillRoot = mkdtempSync(path.join(os.tmpdir(), "strict-skill-generic-command-invalid-"));
@@ -2413,24 +2217,24 @@ try {
   );
 
   const invalidRoadmapPlanGuidanceResult = skillValidationModule.validateStrictSkillPackaging(invalidRoadmapPlanGuidanceRoot);
-  context.assert(!invalidRoadmapPlanGuidanceResult.valid, "strict skill validation fails when roadmap plan omits detail and review guidance");
+  context.assert(!invalidRoadmapPlanGuidanceResult.valid, "strict skill validation fails when roadmap plan omits a required command mapping");
+  for (const commandKey of ["roadmap-generate-milestone", "roadmap-generate-planned-change"]) {
+    context.assert(
+      invalidRoadmapPlanGuidanceResult.diagnostics.some(
+        (diagnostic) =>
+          diagnostic.code === "skill.roadmap.command.missing"
+          && diagnostic.path === `skills/strict-roadmap-plan/SKILL.md#commands.${commandKey}`,
+      ),
+      `roadmap plan skill validation requires the ${commandKey} command mapping`,
+    );
+  }
   context.assert(
-    invalidRoadmapPlanGuidanceResult.diagnostics.some(
+    !invalidRoadmapPlanGuidanceResult.diagnostics.some(
       (diagnostic) =>
-        diagnostic.code === "skill.roadmap.required_snippet.missing"
-        && diagnostic.path === "skills/strict-roadmap-plan/SKILL.md"
-        && diagnostic.expected === "executable planning context",
+        diagnostic.code === "skill.roadmap.command.missing"
+        && (diagnostic.path.endsWith("#commands.roadmap-status") || diagnostic.path.endsWith("#commands.roadmap-sync")),
     ),
-    "roadmap plan skill validation requires executable detail guidance",
-  );
-  context.assert(
-    invalidRoadmapPlanGuidanceResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.roadmap.required_snippet.missing"
-        && diagnostic.path === "skills/strict-roadmap-plan/SKILL.md"
-        && diagnostic.expected === "Review the roadmap plan before handoff",
-    ),
-    "roadmap plan skill validation requires post-sync review guidance",
+    "roadmap plan skill validation accepts the roadmap-status and roadmap-sync mappings it carries",
   );
 } finally {
   rmSync(invalidRoadmapPlanGuidanceRoot, { recursive: true, force: true });
@@ -2525,33 +2329,16 @@ try {
     ),
     "strict-roadmap-review invalid packaging requires the roadmap-sync command mapping",
   );
-  context.assert(
-    invalidRoadmapReviewResultA.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.roadmap.required_snippet.missing"
-        && diagnostic.path === "skills/strict-roadmap-review/SKILL.md"
-        && diagnostic.expected === "all milestones whose status is not complete",
-    ),
-    "strict-roadmap-review invalid packaging requires all-incomplete-milestones scope guidance",
-  );
-  context.assert(
-    invalidRoadmapReviewResultA.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.roadmap.required_snippet.missing"
-        && diagnostic.path === "skills/strict-roadmap-review/SKILL.md"
-        && diagnostic.expected === "use roadmap-generate milestone for milestone YAML shape",
-    ),
-    "strict-roadmap-review invalid packaging requires milestone command guidance",
-  );
-  context.assert(
-    invalidRoadmapReviewResultA.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.roadmap.required_snippet.missing"
-        && diagnostic.path === "skills/strict-roadmap-review/SKILL.md"
-        && diagnostic.expected === "check milestone intake_questions for answer evidence",
-    ),
-    "strict-roadmap-review invalid packaging requires intake-answer review guidance",
-  );
+  for (const commandKey of ["roadmap-generate-milestone", "roadmap-generate-planned-change"]) {
+    context.assert(
+      invalidRoadmapReviewResultA.diagnostics.some(
+        (diagnostic) =>
+          diagnostic.code === "skill.roadmap.command.missing"
+          && diagnostic.path === `skills/strict-roadmap-review/SKILL.md#commands.${commandKey}`,
+      ),
+      `strict-roadmap-review invalid packaging requires the ${commandKey} command mapping`,
+    );
+  }
 
   const invalidRoadmapReviewCliA = cli(["validate-skills"], { cwd: invalidRoadmapReviewRoot });
   const invalidRoadmapReviewCliB = cli(["validate-skills"], { cwd: invalidRoadmapReviewRoot });
@@ -2574,27 +2361,17 @@ try {
 // Reorder is absent because it is no longer a transition operation. Its own package gets the same
 // treatment below, so splitting it out did not move the operation into an unchecked gap.
 const TRANSITION_SKILL_NAME = "strict-roadmap-transition";
+// Each operation's evidence is its owning command as the guidance names it: an identifier the
+// operation's guidance must carry, rather than a sentence of it.
 const TRANSITION_OPERATION_EVIDENCE: { operation: string; commandKey: string; snippet: string }[] = [
-  { operation: "pause", commandKey: "roadmap-pause", snippet: "milestone-paused" },
-  { operation: "resume", commandKey: "roadmap-resume", snippet: "Resume deletes the `paused` field" },
-  { operation: "defer", commandKey: "roadmap-defer", snippet: "**Deferral is not a pause.**" },
-  {
-    operation: "refine",
-    commandKey: "roadmap-refine",
-    snippet: "whether the recorded precondition is now true",
-  },
-  { operation: "move", commandKey: "roadmap-move-planned-change", snippet: "--allow-complete" },
-  { operation: "reopen", commandKey: "roadmap-reopen", snippet: "frozenPlannedChanges" },
-  {
-    operation: "archive",
-    commandKey: "roadmap-archive",
-    snippet: "only milestones whose derived status is complete",
-  },
-  {
-    operation: "sync",
-    commandKey: "roadmap-sync",
-    snippet: "Do not invent planned changes during a sync",
-  },
+  { operation: "pause", commandKey: "roadmap-pause", snippet: "`roadmap-pause`" },
+  { operation: "resume", commandKey: "roadmap-resume", snippet: "`roadmap-resume`" },
+  { operation: "defer", commandKey: "roadmap-defer", snippet: "`roadmap-defer`" },
+  { operation: "refine", commandKey: "roadmap-refine", snippet: "`roadmap-refine`" },
+  { operation: "move", commandKey: "roadmap-move-planned-change", snippet: "`roadmap-move-planned-change`" },
+  { operation: "reopen", commandKey: "roadmap-reopen", snippet: "`roadmap-reopen`" },
+  { operation: "archive", commandKey: "roadmap-archive", snippet: "`roadmap-archive`" },
+  { operation: "sync", commandKey: "roadmap-sync", snippet: "`roadmap-sync`" },
 ];
 
 const transitionSkillSource = readFileSync(
@@ -2644,13 +2421,7 @@ for (const { operation, commandKey, snippet } of TRANSITION_OPERATION_EVIDENCE) 
     withoutCommand !== transitionSkillSource,
     `the merged roadmap transition skill declares a '${commandKey}' command mapping to remove`,
   );
-  const stripped = withoutCommand.split(snippet).join("[removed]");
-  context.assert(
-    stripped !== withoutCommand,
-    `the merged roadmap transition skill carries the '${operation}' guidance snippet to remove`,
-  );
-
-  const diagnostics = roadmapDiagnosticsForTransitionSkill(stripped);
+  const diagnostics = roadmapDiagnosticsForTransitionSkill(withoutCommand);
   context.assert(
     diagnostics.some(
       (diagnostic) =>
@@ -2659,39 +2430,22 @@ for (const { operation, commandKey, snippet } of TRANSITION_OPERATION_EVIDENCE) 
     ),
     `dropping the '${operation}' command mapping fails strict skill content validation`,
   );
+
+  // Guidance wording is not pinned: rewording the operation's prose under the same command mapping
+  // passes, which is the structural contract rather than a weakened one.
+  // The command mapping block is left intact so only the prose changes.
+  const commandsBlockEnd = transitionSkillSource.indexOf("```", transitionSkillSource.indexOf("```yaml") + 7);
+  const reworded = transitionSkillSource.slice(0, commandsBlockEnd)
+    + transitionSkillSource.slice(commandsBlockEnd).split(snippet).join("[reworded guidance]");
   context.assert(
-    diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.roadmap.required_snippet.missing"
-        && diagnostic.path === `skills/${TRANSITION_SKILL_NAME}/SKILL.md`
-        && diagnostic.expected === snippet,
-    ),
-    `dropping the '${operation}' guidance fails strict skill content validation`,
+    reworded !== transitionSkillSource,
+    `the merged roadmap transition skill carries the '${operation}' guidance to reword`,
+  );
+  context.assert(
+    roadmapDiagnosticsForTransitionSkill(reworded).length === 0,
+    `rewording the '${operation}' guidance under an unchanged command mapping passes validation`,
   );
 }
-
-// The operation argument is the merged skill's whole invocation contract: eight transitions behind
-// one entry point are only deterministic while the skill refuses to guess which one was meant.
-for (const contractSnippet of [
-  "**The operation must be explicit.**",
-  "stop and ask the user which of the eight is intended",
-  "Perform exactly one operation per invocation, through its one owning command",
-]) {
-  const withoutContract = transitionSkillSource.split(contractSnippet).join("[removed]");
-  context.assert(
-    withoutContract !== transitionSkillSource,
-    `the merged roadmap transition skill states '${contractSnippet}'`,
-  );
-  context.assert(
-    roadmapDiagnosticsForTransitionSkill(withoutContract).some(
-      (diagnostic) =>
-        diagnostic.code === "skill.roadmap.required_snippet.missing"
-        && diagnostic.expected === contractSnippet,
-    ),
-    `dropping '${contractSnippet}' fails strict skill content validation`,
-  );
-}
-
 
 // The reorder skill is the operation that left the merged package, so it needs the same proof the
 // eight remaining transitions get: the shipped validator driven over the real SKILL.md with one
@@ -2701,14 +2455,11 @@ const REORDER_SKILL_NAME = "strict-roadmap-reorder";
 const REORDER_EVIDENCE: { element: string; commandKey?: string; snippet?: string }[] = [
   { element: "reorder command mapping", commandKey: "roadmap-reorder" },
   { element: "renumber command mapping", commandKey: "roadmap-renumber" },
-  { element: "order field source", snippet: "optional integer `order` field" },
-  { element: "placement flags", snippet: "Pass exactly one of `--before`, `--after`, or `--order`" },
-  {
-    element: "renumber fallback",
-    snippet: "If no integer gap exists between the requested neighbours, run\n`roadmap-renumber` first, then rerun the reorder.",
-  },
-  { element: "dependency-order stop", snippet: "dependency-order concern" },
-  { element: "archived-milestone rule", snippet: "Archived milestones are frozen history" },
+  { element: "order field source", snippet: "`order`" },
+  { element: "placement flags", snippet: "`--before`" },
+  { element: "renumber fallback", snippet: "`roadmap-renumber`" },
+  { element: "dependency-order stop", snippet: "`depends_on`" },
+  { element: "archived-milestone rule", snippet: "frozen history" },
 ];
 
 const reorderSkillSource = readFileSync(path.join(ROOT, "skills", REORDER_SKILL_NAME, "SKILL.md"), "utf8");
@@ -2756,15 +2507,22 @@ for (const { element, commandKey, snippet } of REORDER_EVIDENCE) {
     `the roadmap reorder skill carries the ${element} evidence to remove`,
   );
   const diagnostics = roadmapDiagnosticsForReorderSkill(stripped);
-  context.assert(
-    diagnostics.some((diagnostic) =>
-      commandKey
-        ? diagnostic.code === "skill.roadmap.command.missing"
-          && diagnostic.path === `skills/${REORDER_SKILL_NAME}/SKILL.md#commands.${commandKey}`
-        : diagnostic.code === "skill.roadmap.required_snippet.missing" && diagnostic.expected === snippet),
-    `dropping the ${element} fails strict skill content validation`,
-    diagnostics.map((diagnostic) => `${diagnostic.code}:${diagnostic.expected ?? ""}`).join(", "),
-  );
+  if (commandKey) {
+    context.assert(
+      diagnostics.some((diagnostic) =>
+        diagnostic.code === "skill.roadmap.command.missing"
+        && diagnostic.path === `skills/${REORDER_SKILL_NAME}/SKILL.md#commands.${commandKey}`),
+      `dropping the ${element} fails strict skill content validation`,
+      diagnostics.map((diagnostic) => `${diagnostic.code}:${diagnostic.expected ?? ""}`).join(", "),
+    );
+  } else {
+    // Guidance prose is reviewed, not pinned: removing a sentence under unchanged mappings passes.
+    context.assert(
+      diagnostics.length === 0,
+      `removing the ${element} wording alone reports no structural diagnostic`,
+      diagnostics.map((diagnostic) => `${diagnostic.code}:${diagnostic.expected ?? ""}`).join(", "),
+    );
+  }
 }
 
 // One operation, one entry point. Splitting reorder out is only a reduction in selection cost while
@@ -2781,132 +2539,19 @@ context.assert(
   packagesDeclaringReorderCommand.join(", "),
 );
 
-// The milestone-mode expectations govern content this same change wrote, so a passing suite proves
-// nothing about them until the phrases are observed missing. The probe drops each phrase from a copy
-// of the real package — every one of them lives on a single source line, so line filtering reaches
-// it even though the validator collapses whitespace — and re-adds the retired redirect sentence, so
-// the required-snippet and forbidden-snippet matchers are both seen firing.
-const MILESTONE_MODE_SELECTOR_PHRASE = "Resolve the selector to exactly one milestone id";
-const MILESTONE_MODE_BLOCKER_PHRASE = "When no planned change comes back, report the reason and stop.";
-const MILESTONE_MODE_ALLOW_UNREFINED_PHRASE = "do not add `--allow-unrefined`";
-const MILESTONE_MODE_RETIRED_REDIRECT_PHRASE =
-  "If the user asks to source a change from the roadmap, stop and tell them to use";
-
-const invalidMilestoneModeRoot = mkdtempSync(path.join(os.tmpdir(), "strict-propose-milestone-mode-invalid-"));
-try {
-  const invalidMilestoneModeSkillDir = path.join(invalidMilestoneModeRoot, "skills", "strict-spec-propose");
-  mkdirSync(path.join(invalidMilestoneModeRoot, "dist", "scripts"), { recursive: true });
-  mkdirSync(invalidMilestoneModeSkillDir, { recursive: true });
-
-  symlinkSync("../../dist/scripts", path.join(invalidMilestoneModeSkillDir, "scripts"));
-
-  const shippedProposeSkill = readFileSync(path.join(ROOT, "skills", "strict-spec-propose", "SKILL.md"), "utf8");
-  for (const phrase of [MILESTONE_MODE_SELECTOR_PHRASE, MILESTONE_MODE_BLOCKER_PHRASE, MILESTONE_MODE_ALLOW_UNREFINED_PHRASE]) {
-    context.assert(
-      shippedProposeSkill.split("\n").some((line) => line.includes(phrase)),
-      `the milestone-mode probe can remove '${phrase}' from a single line of the shipped package`,
-    );
-  }
-
-  const proposeSkillWithoutMilestoneMode = shippedProposeSkill
-    .split("\n")
-    .filter((line) =>
-      !line.includes(MILESTONE_MODE_SELECTOR_PHRASE)
-      && !line.includes(MILESTONE_MODE_BLOCKER_PHRASE)
-      && !line.includes(MILESTONE_MODE_ALLOW_UNREFINED_PHRASE)
-    )
-    .join("\n")
-    + `\n${MILESTONE_MODE_RETIRED_REDIRECT_PHRASE} \`/strict-roadmap-recommend\`.\n`;
-
-  writeFileSync(path.join(invalidMilestoneModeSkillDir, "SKILL.md"), proposeSkillWithoutMilestoneMode, "utf8");
-  writeFileSync(
-    path.join(invalidMilestoneModeRoot, "skills", "marketplace.json"),
-    JSON.stringify(
-      {
-        schema: "strict-spec-driven/skill-marketplace/v1",
-        namespace: "strict-spec-driven",
-        skills: [{ name: "strict-spec-propose", family: "strict-spec" }],
-      },
-      null,
-      2,
-    ) + "\n",
-    "utf8",
-  );
-
-  const invalidMilestoneModeResult = skillValidationModule.validateStrictSkillPackaging(invalidMilestoneModeRoot);
-  context.assert(
-    !invalidMilestoneModeResult.valid,
-    "strict skill validation fails when the propose package drops its roadmap-backed milestone mode",
-  );
-  for (const [phrase, element] of [
-    [MILESTONE_MODE_SELECTOR_PHRASE, "milestone selector resolution"],
-    [MILESTONE_MODE_BLOCKER_PHRASE, "stop-and-report blocker behavior"],
-    [MILESTONE_MODE_ALLOW_UNREFINED_PHRASE, "the refusal to supply --allow-unrefined"],
-  ] as const) {
-    context.assert(
-      invalidMilestoneModeResult.diagnostics.some(
-        (diagnostic) =>
-          diagnostic.code === "skill.core.required_snippet.missing"
-          && diagnostic.path === "skills/strict-spec-propose/SKILL.md"
-          && diagnostic.expected === phrase,
-      ),
-      `validate-skills requires ${element} in the propose package`,
-      invalidMilestoneModeResult.diagnostics.map((diagnostic) => `${diagnostic.code}:${diagnostic.expected ?? ""}`).join(", "),
-    );
-  }
-  context.assert(
-    invalidMilestoneModeResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.core.forbidden_snippet.present"
-        && diagnostic.path === "skills/strict-spec-propose/SKILL.md"
-        && diagnostic.actual === MILESTONE_MODE_RETIRED_REDIRECT_PHRASE,
-    ),
-    "validate-skills rejects a propose package that restores the retired roadmap redirect",
-    invalidMilestoneModeResult.diagnostics.map((diagnostic) => `${diagnostic.code}:${diagnostic.actual ?? ""}`).join(", "),
-  );
-
-  const invalidMilestoneModeCli = cli(["validate-skills"], { cwd: invalidMilestoneModeRoot });
-  context.assert(
-    invalidMilestoneModeCli.status !== 0,
-    "validate-skills CLI exits non-zero when the propose package drops its roadmap-backed milestone mode",
-  );
-} finally {
-  rmSync(invalidMilestoneModeRoot, { recursive: true, force: true });
-}
-
-// Both roadmap-backed skills create the change in the call that recommends it. The probe strips each
-// pinned sentence from the real packages, restores each retired two-call wording, and drives the
-// same validator the shipped validate-skills command runs, so the passing text assertions above are
-// backed by an observed failure rather than by restating the predicate.
+// Both roadmap-backed skills create the change through roadmap-recommend, so validation requires each
+// to map that command; the single-call wording itself is guidance reviewed in the skill text.
 const singleCallRoot = mkdtempSync(path.join(os.tmpdir(), "strict-spec-single-recommend-call-"));
 try {
-  const SINGLE_CALL_PHRASE = "The change is created in the same call that recommends it";
-  const NO_SECOND_CALL_PHRASE = "do not run `roadmap-recommend` again";
-  const RECOMMEND_STEP_ONE_PHRASE = "then run `strict-spec-cli roadmap-recommend --milestone <resolved-milestone-id> --create`. Without a user roadmap hint, run `strict-spec-cli roadmap-recommend --create`";
-  const SECOND_CALL_PHRASE = "Run the same command as step 1 with `--create` added";
-  const READ_ONLY_SELECTION_PHRASE = "Then obtain the planned change from the command that owns selection:";
-  // Phrases wrap across lines in the packages, so each is removed wherever its words appear with any
-  // whitespace between them, leaving the frontmatter and every other line intact.
-  const strip = (content: string, phrases: readonly string[]): string => phrases.reduce(
-    (current, phrase) => current.replace(
-      new RegExp(phrase.split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+"), "g"),
-      "",
-    ),
-    content,
-  );
-  for (const [skillName, content] of [
-    [
-      "strict-roadmap-recommend",
-      `${strip(readFileSync(path.join(ROOT, "skills", "strict-roadmap-recommend", "SKILL.md"), "utf8"), [SINGLE_CALL_PHRASE, NO_SECOND_CALL_PHRASE, RECOMMEND_STEP_ONE_PHRASE])}\n${SECOND_CALL_PHRASE}\n`,
-    ],
-    [
-      "strict-spec-propose",
-      `${strip(readFileSync(path.join(ROOT, "skills", "strict-spec-propose", "SKILL.md"), "utf8"), [SINGLE_CALL_PHRASE, NO_SECOND_CALL_PHRASE])}\n${READ_ONLY_SELECTION_PHRASE}\n`,
-    ],
-  ] as const) {
+  const withoutRecommendMapping = (skillName: string): string =>
+    readFileSync(path.join(ROOT, "skills", skillName, "SKILL.md"), "utf8")
+      .split("\n")
+      .filter((line) => !line.startsWith("roadmap-recommend: "))
+      .join("\n");
+  for (const skillName of ["strict-roadmap-recommend", "strict-spec-propose"]) {
     const skillDir = path.join(singleCallRoot, "skills", skillName);
     mkdirSync(skillDir, { recursive: true });
-    writeFileSync(path.join(skillDir, "SKILL.md"), content, "utf8");
+    writeFileSync(path.join(skillDir, "SKILL.md"), withoutRecommendMapping(skillName), "utf8");
   }
   writeFileSync(
     path.join(singleCallRoot, "skills", "marketplace.json"),
@@ -2926,21 +2571,14 @@ try {
   );
 
   const singleCallResult = skillValidationModule.validateStrictSkillPackaging(singleCallRoot);
-  const describe = singleCallResult.diagnostics.map((diagnostic) => `${diagnostic.code}:${diagnostic.path}:${diagnostic.expected ?? diagnostic.actual ?? ""}`).join(", ");
-  for (const [code, skillPath, field, phrase] of [
-    ["skill.roadmap.required_snippet.missing", "skills/strict-roadmap-recommend/SKILL.md", "expected", SINGLE_CALL_PHRASE],
-    ["skill.roadmap.required_snippet.missing", "skills/strict-roadmap-recommend/SKILL.md", "expected", NO_SECOND_CALL_PHRASE],
-    ["skill.roadmap.required_snippet.missing", "skills/strict-roadmap-recommend/SKILL.md", "expected", RECOMMEND_STEP_ONE_PHRASE],
-    ["skill.roadmap.forbidden_snippet.present", "skills/strict-roadmap-recommend/SKILL.md", "actual", SECOND_CALL_PHRASE],
-    ["skill.core.required_snippet.missing", "skills/strict-spec-propose/SKILL.md", "expected", SINGLE_CALL_PHRASE],
-    ["skill.core.required_snippet.missing", "skills/strict-spec-propose/SKILL.md", "expected", NO_SECOND_CALL_PHRASE],
-    ["skill.core.forbidden_snippet.present", "skills/strict-spec-propose/SKILL.md", "actual", READ_ONLY_SELECTION_PHRASE],
+  const describe = singleCallResult.diagnostics.map((diagnostic) => `${diagnostic.code}:${diagnostic.path}`).join(", ");
+  for (const [code, skillPath] of [
+    ["skill.roadmap.command.missing", "skills/strict-roadmap-recommend/SKILL.md#commands.roadmap-recommend"],
+    ["skill.core.command.missing", "skills/strict-spec-propose/SKILL.md#commands.roadmap-recommend"],
   ] as const) {
     context.assert(
-      singleCallResult.diagnostics.some(
-        (diagnostic) => diagnostic.code === code && diagnostic.path === skillPath && diagnostic[field] === phrase,
-      ),
-      `validate-skills reports ${code} for '${phrase}' in ${skillPath}`,
+      singleCallResult.diagnostics.some((diagnostic) => diagnostic.code === code && diagnostic.path === skillPath),
+      `validate-skills reports ${code} when ${skillPath.split("/")[1]} drops its roadmap-recommend mapping`,
       describe,
     );
   }
@@ -2949,103 +2587,13 @@ try {
     singleCallCli.status !== 0
       && singleCallCli.stdout.includes("skills/strict-roadmap-recommend/SKILL.md")
       && singleCallCli.stdout.includes("skills/strict-spec-propose/SKILL.md"),
-    "validate-skills CLI exits non-zero naming both skills when either drops the single recommending call",
+    "validate-skills CLI exits non-zero naming both skills when either drops its roadmap-recommend mapping",
     singleCallCli.stdout.trim(),
   );
 } finally {
   rmSync(singleCallRoot, { recursive: true, force: true });
 }
 
-const invalidSharedSchemaGuidanceRoot = mkdtempSync(path.join(os.tmpdir(), "strict-shared-schema-guidance-invalid-"));
-try {
-  const invalidSharedSchemaSkillDir = path.join(invalidSharedSchemaGuidanceRoot, "skills", "strict-spec-propose");
-  mkdirSync(path.join(invalidSharedSchemaGuidanceRoot, "dist", "scripts"), { recursive: true });
-  mkdirSync(invalidSharedSchemaSkillDir, { recursive: true });
-
-  symlinkSync("../../dist/scripts", path.join(invalidSharedSchemaSkillDir, "scripts"));
-
-  const proposeSkillWithoutSharedCacheGuidance = readFileSync(
-    path.join(ROOT, "skills", "strict-spec-propose", "SKILL.md"),
-    "utf8",
-  )
-    .split("\n")
-    .filter((line) =>
-      !line.startsWith("- Shared schema cache root:")
-      && !line.includes("sample-show")
-      && !line.includes("local `examples` directory")
-    )
-    .join("\n") + "\n";
-
-  writeFileSync(
-    path.join(invalidSharedSchemaSkillDir, "SKILL.md"),
-    proposeSkillWithoutSharedCacheGuidance,
-    "utf8",
-  );
-
-  writeFileSync(
-    path.join(invalidSharedSchemaGuidanceRoot, "skills", "marketplace.json"),
-    JSON.stringify(
-      {
-        schema: "strict-spec-driven/skill-marketplace/v1",
-        namespace: "strict-spec-driven",
-        skills: [{ name: "strict-spec-propose", family: "strict-spec" }],
-      },
-      null,
-      2,
-    ) + "\n",
-    "utf8",
-  );
-
-  const invalidSharedSchemaGuidanceResult = skillValidationModule.validateStrictSkillPackaging(invalidSharedSchemaGuidanceRoot);
-  context.assert(
-    !invalidSharedSchemaGuidanceResult.valid,
-    "strict skill validation fails when core YAML authoring guidance omits the shared schema cache reminder",
-  );
-  context.assert(
-    invalidSharedSchemaGuidanceResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.core.required_snippet.missing"
-        && diagnostic.path === "skills/strict-spec-propose/SKILL.md"
-        && diagnostic.expected === "~/.strict-spec-schemas/",
-    ),
-    "validate-skills requires the shared schema cache root in core YAML authoring skills",
-  );
-  context.assert(
-    invalidSharedSchemaGuidanceResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.core.required_snippet.missing"
-        && diagnostic.path === "skills/strict-spec-propose/SKILL.md"
-        && diagnostic.expected === "When a YAML artifact already declares `schema_file`, resolve that relative path under the shared cache root",
-    ),
-    "validate-skills requires schema_file-based shared cache lookup guidance in core YAML authoring skills",
-  );
-  context.assert(
-    invalidSharedSchemaGuidanceResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.core.required_snippet.missing"
-        && diagnostic.path === "skills/strict-spec-propose/SKILL.md"
-        && diagnostic.expected === "sample-show",
-    ),
-    "validate-skills requires sample-show guidance in core YAML authoring skills",
-  );
-  context.assert(
-    invalidSharedSchemaGuidanceResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.core.required_snippet.missing"
-        && diagnostic.path === "skills/strict-spec-propose/SKILL.md"
-        && diagnostic.expected === "do not rely on a local `examples` directory",
-    ),
-    "validate-skills requires local examples directory guidance in core YAML authoring skills",
-  );
-
-  const invalidSharedSchemaGuidanceCli = cli(["validate-skills"], { cwd: invalidSharedSchemaGuidanceRoot });
-  context.assert(
-    invalidSharedSchemaGuidanceCli.status !== 0,
-    "validate-skills CLI exits non-zero when shared schema cache guidance is missing from a core YAML authoring skill",
-  );
-} finally {
-  rmSync(invalidSharedSchemaGuidanceRoot, { recursive: true, force: true });
-}
 
 const invalidSemanticSkillRoot = mkdtempSync(path.join(os.tmpdir(), "strict-core-skill-semantics-invalid-"));
 try {
@@ -3363,127 +2911,133 @@ try {
   context.assert(
     invalidSemanticResult.diagnostics.some(
       (diagnostic) =>
-        diagnostic.code === "skill.core.forbidden_snippet.present"
-        && diagnostic.path === "skills/strict-spec-propose/SKILL.md",
+        diagnostic.code === "skill.commands_section.command.unregistered"
+        && diagnostic.path === "skills/strict-spec-auto/SKILL.md#commands.review"
+        && diagnostic.actual === "review",
     ),
-    "misleading propose scaffold claim reports forbidden snippet diagnostic",
+    "an auto skill mapping the removed review subcommand reports an unregistered-subcommand diagnostic",
   );
   context.assert(
     invalidSemanticResult.diagnostics.some(
       (diagnostic) =>
-        diagnostic.code === "skill.core.forbidden_snippet.present"
-        && diagnostic.path === "skills/strict-spec-archive/SKILL.md",
+        diagnostic.code === "skill.core.command.missing"
+        && diagnostic.path === "skills/strict-spec-auto/SKILL.md#commands.scene-status",
     ),
-    "misleading archive roadmap claim reports forbidden snippet diagnostic",
+    "an auto skill missing its scene-status mapping reports a missing command diagnostic",
   );
   context.assert(
     invalidSemanticResult.diagnostics.some(
       (diagnostic) =>
-        diagnostic.code === "skill.core.forbidden_snippet.present"
-        && diagnostic.path === "skills/strict-spec-auto/SKILL.md",
+        diagnostic.code === "skill.core.command.missing"
+        && diagnostic.path === "skills/strict-tech-sync/SKILL.md#commands.generate",
     ),
-    "misleading auto empty-spec-impact claim reports forbidden snippet diagnostic",
+    "a tech-sync skill missing its generate mapping reports a missing command diagnostic",
   );
-  context.assert(
-    invalidSemanticResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.core.required_snippet.missing"
-        && diagnostic.path === "skills/strict-spec-review/SKILL.md"
-        && diagnostic.expected === "Automatically fix safe in-scope review findings",
-    ),
-    "review skill missing review auto-fix guidance reports required snippet diagnostic",
-  );
-  context.assert(
-    invalidSemanticResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.core.required_snippet.missing"
-        && diagnostic.path === "skills/strict-spec-review/SKILL.md"
-        && diagnostic.expected === "rerun strict verification plus the configured complete regression command after review-time changes",
-    ),
-    "review skill missing post-review-fix regression guidance reports required snippet diagnostic",
-  );
-  context.assert(
-    invalidSemanticResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.core.required_snippet.missing"
-        && diagnostic.path === "skills/strict-spec-auto/SKILL.md"
-        && diagnostic.expected === "/strict-spec-ship <change-name>",
-    ),
-    "auto skill missing optional ship handoff reports required snippet diagnostic",
-  );
-  // The carve-out is what stops a delta-tech capture or a lesson from costing a regression rerun. A
-  // skill that silently loses the sentence would send the agent back to the old rule, so each
-  // governed package is checked against a body that omits it rather than only against the shipped
-  // text.
-  for (const carveOutSkillName of [
-    "strict-spec-archive",
-    "strict-spec-auto",
-    "strict-spec-bugfix",
-    "strict-spec-review",
-    "strict-tech-sync",
+  for (const code of [
+    "skill.requirement_interrogation.heading.missing",
+    "skill.change_intake_gate.heading.missing",
+    "skill.review_independence.heading.missing",
   ]) {
     context.assert(
       invalidSemanticResult.diagnostics.some(
-        (diagnostic) =>
-          diagnostic.code === "skill.core.required_snippet.missing"
-          && diagnostic.path === `skills/${carveOutSkillName}/SKILL.md`
-          && diagnostic.expected === REGRESSION_EVIDENCE_CARVE_OUT_WORDING,
+        (diagnostic) => diagnostic.code === code && diagnostic.path === "skills/strict-spec-auto/SKILL.md",
       ),
-      `${carveOutSkillName} missing the regression-evidence carve-out reports required snippet diagnostic`,
+      `an auto skill carrying neither the section nor a delegation reports ${code}`,
     );
   }
   context.assert(
     invalidSemanticResult.diagnostics.some(
       (diagnostic) =>
-        diagnostic.code === "skill.core.required_snippet.missing"
-        && diagnostic.path === "skills/strict-spec-auto/SKILL.md"
-        && diagnostic.expected === "Automatically fix safe in-scope review findings",
+        diagnostic.code === "skill.strict_workflow.check_command.missing"
+        && diagnostic.path === "skills/strict-spec-auto/SKILL.md#commands.check-workflow-state",
     ),
-    "auto skill missing review auto-fix guidance reports required snippet diagnostic",
-  );
-  context.assert(
-    invalidSemanticResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.core.required_snippet.missing"
-        && diagnostic.path === "skills/strict-spec-auto/SKILL.md"
-        && diagnostic.expected === "rerun strict verification plus the configured complete regression command after review-time changes",
-    ),
-    "auto skill missing post-review-fix regression guidance reports required snippet diagnostic",
-  );
-  context.assert(
-    invalidSemanticResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.core.required_snippet.missing"
-        && diagnostic.path === "skills/strict-spec-auto/SKILL.md"
-        && diagnostic.expected === "resume the existing populated strict change scaffold without regenerating planning artifacts",
-    ),
-    "auto skill missing populated scaffold resume guidance reports required snippet diagnostic",
-  );
-  context.assert(
-    invalidSemanticResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.core.required_snippet.missing"
-        && diagnostic.path === "skills/strict-tech-sync/SKILL.md"
-        && diagnostic.expected === "active-change sync",
-    ),
-    "tech sync skill missing active-change synchronization guidance reports required snippet diagnostic",
-  );
-  context.assert(
-    invalidSemanticResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.core.required_snippet.missing"
-        && diagnostic.path === "skills/strict-spec-archive/SKILL.md"
-        && diagnostic.expected === "final current-change tech sync",
-    ) && invalidSemanticResult.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === "skill.core.required_snippet.missing"
-        && diagnostic.path === "skills/strict-spec-auto/SKILL.md"
-        && diagnostic.expected === "final current-change tech sync",
-    ),
-    "archive and auto skills missing the final current-change tech-sync gate report required snippet diagnostics",
+    "a non-init skill without the check-workflow-state mapping reports a missing check command diagnostic",
   );
 } finally {
   rmSync(invalidSemanticSkillRoot, { recursive: true, force: true });
+}
+
+// A ship skill whose command block is the generic placeholder and lacks its ship mapping, and a
+// non-init skill whose check-workflow-state key maps another command: both MUST fail structurally.
+const shipAndPrecheckRoot = mkdtempSync(path.join(os.tmpdir(), "strict-ship-precheck-invalid-"));
+try {
+  mkdirSync(path.join(shipAndPrecheckRoot, "dist", "scripts"), { recursive: true });
+  const fixtureSkill = (name: string, commandLines: string[]): void => {
+    const skillDir = path.join(shipAndPrecheckRoot, "skills", name);
+    mkdirSync(skillDir, { recursive: true });
+    symlinkSync("../../dist/scripts", path.join(skillDir, "scripts"));
+    writeFileSync(
+      path.join(skillDir, "SKILL.md"),
+      [
+        "---",
+        `name: ${name}`,
+        "description: Fixture skill.",
+        "metadata:",
+        `  skill_id: ${name.replace(/-/g, "_")}`,
+        "  author: strict-spec-driven",
+        "  type: agent_skill",
+        "  version: 1.0.0",
+        "---",
+        "",
+        "## This Skill's Commands",
+        "",
+        "```yaml",
+        ...commandLines,
+        "```",
+        "",
+        "## Preferred Human Language",
+        "",
+        "Write user-facing text in the language named by `preferred_human_language` in `.strict-spec-driven/config.yaml`.",
+        "",
+        "## Steps",
+        "",
+        "1. Work.",
+        "",
+        "## Rules",
+        "",
+        "- Work.",
+      ].join("\n") + "\n",
+      "utf8",
+    );
+  };
+  fixtureSkill("strict-spec-ship", [
+    "check-workflow-state: strict-spec-cli check-workflow-state",
+    "command: strict-spec-cli <command>",
+  ]);
+  fixtureSkill("strict-spec-verify", [
+    "check-workflow-state: strict-spec-cli verify <change-name>",
+    "modify: strict-spec-cli modify [change-name|archive-dir]",
+    "verify: strict-spec-cli verify <change-name>",
+  ]);
+  const shipAndPrecheckResult = skillValidationModule.validateStrictSkillPackaging(shipAndPrecheckRoot);
+  context.assert(!shipAndPrecheckResult.valid, "validation fails for a placeholder ship skill and a mis-mapped precheck");
+  context.assert(
+    shipAndPrecheckResult.diagnostics.some(
+      (diagnostic) =>
+        diagnostic.code === "skill.core.command.missing"
+        && diagnostic.path === "skills/strict-spec-ship/SKILL.md#commands.ship",
+    ),
+    "a ship skill without its ship mapping reports a missing command diagnostic",
+  );
+  context.assert(
+    shipAndPrecheckResult.diagnostics.some(
+      (diagnostic) =>
+        diagnostic.code === "skill.core.placeholder_command"
+        && diagnostic.path === "skills/strict-spec-ship/SKILL.md",
+    ),
+    "a ship skill keeping the generic placeholder command block reports a placeholder diagnostic",
+  );
+  context.assert(
+    shipAndPrecheckResult.diagnostics.some(
+      (diagnostic) =>
+        diagnostic.code === "skill.strict_workflow.check_command.invalid"
+        && diagnostic.path === "skills/strict-spec-verify/SKILL.md#commands.check-workflow-state"
+        && diagnostic.expected === "strict-spec-cli check-workflow-state",
+    ),
+    "a non-init skill mapping check-workflow-state to another command reports an invalid check command diagnostic",
+  );
+} finally {
+  rmSync(shipAndPrecheckRoot, { recursive: true, force: true });
 }
 
 context.section("[2c] CLI-only YAML authoring protocol in mutation-capable skills");
@@ -3586,9 +3140,6 @@ for (const skillName of expectedProtocolSkills) {
   );
   if (section === undefined) continue;
   const normalized = section.replace(/\s+/g, " ");
-  const declaredCommands = [...skillText.matchAll(/strict-spec-cli\s+([a-z0-9-]+)/g)].map(
-    (match) => match[1],
-  );
 
   context.assert(
     normalized.includes("strict-spec-cli yaml-authoring-protocol"),
@@ -3600,23 +3151,6 @@ for (const skillName of expectedProtocolSkills) {
   context.assert(
     namedKinds.length > 0,
     `${skillName} names at least one registered artifact kind it writes (named: ${namedKinds.join(", ") || "none"})`,
-  );
-  const acceptedValidationCommands = new Set<string>(
-    declaredCommands.filter((command) => !mutatingOwnerCommands.has(command)),
-  );
-  for (const kind of namedKinds) {
-    const command = inventoryValidationCommands.get(kind);
-    if (command !== undefined) acceptedValidationCommands.add(command);
-  }
-  context.assert(
-    [...acceptedValidationCommands].some((command) =>
-      normalized.includes(`strict-spec-cli ${command}`),
-    ),
-    `${skillName} names the validation command it runs after the write`,
-  );
-  context.assert(
-    normalized.includes(protocolBoundary.statement.replace(/\s+/g, " ")),
-    `${skillName} restates the no-direct-edit-fallback boundary verbatim`,
   );
   // The negative half of the requirement. The pointer replaces the restatement rather than
   // sitting beside it, so a section that still lists a step title is a partial migration.
@@ -3681,7 +3215,7 @@ const pointerNegativeCases: Array<{ label: string; code: string; text: string }>
   {
     label: "a skill that names no pointer command",
     code: "skill.authoring_protocol.pointer.missing",
-    text: pointerSubject.replace("yaml-authoring-protocol tech-state", "the protocol documentation"),
+    text: pointerSubject.replace("strict-spec-cli yaml-authoring-protocol", "the protocol documentation"),
   },
   {
     label: "a skill that names no registered artifact kind",
@@ -3689,24 +3223,11 @@ const pointerNegativeCases: Array<{ label: string; code: string; text: string }>
     text: pointerSubject.replace(/`tech-state`/g, "the artifact"),
   },
   {
-    label: "a skill that names no validation command",
-    code: "skill.authoring_protocol.validation_command.missing",
-    text: pointerSubject.replace(/`strict-spec-cli tech-status`/g, "the validator"),
-  },
-  {
-    label: "a skill that drops the no-fallback boundary",
-    code: "skill.authoring_protocol.boundary.missing",
-    text: pointerSubject.replace(
-      /When a required command, argument, or\s+artifact kind is unavailable[\s\S]*?improvise\./,
-      "Do not improvise.",
-    ),
-  },
-  {
     label: "a skill that restates a protocol step title",
     code: "skill.authoring_protocol.step.restated",
     text: pointerSubject.replace(
-      "**Stop rather than edit",
-      `1. **${protocolStepTitles[0]}**\n\n**Stop rather than edit`,
+      "## CLI-Only YAML Authoring Protocol\n",
+      `## CLI-Only YAML Authoring Protocol\n\n1. **${protocolStepTitles[0]}**\n`,
     ),
   },
 ];
@@ -3975,13 +3496,13 @@ context.assert(
 // drift. Re-deriving downward matters as much as upward: left at an older, larger bound it would
 // carry slack and stop catching the growth it exists to catch.
 //
-// It was last re-derived when scene-first requirement routing landed. strict-spec-propose owns that
-// procedure — the four scene questions, the scene-before-requirement order, and the technical-only
-// carve-out — while the six skills that consume it delegate or name it in a few lines each, so the
-// largest package grew from 482 to 537 and the rest barely moved. 537 plus the same 45-line
-// headroom every previous measurement has carried gives 582. Measured across the 25 packages at
-// 5126 lines total, largest strict-spec-propose at 537 and mean 205.
-const BUNDLED_SKILL_LINE_BUDGET_PER_SKILL = 582;
+// It was last re-derived when the streamline-skill-guidance milestone rewrote every skill as goal,
+// constraint, and exit-criteria guidance: the bundled total fell from 5100 to 2545 lines across the
+// 25 packages, largest strict-spec-propose at 238 and mean 102. The bound now equals the 250-line
+// skill-line-budget rule in the skill-guidance-authoring standard rather than the largest
+// measurement plus headroom, so a skill that outgrows the standard fails here instead of quietly
+// raising the ceiling.
+const BUNDLED_SKILL_LINE_BUDGET_PER_SKILL = 250;
 const bundledSkillLineCounts = strictSkillNames.map((skillName) => ({
   skillName,
   lines: readFileSync(path.join(ROOT, "skills", skillName, "SKILL.md"), "utf8").split("\n").length - 1,
@@ -4486,13 +4007,8 @@ const GUIDANCE_FIXTURES: { pkg: string; code: string; violation: string }[] = [
     violation: "2. **Hand off** — when the roadmap needs reconciling, run",
   },
   {
-    pkg: "strict-spec-fixture-restated-precondition",
-    code: "skill.strict_workflow.precondition.restated",
-    violation: "- Restated here on purpose:",
-  },
-  {
     pkg: "strict-spec-fixture-uncovered-delegation",
-    code: "skill.delegation.owner.section.missing",
+    code: "skill.delegation.owner.anchor.missing",
     violation: "- review-independence: owned by `strict-spec-apply`",
   },
   {
@@ -4730,32 +4246,29 @@ context.assert(
   "the propose description still names the same artifacts after the actor was dropped",
 );
 
-// The archive checkpoint's decide-rather-than-ask rule, proven through the shipped command rather
-// than by reading the skill text back. Asserting the phrase is present shows only that this change
-// typed it; driving a mutilated copy of the real skill through validate-skills shows that a later
-// edit restoring the operator pause is actually blocked in a consuming project. The mutation is one
-// phrase, so exactly one required snippet goes missing and the diagnostic is attributable to it.
+// The archive checkpoint is reached from strict-spec-auto through its archive-tech-sync delegation,
+// whose anchor is the archive skill's step label. Renaming that step, while leaving its wording
+// otherwise intact, must break the delegation in a consuming project; the wording itself is reviewed.
 const archiveCheckpointSkillText = readFileSync(path.join(ROOT, "skills", "strict-spec-archive", "SKILL.md"), "utf8");
-// The phrase is line-wrapped in the skill, so the matcher spans whitespace the same way the shipped
-// check's own normalization does. A literal replace would silently match nothing and leave a probe
-// that passes because it never mutated anything, which the equality assertion below also rules out.
-const wrappedPhrase = (phrase: string): RegExp => new RegExp(phrase.split(" ").join("\\s+"));
-const archiveWithOperatorPause = archiveCheckpointSkillText.replace(
-  wrappedPhrase("apply the recommendation the bounded evidence supports without pausing for operator confirmation"),
-  "do not continue until the operator confirms the finding",
+const archiveWithRenamedStep = archiveCheckpointSkillText.replace(
+  "**Run the final current-change tech sync**",
+  "**Sync standards**",
 );
-const archivePauseRun = validateSkillsOverPackage("strict-spec-archive", archiveWithOperatorPause);
+const archiveRenamedRun = validateSkillsOverPackage("strict-spec-archive", archiveWithRenamedStep);
 context.assert(
-  archiveWithOperatorPause !== archiveCheckpointSkillText
-    && archivePauseRun.status !== 0
-    && archivePauseRun.diagnostics.some((diagnostic) => (diagnostic.path ?? "").startsWith("skills/strict-spec-archive/SKILL.md")),
-  "shipped validate-skills rejects an archive skill that pauses for operator confirmation instead of applying its recommendation",
-  describeDiagnostics(archivePauseRun.diagnostics),
+  archiveWithRenamedStep !== archiveCheckpointSkillText
+    && archiveRenamedRun.status !== 0
+    && archiveRenamedRun.diagnostics.some((diagnostic) =>
+      diagnostic.code === "skill.delegation.owner.anchor.missing"
+      && diagnostic.path === "skills/strict-spec-auto/SKILL.md"
+      && diagnostic.actual === "strict-spec-archive"),
+  "renaming the archive skill's tech-sync step breaks the archive-tech-sync delegation that relies on it",
+  describeDiagnostics(archiveRenamedRun.diagnostics),
 );
 const archiveUnmodifiedRun = validateSkillsOverPackage("strict-spec-archive", archiveCheckpointSkillText);
 context.assert(
   archiveUnmodifiedRun.status === 0 && archiveUnmodifiedRun.diagnostics.length === 0,
-  "the same fixture root accepts the shipped archive skill, so the rejection above is about the removed rule",
+  "the same fixture root accepts the shipped archive skill, so the rejection above is about the renamed step",
   describeDiagnostics(archiveUnmodifiedRun.diagnostics),
 );
 
@@ -4766,10 +4279,10 @@ context.assert(
 
 type DelegationModelModule = {
   parseDelegations: (content: string) => Array<{ obligation: string; owner: string }>;
-  DELEGABLE_OBLIGATIONS: Record<string, { ownerHeading?: string; ownerSnippets: Array<{ snippet: string }> }>;
+  DELEGABLE_OBLIGATIONS: Record<string, { element: string; anchor: string }>;
   delegationDeclaration: (obligation: string, owner: string) => string;
   DELEGATED_PROCEDURES_HEADING: string;
-  CORE_STRICT_SKILL_EXPECTATIONS: Record<string, { requiredSnippets?: string[] }>;
+  carriesAnchor: (content: string, anchor: string) => boolean;
 };
 type DelegationContentModule = {
   validateDelegations: (
@@ -4862,69 +4375,36 @@ context.assert(
   probeMisses.map((entry) => `${entry.skillName} -> ${entry.reported || "nothing"}`).join("; "),
 );
 
-// Every obligation strict-spec-bugfix stopped stating inline is pinned in both directions: the
-// declaration is a required snippet in the shipped expectation registry, so deleting it fails
-// validate-skills in a consuming project, and the restatement check fails if the text comes back
-// while the declaration stays.
-//
-// Neither side of the comparison is hand-listed. One is parsed from the skill and one is read from
-// the registry, so a delegation added to the skill without a registry pin fails as loudly as a
-// registry pin whose delegation was removed. A literal list here would silently accept the first of
-// those, which is the direction a later edit is most likely to take.
-const bugfixRequiredSnippets = delegationModel.CORE_STRICT_SKILL_EXPECTATIONS["strict-spec-bugfix"]?.requiredSnippets ?? [];
-const bugfixDeclared = delegationModel.parseDelegations(bugfixSkillText)
-  .map(({ obligation, owner }) => delegationModel.delegationDeclaration(obligation, owner));
-const bugfixPinned = bugfixRequiredSnippets.filter((snippet) => / owned by `strict-/.test(snippet));
-// One symmetric comparison serves both directions, so the probe below drives the same code the
-// assertion does rather than restating the predicate beside it.
-const missingFrom = (expected: readonly string[], present: readonly string[]): string[] =>
-  expected.filter((line) => !present.includes(line));
-const unpinnedBugfixDelegations = missingFrom(bugfixDeclared, bugfixPinned);
-const staleBugfixPins = missingFrom(bugfixPinned, bugfixDeclared);
-context.assert(
-  bugfixDeclared.length > 0 && unpinnedBugfixDelegations.length === 0 && staleBugfixPins.length === 0,
-  "validate-skills pins exactly the delegation declarations strict-spec-bugfix relies on instead of stating the procedure",
-  `declared ${bugfixDeclared.length}, unpinned: ${unpinnedBugfixDelegations.join(", ")}, stale pins: ${staleBugfixPins.join(", ")}`,
-);
-// A comparison observed only over agreeing lists has not been observed at all: an inverted filter or
-// a matcher reading the wrong field reports zero mismatches either way. Adding one synthetic
-// declaration to each side in turn must surface it, and only it, from the direction it was added to.
-const probeDeclaration = delegationModel.delegationDeclaration("probe-obligation", "strict-spec-probe");
-context.assert(
-  missingFrom([...bugfixDeclared, probeDeclaration], bugfixPinned).join("|") === probeDeclaration
-    && missingFrom([...bugfixPinned, probeDeclaration], bugfixDeclared).join("|") === probeDeclaration
-    && bugfixPinned.length === bugfixDeclared.length,
-  "the delegation pin comparison reports an unpinned declaration and a stale pin, and nothing else",
-  `pinned ${bugfixPinned.length}, declared ${bugfixDeclared.length}`,
-);
-
-// The task-order escape, proven through the shipped command on real input. strict-spec-propose owns
-// the placement guidance and delegates nothing, so it is the honest subject: removing one required
-// phrase must fail, and adding a task-list-authoring delegation to that same mutilated content must
-// pass. Mutating a real skill rather than building one keeps the probe honest about layout, which a
-// hand-built probe in this suite already got wrong once.
+// The task-order escape, proven through the shipped command on real input. strict-spec-propose
+// directs task-list authoring, so removing its generate mapping must fail the scanned check, and
+// adding a task-list-authoring delegation to that same content must clear it.
 const proposeTaskSkill = readFileSync(path.join(ROOT, "skills", "strict-spec-propose", "SKILL.md"), "utf8");
-const withoutPlacement = proposeTaskSkill.replace("task order is the order `apply` walks", "task order matters");
-const strippedPlacement = validateSkillsOverPackage("strict-spec-propose", withoutPlacement);
+// Every mapping that invokes generate is removed, including generate-delta-scene, because any of
+// them satisfies the check by invoking the generate subcommand.
+const withoutGenerateMapping = proposeTaskSkill
+  .split("\n")
+  .filter((line) => !/^generate[a-z-]*: strict-spec-cli generate /.test(line))
+  .join("\n");
+const strippedMapping = validateSkillsOverPackage("strict-spec-propose", withoutGenerateMapping);
 context.assert(
-  withoutPlacement !== proposeTaskSkill
-    && strippedPlacement.status !== 0
-    && strippedPlacement.diagnostics.some((diagnostic) =>
-      diagnostic.code === "skill.task_order.placement_guidance.missing"
-        && diagnostic.path === "skills/strict-spec-propose/SKILL.md"),
-  "the task-order check still fails a governed skill that neither documents the placement guidance nor delegates it",
-  describeDiagnostics(strippedPlacement.diagnostics),
+  withoutGenerateMapping !== proposeTaskSkill
+    && strippedMapping.status !== 0
+    && strippedMapping.diagnostics.some((diagnostic) =>
+      diagnostic.code === "skill.task_order.generate_mapping.missing"
+        && diagnostic.path === "skills/strict-spec-propose/SKILL.md#commands"),
+  "the task-order check fails a governed skill that neither maps generate nor delegates task-list authoring",
+  describeDiagnostics(strippedMapping.diagnostics),
 );
-const withDelegation = withoutPlacement.replace(
+const withDelegation = withoutGenerateMapping.replace(
   "## Steps",
-  `${delegationModel.DELEGATED_PROCEDURES_HEADING}\n\n- ${delegationModel.delegationDeclaration("task-list-authoring", "strict-spec-propose")}\n\n## Steps`,
+  `${delegationModel.DELEGATED_PROCEDURES_HEADING}\n\n- ${delegationModel.delegationDeclaration("task-list-authoring", "strict-spec-apply")}\n\n## Steps`,
 );
-const escapedPlacement = validateSkillsOverPackage("strict-spec-propose", withDelegation);
+const escapedMapping = validateSkillsOverPackage("strict-spec-propose", withDelegation);
 context.assert(
-  !escapedPlacement.diagnostics.some((diagnostic) =>
-    diagnostic.code === "skill.task_order.placement_guidance.missing"),
-  "declaring a task-list-authoring delegation excuses the same skill from restating the placement guidance",
-  describeDiagnostics(escapedPlacement.diagnostics),
+  !escapedMapping.diagnostics.some((diagnostic) =>
+    diagnostic.code === "skill.task_order.generate_mapping.missing"),
+  "declaring a task-list-authoring delegation excuses the same skill from the generate mapping",
+  describeDiagnostics(escapedMapping.diagnostics),
 );
 
 
@@ -4953,8 +4433,7 @@ function delegationCodes(content: string, owners: Record<string, string>): strin
   return diagnostics.map((diagnostic) => diagnostic.code ?? "");
 }
 
-const coveringOwner = `## Review Independence\n${delegationModel.DELEGABLE_OBLIGATIONS["review-independence"]!
-  .ownerSnippets.map((entry) => entry.snippet).join("\n")}\n`;
+const coveringOwner = "## Review Independence\n\nAny wording the owner chooses.\n";
 const declare = (line: string) => `## Delegated Procedures\n\n${line}\n`;
 
 const DELEGATION_CATEGORIES: { label: string; code: string; content: string; owners: Record<string, string> }[] = [
@@ -4977,19 +4456,19 @@ const DELEGATION_CATEGORIES: { label: string; code: string; content: string; own
     owners: {},
   },
   {
-    label: "an owner carrying no such section",
-    code: "skill.delegation.owner.section.missing",
+    label: "an owner carrying neither the anchor heading nor the anchor step label",
+    code: "skill.delegation.owner.anchor.missing",
     content: declare("- review-independence: owned by `strict-spec-review`"),
-    owners: { "strict-spec-review": "this skill states nothing of the kind" },
+    owners: { "strict-spec-review": "this skill states the procedure without its anchor\n" },
   },
   {
-    label: "an owner missing one required element",
-    code: "skill.delegation.owner.element.missing",
-    content: declare("- review-independence: owned by `strict-spec-review`"),
-    owners: { "strict-spec-review": "## Review Independence\nan outside reviewer who did not write them\n" },
+    label: "an owner carrying the anchor only as plain prose, not a heading or step label",
+    code: "skill.delegation.owner.anchor.missing",
+    content: declare("- implementation-order: owned by `strict-spec-apply`"),
+    owners: { "strict-spec-apply": "Implement tasks in order whenever you can.\n" },
   },
   {
-    label: "a delegating skill that also restates the procedure",
+    label: "a delegating skill that also carries the anchor as its own section",
     code: "skill.delegation.restated",
     content: declare("- review-independence: owned by `strict-spec-review`")
       + "\n## Review Independence\n\nrestated here.\n",
@@ -5006,20 +4485,44 @@ for (const { label, code, content, owners } of DELEGATION_CATEGORIES) {
   );
 }
 
-// A fully covered delegation must stay silent, or every assertion above would pass on a check that
-// simply always fires. The wrapped variant proves the comparison collapses whitespace on the owner
-// side, which is what lets an owning skill wrap its prose without breaking a delegation to it.
+// A resolving delegation must stay silent, or every assertion above would pass on a check that
+// simply always fires. Both anchor forms are accepted, and the owner's wording around them is free.
 context.assert(
   delegationCodes(declare("- review-independence: owned by `strict-spec-review`"), {
     "strict-spec-review": coveringOwner,
   }).length === 0,
-  "a delegation whose owner states every required element reports nothing",
+  "a delegation whose owner carries the anchor as a level-two heading reports nothing",
 );
 context.assert(
-  delegationCodes(declare("- review-independence: owned by `strict-spec-review`"), {
-    "strict-spec-review": coveringOwner.replace("an outside reviewer", "an outside\nreviewer"),
+  delegationCodes(declare("- implementation-order: owned by `strict-spec-apply`"), {
+    "strict-spec-apply": "## Steps\n\n4. **Implement tasks in order** — any wording follows.\n",
   }).length === 0,
-  "a delegation stays accepted when the owner wraps a required element across a line break",
+  "a delegation whose owner carries the anchor as a bold numbered-step label reports nothing",
+);
+// Naming the same step label in the delegating skill invokes the procedure rather than restating it.
+context.assert(
+  delegationCodes(
+    declare("- implementation-order: owned by `strict-spec-apply`")
+      + "\n## Steps\n\n5. **Implement tasks in order** — follow the delegated procedure.\n",
+    { "strict-spec-apply": "## Steps\n\n4. **Implement tasks in order** — owner text.\n" },
+  ).length === 0,
+  "a delegating skill naming the anchor as its own step label is not reported as restating it",
+);
+// Every bundled delegation resolves to an anchor its owner actually carries in repository state.
+const delegationAnchorMisses: string[] = [];
+for (const skillName of strictSkillNames) {
+  const text = readFileSync(path.join(ROOT, "skills", skillName, "SKILL.md"), "utf8");
+  for (const { obligation, owner } of delegationModel.parseDelegations(text)) {
+    const anchor = delegationModel.DELEGABLE_OBLIGATIONS[obligation]?.anchor;
+    const ownerText = readFileSync(path.join(ROOT, "skills", owner, "SKILL.md"), "utf8");
+    const carried = anchor !== undefined && delegationModel.carriesAnchor(ownerText, anchor);
+    if (!carried) delegationAnchorMisses.push(`${skillName}: ${obligation} -> ${owner}`);
+  }
+}
+context.assert(
+  delegationAnchorMisses.length === 0,
+  "every bundled delegation names an owner that carries the obligation's anchor",
+  delegationAnchorMisses.join("; "),
 );
 
 // The negative case over the real skill. The restatement is counted in normalized text rather than
@@ -5042,6 +4545,21 @@ context.assert(
   describeDiagnostics(restatedRun.diagnostics),
 );
 const unmodifiedRun = validateSkillsOverPackage("strict-spec-auto", autoSkillText);
+// Each blocking gate must stay its own labelled step: relabelling one fails, the others still pass.
+for (const gate of ["Verify", "Review", "Archive"]) {
+  const gateless = validateSkillsOverPackage("strict-spec-auto", autoSkillText.replace(`**${gate}**`, "**Proceed**"));
+  context.assert(
+    gateless.status !== 0
+      && gateless.diagnostics.some(
+        (diagnostic) =>
+          diagnostic.code === "skill.core.required_step.missing"
+          && diagnostic.path === "skills/strict-spec-auto/SKILL.md"
+          && (diagnostic.expected ?? "").includes(gate),
+      ),
+    `strict-spec-auto without its ${gate} step fails with a required-step diagnostic`,
+    describeDiagnostics(gateless.diagnostics),
+  );
+}
 context.assert(
   unmodifiedRun.status === 0 && unmodifiedRun.diagnostics.length === 0,
   "the same package validates cleanly without the restatement, attributing the failure to it",
@@ -5053,11 +4571,12 @@ context.assert(
 // directly, because the delegation check can only prove the owner states the delegated procedure —
 // it is silent about anything the delegating skill stopped saying that nobody else says.
 const normalizedAuto = autoSkillText.replace(/\s+/g, " ");
+// Identifiers rather than sentences: the interrogation delegation, the open-question list, and the
+// archive-time checkpoint delegation must each still be named by the orchestrating skill.
 const AUTO_STOP_POINTS: Array<[string, string]> = [
-  ["the requirement-interrogation checkpoint", "this is the one checkpoint where the automatic workflow stops"],
-  ["a non-empty open question list", "If `questions.yaml.open` is not empty, do not infer answers or continue automatically"],
-  ["waiting for the human reply that resolves it", "Then stop and wait for an explicit human reply"],
-  ["the archive-time technical-standard confirmation", "this skill does not archive until it has cleared"],
+  ["the requirement-interrogation checkpoint", "delegated requirement-interrogation procedure"],
+  ["a non-empty open question list", "`questions.yaml.open`"],
+  ["the archive-time technical-standard confirmation", "delegated archive-tech-sync"],
 ];
 for (const [label, phrase] of AUTO_STOP_POINTS) {
   context.assert(
@@ -5067,12 +4586,14 @@ for (const [label, phrase] of AUTO_STOP_POINTS) {
   );
 }
 
+// Step labels and identifiers rather than sentences: each increment is located by the step that
+// carries it or the field, section, or command it names; its wording is reviewed, not pinned.
 const AUTO_ONLY_INCREMENTS: Array<[string, string]> = [
   ["resetting context from targeted files", "Reset context from targeted files"],
-  ["resuming a populated scaffold", "resume the existing populated strict change scaffold without regenerating planning artifacts"],
-  ["carrying roadmap planned-change provenance forward", "preserve selected planned-change provenance as intake evidence"],
-  ["reusing regression evidence only on an exact command match", "exactly matches the configured complete project regression command"],
-  ["the lint task ordering", "dedicated lint Testing task before full unit or regression test tasks"],
+  ["resuming a populated scaffold", "Propose or resume the change"],
+  ["carrying roadmap planned-change provenance forward", "`depends_on`"],
+  ["reusing regression evidence only on an exact command match", "complete project regression command"],
+  ["the lint task ordering", "lint Testing task"],
   ["the ship handoff", "/strict-spec-ship <change-name>"],
 ];
 for (const [label, phrase] of AUTO_ONLY_INCREMENTS) {
@@ -5121,16 +4642,10 @@ context.assert(
 // requirement from a deleted one.
 
 type SkillsModelModule = {
-  PREFERRED_HUMAN_LANGUAGE_SNIPPETS: ReadonlyArray<{ snippet: string; element: string }>;
-  STRICT_WORKFLOW_SHARED_ELEMENTS: ReadonlyArray<{ snippet: string; element: string }>;
-  PREREQUISITES_HEADING: string;
+  PREFERRED_HUMAN_LANGUAGE_IDENTIFIERS: ReadonlyArray<string>;
   PREFERRED_HUMAN_LANGUAGE_HEADING: string;
   REVIEW_INDEPENDENCE_HEADING: string;
   REVIEW_INDEPENDENCE_SKILLS: ReadonlyArray<string>;
-  REVIEW_INDEPENDENCE_SNIPPETS: ReadonlyArray<{ snippet: string; element: string }>;
-  FRESH_CONTEXT_REVIEWER_SNIPPET: string;
-  FRESH_CONTEXT_REVIEWER_OPTIONAL_SNIPPET: string;
-  FRESH_CONTEXT_REVIEWER_READ_ONLY_SNIPPET: string;
 };
 const skillsModel = (await loadDistModule("skills/model.js")) as SkillsModelModule;
 
@@ -5154,23 +4669,42 @@ context.assert(
 );
 
 context.assert(
-  skillsModel.PREFERRED_HUMAN_LANGUAGE_SNIPPETS.length > 0,
-  "the preferred-human-language element list is not empty, so the probes below are not vacuous",
+  skillsModel.PREFERRED_HUMAN_LANGUAGE_IDENTIFIERS.length > 0,
+  "the preferred-human-language identifier list is not empty, so the probes below are not vacuous",
 );
-for (const { snippet, element } of skillsModel.PREFERRED_HUMAN_LANGUAGE_SNIPPETS) {
-  const withoutElement = probeSkillText.replace(flexibleWhitespace(snippet), "REMOVED");
+const languageSectionOf = (text: string): string => {
+  const start = text.indexOf(skillsModel.PREFERRED_HUMAN_LANGUAGE_HEADING);
+  const end = text.indexOf("\n## ", start + skillsModel.PREFERRED_HUMAN_LANGUAGE_HEADING.length);
+  return text.slice(start, end);
+};
+for (const identifier of skillsModel.PREFERRED_HUMAN_LANGUAGE_IDENTIFIERS) {
+  const section = languageSectionOf(probeSkillText);
+  const withoutIdentifier = probeSkillText.replace(section, section.split(identifier).join("the setting"));
   context.assert(
-    withoutElement !== probeSkillText,
-    `the probe skill carries ${element}, so removing it is a real change`,
+    withoutIdentifier !== probeSkillText,
+    `the probe skill's language sentence names ${identifier}, so removing it is a real change`,
   );
-  const probed = validateSkillsOverPackage(PROBE_SKILL, withoutElement);
+  const probed = validateSkillsOverPackage(PROBE_SKILL, withoutIdentifier);
   context.assert(
     probed.status !== 0
       && probed.diagnostics.some((diagnostic) => diagnostic.code === "skill.preferred_human_language.element.missing"),
-    `removing ${element} makes validate-skills report the missing preferred-human-language element`,
+    `removing ${identifier} makes validate-skills report the missing preferred-human-language identifier`,
     `status ${probed.status}; ${describeDiagnostics(probed.diagnostics)}`,
   );
 }
+
+// The sentence around the identifiers is free: rewording it passes.
+const rewordedLanguage = probeSkillText.replace(
+  languageSectionOf(probeSkillText),
+  `${skillsModel.PREFERRED_HUMAN_LANGUAGE_HEADING}\n\nAnswer people in the language set by \`preferred_human_language\` in \`.strict-spec-driven/config.yaml\`.\n`,
+);
+const rewordedLanguageProbe = validateSkillsOverPackage(PROBE_SKILL, rewordedLanguage);
+context.assert(
+  rewordedLanguage !== probeSkillText
+    && rewordedLanguageProbe.status === 0 && rewordedLanguageProbe.diagnostics.length === 0,
+  "a reworded one-sentence preferred-human-language section naming both identifiers validates cleanly",
+  `status ${rewordedLanguageProbe.status}; ${describeDiagnostics(rewordedLanguageProbe.diagnostics)}`,
+);
 
 // Deleting the whole section must fail too, so the collapsed sentence cannot be dropped entirely.
 const languageStart = probeSkillText.indexOf(skillsModel.PREFERRED_HUMAN_LANGUAGE_HEADING);
@@ -5200,7 +4734,7 @@ context.assert(
 // rider worded with `e.g.` would have been reported as two sentences, with a message naming the
 // paragraph shape rather than the punctuation that actually tripped it.
 const abbreviatedGuidance = probeSkillText.replace(
-  "the active user message asks otherwise.",
+  flexibleWhitespace("the active user message asks otherwise."),
   "the active user message asks otherwise, e.g. by naming another language.",
 );
 context.assert(
@@ -5216,8 +4750,12 @@ context.assert(
 // The mask must not have disabled the count: a genuine second sentence in the same position, with
 // the same terminator, must still be reported.
 const secondSentenceGuidance = probeSkillText.replace(
-  "the active user message asks otherwise.",
+  flexibleWhitespace("the active user message asks otherwise."),
   "the active user message asks otherwise. Restate that rule in your own words first.",
+);
+context.assert(
+  secondSentenceGuidance !== probeSkillText,
+  "the second-sentence probe found the preferred-human-language sentence to extend",
 );
 const secondSentenceProbe = validateSkillsOverPackage(PROBE_SKILL, secondSentenceGuidance);
 context.assert(
@@ -5226,48 +4764,6 @@ context.assert(
   ),
   "a genuine second sentence is still reported after the abbreviation mask",
   describeDiagnostics(secondSentenceProbe.diagnostics),
-);
-
-// The repetition check: reintroducing a Prerequisites section that restates guidance the Steps
-// section already carries must fail, naming the skill.
-context.assert(
-  skillsModel.STRICT_WORKFLOW_SHARED_ELEMENTS.length > 0,
-  "the shared workflow-state element list is not empty, so the probe below is not vacuous",
-);
-for (const { snippet, element } of skillsModel.STRICT_WORKFLOW_SHARED_ELEMENTS) {
-  const restated = probeSkillText.replace(
-    "## Steps\n",
-    `${skillsModel.PREREQUISITES_HEADING}\n\n${snippet}\n\n## Steps\n`,
-  );
-  const restatedProbe = validateSkillsOverPackage(PROBE_SKILL, restated);
-  context.assert(
-    restatedProbe.status !== 0
-      && restatedProbe.diagnostics.some((diagnostic) =>
-        diagnostic.code === "skill.strict_workflow.precondition.restated"
-        && diagnostic.path === `skills/${PROBE_SKILL}/SKILL.md`),
-    `restating ${element} in a Prerequisites section makes validate-skills report the repetition and name the skill`,
-    `status ${restatedProbe.status}; ${describeDiagnostics(restatedProbe.diagnostics)}`,
-  );
-}
-
-// Placement is not constrained, only repetition: a skill that states the guidance once under
-// Prerequisites and nowhere else must pass, which is the shape the four committed policy fixtures
-// rely on. The Steps copy is stripped first so the guidance genuinely appears once.
-const strippedOfStepsCopy = skillsModel.STRICT_WORKFLOW_SHARED_ELEMENTS.reduce(
-  (text, { snippet }) => text.replace(flexibleWhitespace(snippet), ""),
-  probeSkillText,
-);
-const statedOnlyInPrerequisites = strippedOfStepsCopy.replace(
-  "## Steps\n",
-  `${skillsModel.PREREQUISITES_HEADING}\n\n`
-    + skillsModel.STRICT_WORKFLOW_SHARED_ELEMENTS.map(({ snippet }) => snippet).join(" ")
-    + "\n\n## Steps\n",
-);
-const singleStatementProbe = validateSkillsOverPackage(PROBE_SKILL, statedOnlyInPrerequisites);
-context.assert(
-  !singleStatementProbe.diagnostics.some((diagnostic) => diagnostic.code === "skill.strict_workflow.precondition.restated"),
-  "stating the workflow-state guidance only under Prerequisites is not reported as repetition",
-  describeDiagnostics(singleStatementProbe.diagnostics),
 );
 
 // --- Review independence ----------------------------------------------------------------------
@@ -5279,8 +4775,8 @@ context.assert(
 
 context.assert(
   skillsModel.REVIEW_INDEPENDENCE_SKILLS.length > 0
-    && skillsModel.REVIEW_INDEPENDENCE_SNIPPETS.length > 0,
-  "the review-independence skill and element lists are not empty, so the probes below are not vacuous",
+    && skillsModel.REVIEW_INDEPENDENCE_SKILLS.includes("strict-spec-bugfix"),
+  "the review-independence governed set is not empty and includes strict-spec-bugfix",
 );
 
 // The governed set is enumerated rather than scanned, for the reason recorded in design.yaml, so
@@ -5311,14 +4807,9 @@ for (const reviewSkill of skillsModel.REVIEW_INDEPENDENCE_SKILLS) {
   }
   const owner = delegations[0]!.owner;
   const ownerText = readFileSync(path.join(ROOT, "skills", owner, "SKILL.md"), "utf8");
-  const normalizedOwner = ownerText.replace(/\s+/g, " ");
-  const uncovered = skillsModel.REVIEW_INDEPENDENCE_SNIPPETS
-    .filter((entry) => !normalizedOwner.includes(entry.snippet.replace(/\s+/g, " ")))
-    .map((entry) => entry.element);
   context.assert(
-    ownerText.includes(skillsModel.REVIEW_INDEPENDENCE_HEADING) && uncovered.length === 0,
-    `${reviewSkill} delegates review independence to ${owner}, which states the section and every element`,
-    `uncovered: ${uncovered.join("; ") || "none"}`,
+    ownerText.includes(skillsModel.REVIEW_INDEPENDENCE_HEADING),
+    `${reviewSkill} delegates review independence to ${owner}, which carries the review-independence section`,
   );
 }
 
@@ -5359,48 +4850,28 @@ for (const reviewSkill of statingReviewSkills) {
     `status ${sectionRemoved.status}; ${describeDiagnostics(sectionRemoved.diagnostics)}`,
   );
 
-  for (const { snippet, element } of skillsModel.REVIEW_INDEPENDENCE_SNIPPETS) {
-    // The shipped check collapses whitespace before matching, so a phrase the author line-wrapped
-    // is still stated while a literal removal cannot reach it — a probe that stripped literals
-    // would report a missing expectation rather than a broken probe. Counting both ways first
-    // makes that failure name itself.
-    const literalOccurrences = reviewSkillText.split(snippet).length - 1;
-    const normalizedOccurrences =
-      reviewSkillText.replace(/\s+/g, " ").split(snippet.replace(/\s+/g, " ")).length - 1;
+  // The same deletion leaves every skill delegating review independence to this one without an
+  // anchor to resolve to, so each delegator is named too.
+  for (const delegator of skillsModel.REVIEW_INDEPENDENCE_SKILLS.filter((name) => !statingReviewSkills.includes(name))) {
     context.assert(
-      literalOccurrences === normalizedOccurrences && literalOccurrences > 0,
-      `every occurrence of the review-independence phrase for ${element} in ${reviewSkill} is reachable unwrapped`,
-      `literal ${literalOccurrences}, normalized ${normalizedOccurrences}`,
+      sectionRemoved.diagnostics.some((diagnostic) =>
+        diagnostic.code === "skill.delegation.owner.anchor.missing"
+        && diagnostic.path === `skills/${delegator}/SKILL.md`),
+      `deleting the review-independence section from ${reviewSkill} reports ${delegator}'s delegation as unresolved`,
+      describeDiagnostics(sectionRemoved.diagnostics),
     );
-
-    const withoutElement = reviewSkillText.replace(flexibleWhitespace(snippet), "REMOVED");
-    context.assert(
-      withoutElement !== reviewSkillText,
-      `${reviewSkill} carries ${element}, so removing it is a real change`,
-    );
-    const elementRemoved = validateSkillsOverPackage(reviewSkill, withoutElement);
-    context.assert(
-      elementRemoved.status !== 0
-        && elementRemoved.diagnostics.some((diagnostic) =>
-          diagnostic.code === "skill.review_independence.element.missing"
-          && diagnostic.path === `skills/${reviewSkill}/SKILL.md`
-          && diagnostic.expected === snippet),
-      `removing ${element} from ${reviewSkill} makes validate-skills report that element missing`,
-      `status ${elementRemoved.status}; ${describeDiagnostics(elementRemoved.diagnostics)}`,
-    );
-    // The same edit leaves every skill that delegates review independence to this one uncovered, so
-    // each delegator must be named with the element it lost, not just the owner.
-    for (const delegator of skillsModel.REVIEW_INDEPENDENCE_SKILLS.filter((name) => !statingReviewSkills.includes(name))) {
-      context.assert(
-        elementRemoved.diagnostics.some((diagnostic) =>
-          diagnostic.code === "skill.delegation.owner.element.missing"
-          && diagnostic.path === `skills/${delegator}/SKILL.md`
-          && diagnostic.expected === snippet),
-        `removing ${element} from ${reviewSkill} makes validate-skills report ${delegator}'s delegation uncovered for that element`,
-        describeDiagnostics(elementRemoved.diagnostics),
-      );
-    }
   }
+
+  // Rewording the section's body under the same heading passes: the contract is reviewed, not pinned.
+  const rewordedReview = reviewSkillText.slice(0, sectionStart)
+    + `${skillsModel.REVIEW_INDEPENDENCE_HEADING}\n\nReconstruct the requirement first, then judge the code against it.\n`
+    + reviewSkillText.slice(sectionEnd);
+  const rewordedReviewRun = validateSkillsOverPackage(reviewSkill, rewordedReview);
+  context.assert(
+    rewordedReviewRun.status === 0 && rewordedReviewRun.diagnostics.length === 0,
+    `rewording the review-independence section of ${reviewSkill} under the same heading validates cleanly`,
+    `status ${rewordedReviewRun.status}; ${describeDiagnostics(rewordedReviewRun.diagnostics)}`,
+  );
 }
 
 // A skill outside the governed list must not be dragged in by prose that merely looks like review
@@ -5416,39 +4887,30 @@ context.assert(
   describeDiagnostics(ungovernedProbe.diagnostics),
 );
 
-// strict-spec-bugfix sits outside the review-independence contract but carries the same optional
-// fresh-context reviewer recommendation as required content. The review skill's per-element probes
-// above cover both phrases for the governed skills; this covers the one skill that states them
-// without the contract, through the shipped command, against an unmodified control.
+// strict-spec-bugfix reaches review independence through its delegation, so dropping that line with
+// no section in its place must fail and name the skill.
 const BUGFIX_SKILL = "strict-spec-bugfix";
 const bugfixReviewSkillText = readFileSync(path.join(ROOT, "skills", BUGFIX_SKILL, "SKILL.md"), "utf8");
 const bugfixReviewControl = validateSkillsOverPackage(BUGFIX_SKILL, bugfixReviewSkillText);
 context.assert(
   bugfixReviewControl.status === 0 && bugfixReviewControl.diagnostics.length === 0,
-  "the unmodified strict-spec-bugfix skill validates cleanly, so the fresh-context removals below are the only variable",
+  "the unmodified strict-spec-bugfix skill validates cleanly, so the removal below is the only variable",
   `status ${bugfixReviewControl.status}; ${describeDiagnostics(bugfixReviewControl.diagnostics)}`,
 );
-for (const snippet of [
-  skillsModel.FRESH_CONTEXT_REVIEWER_SNIPPET,
-  skillsModel.FRESH_CONTEXT_REVIEWER_OPTIONAL_SNIPPET,
-  skillsModel.FRESH_CONTEXT_REVIEWER_READ_ONLY_SNIPPET,
-]) {
-  const withoutPhrase = bugfixReviewSkillText.replace(flexibleWhitespace(snippet), "REMOVED");
-  context.assert(
-    withoutPhrase !== bugfixReviewSkillText,
-    `strict-spec-bugfix states '${snippet}', so removing it is a real change`,
-  );
-  const phraseRemoved = validateSkillsOverPackage(BUGFIX_SKILL, withoutPhrase);
-  context.assert(
-    phraseRemoved.status !== 0
-      && phraseRemoved.diagnostics.some((diagnostic) =>
-        diagnostic.code === "skill.core.required_snippet.missing"
-        && diagnostic.path === `skills/${BUGFIX_SKILL}/SKILL.md`
-        && diagnostic.expected === snippet),
-    `removing '${snippet}' from strict-spec-bugfix makes validate-skills report it missing and name the skill`,
-    `status ${phraseRemoved.status}; ${describeDiagnostics(phraseRemoved.diagnostics)}`,
-  );
-}
+const bugfixWithoutReviewDelegation = bugfixReviewSkillText
+  .split("\n")
+  .filter((line) => !line.startsWith("- review-independence: owned by"))
+  .join("\n");
+const bugfixDelegationRemoved = validateSkillsOverPackage(BUGFIX_SKILL, bugfixWithoutReviewDelegation);
+context.assert(
+  bugfixWithoutReviewDelegation !== bugfixReviewSkillText
+    && bugfixDelegationRemoved.status !== 0
+    && bugfixDelegationRemoved.diagnostics.some((diagnostic) =>
+      diagnostic.code === "skill.review_independence.heading.missing"
+      && diagnostic.path === `skills/${BUGFIX_SKILL}/SKILL.md`),
+  "removing the review-independence delegation from strict-spec-bugfix makes validate-skills report it and name the skill",
+  `status ${bugfixDelegationRemoved.status}; ${describeDiagnostics(bugfixDelegationRemoved.diagnostics)}`,
+);
 
 // --- Exception audit -------------------------------------------------------------------------
 // Every check above can be silenced by an exemption, and an exemption that nobody enumerates is
@@ -5547,8 +5009,8 @@ context.assert(
     sceneGuidanceSkills.map((name) => [name, readFileSync(path.join(ROOT, "skills", name, "SKILL.md"), "utf8")]),
   ) as Record<(typeof sceneGuidanceSkills)[number], string>;
 
-  // One removal per matcher category the routing relies on: a required snippet, the artifact kind
-  // the authoring-protocol check reads, a required command entry, and a delegation declaration.
+  // One removal per structural category the routing relies on: a required section heading, a
+  // required command entry, and a delegation declaration.
   const sceneRemovalProbes: Array<{
     pkg: (typeof sceneGuidanceSkills)[number];
     remove: string;
@@ -5559,19 +5021,11 @@ context.assert(
   }> = [
     {
       pkg: "strict-spec-propose",
-      remove: "**Author the scene before the delta spec.**",
-      replacement: "**Write the scene down.**",
-      code: "skill.core.required_snippet.missing",
-      expectedIn: "Author the scene before the delta spec",
-      label: "the scene-before-requirement authoring order",
-    },
-    {
-      pkg: "strict-spec-propose",
-      remove: "`change-delta-state`,\n`scene-state`.",
-      replacement: "`change-delta-state`.",
-      code: "skill.core.required_snippet.missing",
-      expectedIn: "`scene-state`",
-      label: "the scene artifact kind",
+      remove: "## Scene-First Requirement Routing\n",
+      replacement: "## Scenes\n",
+      code: "skill.scene_first_routing.heading.missing",
+      expectedIn: "## Scene-First Requirement Routing",
+      label: "the scene-first routing section",
     },
     {
       pkg: "strict-spec-propose",
@@ -5585,25 +5039,25 @@ context.assert(
       pkg: "strict-spec-brainstorm",
       remove: "- scene-first-routing: owned by `strict-spec-propose`\n",
       replacement: "",
-      code: "skill.planning.required_snippet.missing",
-      expectedIn: "scene-first-routing: owned by `strict-spec-propose`",
+      code: "skill.scene_first_routing.heading.missing",
+      expectedIn: "## Scene-First Requirement Routing",
       label: "the delegation to the routing's owner",
     },
     {
       pkg: "strict-spec-auto",
-      remove: "naming neither a\n   covering requirement nor an explicit no-coverage reason",
-      replacement: "that is not yet covered",
-      code: "skill.core.required_snippet.missing",
-      expectedIn: "naming neither a covering requirement nor an explicit no-coverage reason",
-      label: "the coverage-gap condition the gate reports",
+      remove: "scene-status: strict-spec-cli scene-status [--area <area>] [--scene <scene-id>]\n",
+      replacement: "",
+      code: "skill.core.command.missing",
+      expectedIn: "strict-spec-cli scene-status",
+      label: "the scene status command mapping",
     },
     {
       pkg: "strict-scene-edit",
-      remove: "Never invent a covering reference to silence a coverage gap; report the\n  missing requirement instead",
-      replacement: "Coverage references should be accurate",
-      code: "skill.planning.required_snippet.missing",
-      expectedIn: "Never invent a covering reference to silence a coverage gap",
-      label: "the ban on inventing a covering reference",
+      remove: "scene-status: strict-spec-cli scene-status [--area <area>] [--scene <scene-id>]\n",
+      replacement: "",
+      code: "skill.planning.command.missing",
+      expectedIn: "strict-spec-cli scene-status",
+      label: "the scene status command mapping",
     },
   ];
 
@@ -5654,13 +5108,8 @@ context.assert(
     .filter(([, expectation]) => Object.values(expectation.requiredCommands ?? {}).includes(sceneStatusCommand))
     .map(([name]) => name)
     .sort();
-  // strict-spec-archive is the one scene-aware package with no scene-status mapping: it states that
-  // the archive command merges the delta scenes and that an absent scenes directory is not a
-  // blocker, and it reads no coverage state of its own, so requiring the command there would pin a
-  // command the guidance has no step for.
-  const assertedSceneSkills = [...sceneGuidanceSkills]
-    .filter((name) => name !== "strict-spec-archive")
-    .sort();
+  // Every exercised package, strict-spec-archive included, maps the scene-status command.
+  const assertedSceneSkills = [...sceneGuidanceSkills].sort();
   context.assert(
     registrySceneSkills.join(",") === assertedSceneSkills.join(","),
     "every package the scene-status expectation governs is exercised here, and no exercised package lacks it",
@@ -5692,7 +5141,7 @@ context.assert(
   );
   context.assert(
     sceneOwnedDelegation.status !== 0 && sceneOwnedDelegation.diagnostics.some((diagnostic) =>
-      diagnostic.code === "skill.delegation.owner.section.missing"
+      diagnostic.code === "skill.delegation.owner.anchor.missing"
       && diagnostic.actual === "strict-scene-edit"),
     "a delegation naming a scene-family owner resolves to that owner rather than going unparsed",
     describeDiagnostics(sceneOwnedDelegation.diagnostics),

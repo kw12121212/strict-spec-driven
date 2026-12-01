@@ -8,20 +8,13 @@ metadata:
   version: 1.0.0
 ---
 
-You are helping the user synchronize `.strict-spec-driven/design-system.yaml` with
-the visual identity the user interface code already implements.
-
-`/strict-spec-design` authors the artifact from scratch. This skill is for
-afterwards: components get added and deleted, palettes get retuned, spacing
-scales get renamed, and the recorded identity silently stops matching the code.
-`design-status` catches only one kind of drift — a mapped path that no longer
-exists — because no script can tell that a hex value in a stylesheet has diverged
-from `tokens.colors.primary`. That judgment is this skill's job.
+Bring `.strict-spec-driven/design-system.yaml` back in line with the visual
+identity the interface code implements, then re-render `DESIGN.md`.
+`design-status` only catches mapped paths that no longer exist; judging that a
+stylesheet value has diverged from a recorded token is this skill's job.
+Authoring the artifact from scratch belongs to `strict-spec-design`.
 
 ## This Skill's Commands
-
-If you cannot remember the exact command used by this skill, look it up here
-before running anything. Do not guess.
 
 ```yaml
 check-workflow-state: strict-spec-cli check-workflow-state
@@ -36,42 +29,25 @@ tech-status: strict-spec-cli tech-status
 
 ## CLI-Only YAML Authoring Protocol
 
-Every mutation of repository-owned YAML in this skill goes through the strict
-CLI. This skill writes `design-system-state`. Before the first mutation run
-`strict-spec-cli yaml-authoring-protocol design-system-state`: that command
-reports the ordered authoring steps, the owning command for each operation, and
-the bundled schema and example keys with their cache-resolved paths, bound to
-the artifact kind and current where a copy would go stale. Validate the result
-with `strict-spec-cli design-status`.
-
-**Stop rather than edit YAML directly.** When a required command, argument, or
-artifact kind is unavailable, stop and report the missing capability. Editing
-the YAML directly, writing a raw payload, or scripting around the CLI is never
-an available fallback, and an unavailable command is a reason to stop rather
-than a reason to improvise.
+This skill writes `design-system-state`. Before its first mutation, run
+`strict-spec-cli yaml-authoring-protocol <artifact-kind>` for each kind and
+follow it, including its rule to stop and report a missing command rather than
+work around it; validate the result with `strict-spec-cli design-status`.
 
 ## Preferred Human Language
 
-Comply with `preferred_human_language` from `.strict-spec-driven/config.yaml` —
-the user's common human language, not a programming language — for all
-user-facing and generated operator-facing text, including generated design
-prose, unless that file is absent or the active user message asks otherwise.
+Write user-facing and generated operator-facing text in the human language named
+by `preferred_human_language` in `.strict-spec-driven/config.yaml`, including
+generated design prose, unless the active user message asks otherwise.
 
 ## Scope of This Skill
 
-This skill synchronizes the live design-system artifact directly. It has no
-active-change mode, unlike `/strict-tech-sync`:
-
-- There is no delta-design artifact type and archive has no design-system merge
-  path, so a design-system edit is never carried inside a change.
-- Do not invent a `delta-design` artifact to mirror delta tech.
-- When the drift you find is really a change in **observable UI behavior**, it
-  belongs in a strict main spec, not here — stop and route it to
-  `/strict-spec-brainstorm` or `/strict-spec-propose`.
-- When it is really a **UI engineering rule** (design-system usage, styling
-  conventions, accessibility baselines, internationalization), it belongs in a
-  `ui`-category technical standard — stop and route it to `/strict-tech-sync` or
-  `/strict-tech-edit`.
+This skill edits the live artifact directly and has no active-change mode:
+there is no delta-design artifact and archive has no design-system merge path,
+so never invent one. Drift that is really observable UI behavior belongs in a
+main spec — route it to `strict-spec-brainstorm` or `strict-spec-propose`.
+Drift that is really a UI engineering rule belongs in a `ui`-category standard —
+route it to `strict-tech-sync` or `strict-tech-edit`.
 
 ## Steps
 
@@ -79,87 +55,43 @@ Before any other step, run `strict-spec-cli check-workflow-state`. If
 `.strict-spec-driven/` is missing, stop immediately and tell the user to run
 `/strict-spec-init`. Do not run `init` from this skill.
 
-1. **Check workflow state** — run `strict-spec-cli check-workflow-state` first.
+1. **Read the recorded identity** — run `design-status`. When the artifact is
+   absent there is nothing to synchronize: say the project either has no
+   interface or needs `design-init` and `strict-spec-design` first, and stop.
 
-2. **Read the recorded identity** — run `strict-spec-cli design-status`. It
-   reports whether the artifact validates, how many token groups, tokens, and
-   components it declares, and which mapped implementation and snapshot paths no
-   longer exist. If it reports the artifact as absent, there is nothing to
-   synchronize: the project either has no user interface, or it needs
-   `strict-spec-cli design-init` and `/strict-spec-design` first. Say so and
-   stop rather than authoring an artifact from a sync run.
+2. **Choose the scan scope** — use the scope the user gave; otherwise ask
+   whether to scan the whole interface or one component family, theme, or token
+   group. Do not widen it.
 
-3. **Choose the scan scope** — if the user already gave one, use it. Otherwise
-   ask whether to scan the whole interface or a narrower target such as one
-   component family, one theme, or one token group. Respect the answer; do not
-   widen a scoped scan into repository-wide maintenance.
+3. **Find the drift** — read the stylesheets, theme and token files,
+   component-library configuration, and consuming UI source in scope, and run
+   `tech-status` for any `ui` standard; `schema-show design-system` renders the
+   shape. Classify each finding as a value recorded differently, a token or
+   component missing from the artifact, one recorded that the code no longer
+   has, a mapped path that no longer resolves, an inconsistency the team must
+   decide, or a finding that belongs elsewhere.
 
-4. **Read repository evidence in that scope** — inspect the stylesheets, theme
-   and token files, design-system or component-library configuration, and the UI
-   sources that consume them. Run `strict-spec-cli tech-status` and read any
-   `ui`-category standard so the identity you record stays consistent with the
-   rules that bind the code. Use `strict-spec-cli schema-show design-system`
-   when a field's shape is unclear; do not guess field names.
+4. **Report and confirm** — present in chat the scope, each divergence with its
+   file reference and current versus recorded value, the inconsistencies, the
+   findings routed elsewhere, and the clean areas. For each proposed edit, name
+   the token or component id, the operation, and the exact value. Write nothing
+   until the user explicitly approves; a value the code uses inconsistently is
+   the user's decision, not a majority vote.
 
-5. **Classify drift findings** — compare code evidence to the recorded artifact
-   and sort findings into:
-   - tokens and components already recorded accurately
-   - values the code uses that the artifact records differently
-   - tokens or components present in the code but missing from the artifact
-   - tokens or components recorded in the artifact that the code no longer has
-   - mapped implementation or snapshot paths that no longer resolve
-   - inconsistent areas where the team must pick one value before it can be
-     recorded (needs human input)
-   - findings that belong in a main spec or a `ui` standard instead of here
-   - areas in scope with no meaningful drift
+5. **Write through `design-edit`** — one named upsert or exact removal per
+   approved finding; read `strict-spec-cli design-edit --help --json` for its
+   arguments. Keep ids stable and authoring order intact, reference tokens by
+   dotted path, and fix mapping drift by correcting the path or removing the
+   component that no longer exists.
 
-6. **Report the drift summary in chat** — cover the scope analyzed, each
-   confirmed divergence with its file reference and the current versus recorded
-   value, the inconsistencies that need a decision, the findings routed
-   elsewhere, and the areas that were clean. Do not write a report file.
-
-7. **Get user confirmation** — before editing the artifact, ask the user to
-   confirm each proposed edit: the target token or component id, the operation,
-   and the exact value to record. Do not proceed on a plausible guess. A value
-   that appears inconsistently across the code is a decision for the user, not a
-   majority vote for you to take.
-
-8. **Write confirmed findings to the live artifact** — translate every confirmed finding into a named `strict-spec-cli design-edit` upsert or exact removal. Never edit `.strict-spec-driven/design-system.yaml` directly:
-   - keep token and component ids stable; renaming an id reads to a reader as a
-     deletion plus an addition and breaks every component token reference that
-     points at it
-   - preserve authoring order within a group, because the renderer emits entries
-     in document order
-   - reference tokens from components by their dotted path, such as
-     `colors.primary`
-   - fix mapping drift by correcting the path or removing the component that no
-     longer exists — never delete a mapping merely to silence the report
-
-9. **Re-render and confirm** — run `strict-spec-cli design-generate` to
-   re-render the design document, then `strict-spec-cli design-status` for clean
-   validation and no mapping drift, then
-   `strict-spec-cli design-generate --check` to confirm the rendered document
-   matches its source.
-
-10. **Report final changes** — summarize which tokens, components, guidance
-   entries, and mappings changed, that the design document was re-rendered, and
-   any inconsistency left unresolved and why.
+6. **Re-render and confirm** — run `design-generate`, then `design-status` and
+   `design-generate --check`. Done when status is clean and the check passes;
+   report what changed and any inconsistency left unresolved.
 
 ## Rules
 
-- Do not change product code; synchronize only the strict design-system artifact
-  and re-render the document it feeds
-- Never hand-edit `DESIGN.md` or any file carrying the generated banner; change
-  the artifact and re-render
-- Never hand-edit `.strict-spec-driven/design-system.yaml`; synchronize it only through `design-edit` named fields and removals
-- Read the recorded identity and the applicable `ui` standards before judging
-  that any drift exists
-- Respect the user-selected scan scope
-- Get explicit user confirmation before every artifact edit, and never guess a
-  token value the code reports inconsistently
-- Do not create a strict change, a delta-design artifact, or a design-system
-  artifact from this skill; route behavior changes to main specs and engineering
-  rules to `ui`-category standards
-- Do not write a standalone report file; the drift summary belongs in chat
-- Keep component links in `mapping.implementation` and `mapping.snapshots`, not
-  in guidance prose
+- Change no product code; write no report file, strict change, or new
+  design-system artifact.
+- Never hand-edit `DESIGN.md` or edit `.strict-spec-driven/design-system.yaml`
+  directly; use `design-edit` and re-render.
+- Keep component links in mappings, not in guidance prose.

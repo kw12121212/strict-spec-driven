@@ -1,0 +1,40 @@
+schema: strict-spec-driven/task-list/v2
+schema_version: 2
+artifact_type: task_list
+schema_file: templates/strict-spec-driven/schemas/task-list.yaml
+change: replace-skill-snippet-expectations-with-structure
+sections:
+  Implementation:
+    structural-skill-model:
+      text: In src/skills/model.ts delete requiredSnippets, forbiddenSnippets, every *_SNIPPETS constant, and the delegation ownerSnippets and waivedSnippets; give every remaining delegable obligation one anchor; delete the unused code-review-evidence and blocking-coverage obligations; add strict-spec-bugfix to the review-independence governed set; and add the per-skill required command mappings that replace removed snippet checks (roadmap-plan, roadmap-review, transition, auto scene-status).
+      status: complete
+    structural-skill-content-checks:
+      text: 'In src/skills/content.ts replace snippet validators with structural checks: anchor-based delegation resolution and heading-based restatement, heading-only interrogation, review-independence and scene-first checks, generate-mapping-or-delegation for scanned task-authoring skills, preferred-human-language identifiers plus single sentence, authoring pointer plus artifact kinds plus no restated steps, and a registered-subcommand check for every command mapping against COMMAND_REGISTRATION_ORDER.'
+      status: complete
+    align-skill-text:
+      text: Collapse the Preferred Human Language section and the CLI-Only YAML Authoring Protocol section in every bundled skill to one sentence each, declare review-independence as owned by strict-spec-review in strict-spec-bugfix, and make every delegation resolve to an anchor its owner carries.
+      status: complete
+    update-skill-tests:
+      text: 'Replace tests in test/suites/entrypoint-and-skills.ts and any other suite that assert removed snippet diagnostics or removed skill wording with tests of the structural contract: reworded prose passes, a missing required heading, command mapping, delegation anchor, or authoring pointer fails, and an unregistered subcommand fails.'
+      status: complete
+  Testing:
+    lint:
+      text: Type-check the sources.
+      status: complete
+      command: bun run lint
+    build-and-validate-skills:
+      text: Build and validate the bundled skills.
+      status: complete
+      command: bun run build && strict-spec-cli validate-skills
+    full-regression:
+      text: Run the complete project regression with the coverage gate.
+      status: complete
+      command: bun scripts/coverage-gate.ts --threshold 78
+  Verification:
+    verify-change:
+      text: Run strict verification for the change.
+      status: complete
+      command: strict-spec-cli verify replace-skill-snippet-expectations-with-structure
+testing_gates:
+  validation_task: build-and-validate-skills
+  unit_test_task: full-regression

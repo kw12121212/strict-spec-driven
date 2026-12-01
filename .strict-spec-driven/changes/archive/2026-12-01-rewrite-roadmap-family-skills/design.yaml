@@ -1,0 +1,15 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: rewrite-roadmap-family-skills
+approach:
+  - Delegate the prose rewrite to a fresh agent briefed with the authoring standard, the structural requirements, and the main-spec requirements naming each roadmap skill; review the result against those requirements before archive.
+  - Replace test pins on rewritten sentences with structural or identifier-level assertions, never with the new sentences.
+decisions:
+  no-delta-spec:
+    decision: Carry no delta spec and no delta scene.
+    rationale: The rewrite keeps every obligation the main specs state for these skills; no main-spec requirement or actor flow changes.
+alternatives: []
+risks:
+  - A rewrite can drop an obligation while structural checks still pass; review compares each skill to its requirements.

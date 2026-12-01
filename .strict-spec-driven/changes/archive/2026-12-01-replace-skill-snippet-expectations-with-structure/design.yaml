@@ -1,0 +1,40 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: replace-skill-snippet-expectations-with-structure
+approach:
+  - 'Keep every structural skill check (frontmatter, command-mapping shape, required command mappings per skill, required section headings, CLI-only policy scan, mutation command mappings, absent-skill references, harness handoff, AI-product names, symlinks, marketplace, retired list) and delete every check that matches prose phrases: requiredSnippets, forbiddenSnippets, the interrogation, review-independence, task-order, scene-first, workflow-precheck and preferred-human-language element snippet lists, and the delegation ownerSnippets and waivedSnippets.'
+  - 'Resolve each delegation by an anchor declared per obligation in DELEGABLE_OBLIGATIONS: the owning skill must carry the anchor as a level-two section heading or as a bold numbered-step label, and a delegating skill that carries the anchor as its own level-two heading is reported as restating it.'
+  - 'Add one new structural check: every command mapping value must invoke a subcommand present in COMMAND_REGISTRATION_ORDER, so a renamed or deleted command fails the skill that still names it.'
+  - Shrink the preferred-human-language section to one sentence naming preferred_human_language and .strict-spec-driven/config.yaml, and the authoring-protocol section to one sentence naming the written artifact kinds and the yaml-authoring-protocol pointer, whose output already carries the ordered steps, validation command, and no-fallback boundary.
+decisions:
+  no-scene-applies:
+    decision: Author no delta scene for this change.
+    rationale: The change alters validation tooling, spec wording about that tooling, and skill guidance text; no actor performs a user-observable flow that changes, which is the purely technical case where the scene question is answered by recording why no scene applies.
+  anchor-not-heading-only:
+    decision: Accept a bold numbered-step label as a delegation anchor in addition to a level-two heading.
+    rationale: Seven of the twelve delegated procedures are stated today as numbered steps rather than sections; requiring headings would force restructuring four owner skills in this change, which the later family rewrites will restructure again.
+  restatement-by-heading-only:
+    decision: Report a restatement only when the delegating skill carries the anchor as its own level-two heading.
+    rationale: A delegating skill legitimately names the same step label when it invokes the procedure, as strict-spec-auto does for the lesson outcome; only a duplicated section is a second statement of the procedure.
+  remove-validation-only-requirements:
+    decision: Remove requirements whose sole content is literal-wording validation and whose guidance obligation is already stated by another requirement; modify the rest to keep the guidance obligation and state only structural validation.
+    rationale: Removing cli-validate-skills-requires-interrogation-guidance, cli-validate-skills-enforces-detailed-proposal-checkpoint, cli-skills-state-workflow-state-precondition-once, cli-bugfix-review-fresh-context-recommendation-validation, and cli-skills-remind-shared-schema-cache-location loses no guidance, because proposal-skills-requirement-interrogation-pass, the propose checkpoint guidance, non-init-strict-skills-require-existing-workflow-state, the modified review-independence requirement, and the authoring-protocol pointer carry those obligations.
+  bugfix-delegates-review-independence:
+    decision: strict-spec-bugfix joins the review-independence governed set and satisfies it by delegating to strict-spec-review.
+    rationale: The removed fresh-context validation for bugfix existed only because bugfix restated part of the review-independence contract; delegating keeps the obligation reachable through the structural check without a second copy.
+  drop-unused-obligations:
+    decision: Delete the code-review-evidence and blocking-coverage delegable obligations.
+    rationale: No bundled skill declares either delegation, so they are dead entries whose only content was owner snippets.
+  defer-auto-step-anchors:
+    decision: Do not add the strict-spec-auto verify, complete-regression, and archive step check in this change; carry it to fold-auto-skill-checkpoints.
+    rationale: That change renumbers and merges the auto steps, so anchors pinned to today's step labels would be rewritten immediately; verify and archive remain required command mappings for auto in the meantime, so neither gate can disappear unnoticed.
+alternatives:
+  - option: Keep a short list of key phrases per obligation as the owner check
+    reason: Any phrase list re-pins wording, which is what forces the long skill text this milestone removes; an anchor fails just as loudly when the procedure is deleted while leaving its prose free.
+  - option: Require headings only and restructure owner skills now
+    reason: It moves text in propose, apply, review, and archive that the later family rewrites restructure again, doubling the churn for no added enforcement.
+risks:
+  - Without element checks, a skill can keep a section heading while emptying its substance; the review-independence and interrogation obligations then rely on code review and the operator rather than on validate-skills.
+  - Removing snippet-assertion code and its tests shifts measured src line coverage against the 78 percent gate.

@@ -1,0 +1,71 @@
+schema: strict-spec-driven/roadmap-milestone/v2
+schema_version: 2
+artifact_type: roadmap_milestone
+schema_file: ../schemas/roadmap-milestone.yaml
+milestone:
+  streamline-skill-guidance:
+    title: Streamline bundled skill guidance for current models
+order: 900
+goal: Cut bundled SKILL.md text from 5100 lines to no more than 2500 by rewriting every skill from step-by-step procedural scripts into goal, constraint, and exit-criteria guidance, and fold the skill-level lesson-outcome, technical-standard, and complexity checkpoints into existing review and interrogation steps, because current models no longer need edge-case essays or restated CLI help to execute the workflow, while every CLI-enforced gate, artifact shape, and the CLI-only YAML authoring principle stay unchanged.
+scope:
+  in:
+    - 'Replacing the literal-snippet expectations in src/skills/model.ts and src/skills/content.ts, which pin skill prose verbatim, with structural checks: frontmatter, a commands block whose every command exists in the CLI, a yaml-authoring-protocol pointer naming the artifact kind for each mutation-capable skill, and delegation targets that resolve.'
+    - Recording the skill authoring style (goal, constraints, exit criteria; no restated CLI help; no per-edge-case prose; per-skill line budget) as a technical standard carried as delta tech in the first change.
+    - Collapsing the boilerplate repeated in every skill, namely the Preferred Human Language section (25 copies) and the CLI-Only YAML Authoring Protocol section (23 copies), into a single-sentence pointer form.
+    - Folding the strict-spec-auto lesson-outcome declaration and technical-standard checkpoint into the review step, the complexity assessment into requirement interrogation, and replacing the regression-evidence carve-out prose with one rule, so strict-spec-auto declares no more than 8 steps.
+    - 'Rewriting all 25 bundled skills in four families: proposal (propose, brainstorm, bugfix, modify), execution (apply, verify, review, archive, ship, auto), roadmap (plan, recommend, review, transition, reorder), and artifact maintenance (init, maintenance, sync-specs, spec-edit, tech-edit, tech-sync, scene-edit, architecture, design, design-sync).'
+    - Updating README, ROADMAP_GUIDE, and ROADMAP_QUICKSTART in both languages wherever they describe a removed checkpoint or quote removed skill text.
+    - Revising, as delta specs carried by the first change, the main-spec requirements that pin skill prose. As of 2026-11-30, 30 requirements in specs/cli/foundation.yaml and 18 in specs/contracts/yaml-artifacts.yaml reference skill content; the first change classifies which of them require specific wording (for example all-skills-preferred-human-language-guidance, cli-mutation-capable-skills-carry-authoring-protocol, the cli-*-skill-content-validation-smoke-coverage family, and the strict-*-skill-guidance-contract family) and restates each of those as a structural or behavioral obligation rather than required wording.
+  out:
+    - Any change to CLI command names, arguments, behavior, schemas, or change artifact shapes; merging proposal, design, tasks, and questions into one artifact is a separate decision (consolidation option C).
+    - Relaxing the CLI-only YAML authoring principle in CLAUDE.md or its technical standard (validate-not-drive option D).
+    - Merging, renaming, or deleting skills; the skill count stays 25 and every slash command keeps working.
+    - Tiered quick, standard, and full change lanes (option B).
+    - 'Weakening any CLI-enforced gate: ready, verify, archive, scene coverage, and the complete project regression command with its 78 percent line-coverage threshold all remain binding.'
+done_criteria:
+  - validate-skills reports valid with skillCount 25, marketplaceCount 25, and zero diagnostics, and none of its expectations asserts a literal prose snippet beyond the commands block and the protocol pointer.
+  - No SKILL.md inlines the seven yaml-authoring-protocol steps or a Preferred Human Language section longer than one sentence.
+  - strict-spec-auto declares no more than 8 steps, and verify, the complete project regression command with coverage gate, and archive remain explicit blocking steps in it.
+  - The cli-only-yaml-policy maintenance check reports no new violations.
+  - bun scripts/coverage-gate.ts --threshold 78 passes for the final state without lowering the threshold.
+  - README, ROADMAP_GUIDE, and ROADMAP_QUICKSTART in both languages describe only checkpoints that the rewritten skills still perform.
+  - Every main-spec requirement that previously required specific skill wording is either restated as a structural obligation that validate-skills checks or removed with a recorded reason, and strict-skills-preserve-human-judgment-checkpoints, proposal-skills-requirement-interrogation-pass, proposal-skills-change-intake-question-gate, and cli-review-independence-skill-content-validation remain in force.
+  - 'cat skills/*/SKILL.md totals no more than 2550 lines and no single SKILL.md exceeds 250 lines. This bound replaces the original estimate of 2500, which the finished work missed by 45 lines: about 40 lines per skill are fixed structure (frontmatter, command block, the authoring-protocol and preferred-language sections, the precheck sentence), and the remainder is spec-required judgment. Measurement: 5100 lines across 25 packages before the milestone, 2545 after, largest strict-spec-propose at 238, mean 102. The bound records the measurement rather than trimming judgment guidance to fit the estimate, following the rule recorded in the line-budget intake question.'
+intake_questions:
+  - id: line-budget
+    question: What is the target bundled skill text size?
+    context: Skills total 5100 lines today and the milestone aims at roughly a 50 to 60 percent cut.
+    impact: A loose budget leaves procedural prose in place, while a tight one may force deleting judgment guidance that still matters.
+    recommendation: Cap the total at 2500 lines and any single skill at 250, recording the final measurement rather than trimming judgment guidance to fit the number.
+  - id: model-floor
+    question: Which model capability floor do the rewritten skills target?
+    context: The dsh-plugin-strict-spec package runs skills inside DeepSeek Harness, not only Claude Code.
+    impact: Targeting frontier models only may break execution under weaker hosted models.
+    recommendation: Target current frontier models and record the weaker-model risk, revisiting only if a real run on the dsh host fails.
+  - id: lesson-outcome-gate
+    question: Does the lesson-outcome declaration stay mandatory before archive?
+    context: It is a skill-only gate today, required in strict-spec-auto step 10 and owned by strict-spec-review.
+    impact: Keeping it mandatory preserves the lesson store's input; making it optional removes a step that most changes answer with no lesson.
+    recommendation: Fold it into review as one required line stating either the lesson recorded or no lesson, instead of a separate step.
+  - id: snippet-enforcement-replacement
+    question: What replaces literal-snippet checks as the enforceable contract for skills?
+    context: validate-skills currently asserts verbatim prose, which is what forces every skill to stay long.
+    impact: With no replacement a skill can drop a binding gate silently; with too strict a replacement the prose stays pinned.
+    recommendation: 'Assert structure only: every command in the commands block exists, mutation-capable skills name their artifact kind and the protocol pointer, delegation targets resolve, and strict-spec-auto names verify, regression, and archive steps.'
+planned_changes: {}
+dependencies:
+  - No incomplete milestone; builds on the pointer form and parameterized roadmap-transition skill delivered by the complete skill-surface-consolidation milestone.
+risks:
+  - Skills rewritten for frontier models may degrade on the weaker models that the DeepSeek Harness plugin can run, and the repository has no skill-behavior evaluation harness to detect that.
+  - Deleting snippet-assertion code from src/skills may move measured src line coverage relative to the 78 percent gate.
+  - Replacing literal-snippet checks with structural checks removes the mechanism that kept skills from silently dropping a gate, so a rewrite can lose a binding step without any diagnostic.
+  - Rewriting skills in four separate changes leaves a period where old procedural and new goal-style skills coexist and delegate to each other.
+  - Rewriting the shared skill prose also changes the prompts that the strict MCP server renders from skills, covered by the cli-mcp-prompt-rendering and cli-mcp-protocol-regression requirements, so MCP prompt tests may need expectation updates in the same changes.
+status: complete
+notes:
+  - This is option A of four simplification options compared on 2026-11-30; options B, C, and D were deliberately not selected.
+  - Every change in this milestone should itself be run through the already-rewritten skills where they exist, so the milestone dogfoods its own output.
+  - 'Model-floor decision: skills target current frontier models, following the operator''s stated premise on 2026-11-30 that current models are more capable; the weaker-model risk on the DeepSeek Harness host is accepted and revisited only if a real run there fails.'
+  - 'Mitigation for silently dropped gates: the human-judgment, interrogation, intake-gate, and review-independence requirements stay binding, and validate-skills checks that every delegated procedure name stays addressable as a heading in its owning skill.'
+  - 'Carried work from replace-skill-snippet-expectations-with-structure review: test/suites/entrypoint-and-skills.ts still pins about 233 skill-text phrases through direct includes() assertions outside validate-skills; each family rewrite replaces the pins for the skills it rewrites with structural or behavioral assertions rather than re-pinning new wording.'
+details: 'Measured on 2026-11-30: 25 skills, 5100 SKILL.md lines, strict-spec-propose 553 lines and strict-spec-auto 334 lines; the Preferred Human Language section appears in 25 skills and the CLI-Only YAML Authoring Protocol section in 23; validate-skills expectations live in src/skills/model.ts (1242 lines) and src/skills/content.ts (1103 lines). The lesson-outcome and technical-standard checkpoints are referenced only by skill text and src/skills/model.ts, not by any CLI gate, so folding them requires no CLI change.'

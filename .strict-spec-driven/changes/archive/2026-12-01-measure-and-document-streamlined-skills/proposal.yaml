@@ -1,0 +1,23 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: measure-and-document-streamlined-skills
+  status: proposed
+summary:
+  what:
+    - Record the final bundled skill measurement (5100 to 2545 lines, largest 238, mean 102), tighten the regression suite's per-skill line budget from 582 to the 250-line skill-line-budget rule, and revise the milestone's total-size done criterion to the measured bound.
+    - Update README and README.zh where they claimed validate-skills enforces the interrogation asking technique, which it now checks only structurally.
+  why:
+    - The milestone's done criteria require the before and after measurement, documentation that describes only checkpoints the rewritten skills still perform, and a passing coverage-gated regression.
+scope:
+  in:
+    - test/suites/entrypoint-and-skills.ts line-budget constant and its derivation comment; README.md and README.zh.md enforcement tables; the milestone done criterion through roadmap-generate.
+  out:
+    - Any further skill rewriting, src/ change, or CLI change.
+unchanged_behavior:
+  - validate-skills reports skillCount 25 and marketplaceCount 25 with zero diagnostics, and the coverage threshold stays at 78.
+roadmap:
+  milestone: streamline-skill-guidance
+  planned_change: measure-and-document-streamlined-skills

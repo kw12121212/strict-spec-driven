@@ -1,0 +1,37 @@
+schema: strict-spec-driven/task-list/v2
+schema_version: 2
+artifact_type: task_list
+schema_file: templates/strict-spec-driven/schemas/task-list.yaml
+change: fold-auto-skill-checkpoints
+sections:
+  Implementation:
+    fold-auto-steps:
+      text: Fold strict-spec-auto into seven steps and short non-restating rules, and fold strict-spec-archive's lesson confirmation into its readiness step.
+      status: complete
+    auto-gate-step-anchors:
+      text: Add requiredStepAnchors to SkillContentExpectation, check it with carriesAnchor, and require Verify, Review, and Archive for strict-spec-auto.
+      status: complete
+    update-auto-tests:
+      text: Replace regression-suite pins on removed auto wording with structural assertions, add a missing-gate-step negative test, and rebuild the dsh plugin dist.
+      status: complete
+  Testing:
+    lint:
+      text: Type-check the sources.
+      status: complete
+      command: bun run lint
+    build-and-validate-skills:
+      text: Build and validate the bundled skills.
+      status: complete
+      command: bun run build && strict-spec-cli validate-skills
+    full-regression:
+      text: Run the complete project regression with the coverage gate.
+      status: complete
+      command: bun scripts/coverage-gate.ts --threshold 78
+  Verification:
+    verify-change:
+      text: Run strict verification for the change.
+      status: complete
+      command: strict-spec-cli verify fold-auto-skill-checkpoints
+testing_gates:
+  validation_task: build-and-validate-skills
+  unit_test_task: full-regression

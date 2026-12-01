@@ -1,0 +1,25 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: rewrite-execution-family-skills
+  status: proposed
+summary:
+  what:
+    - Rewrite strict-spec-apply, strict-spec-verify, strict-spec-review, strict-spec-archive, strict-spec-ship, and strict-spec-auto into goal, constraint, and exit-criteria guidance, from 1046 lines to about 550.
+    - Replace regression-suite assertions that pin these skills' prose with structural or identifier-level assertions.
+  why:
+    - The execution skills restate CLI help, regression-evidence rules, and review checklists at length and duplicate each other; the skill-guidance-authoring standard and the milestone's 2500-line budget require goals, constraints, and exits, with each shared procedure stated once in its owner.
+scope:
+  in:
+    - The six SKILL.md files, keeping frontmatter, command mapping blocks, the one-sentence authoring-protocol and preferred-human-language sections, Steps and Rules headings, required command mappings, the Review Independence section, every delegation anchor other skills resolve against, and strict-spec-auto's Verify, Review, and Archive steps.
+    - Test updates for pins on these skills, and the regenerated plugins/dsh-strict-spec dist copy.
+  out:
+    - Any src/ change, any CLI gate change, and the other skill families.
+unchanged_behavior:
+  - Review independence, direct code review evidence, the blocking coverage-gated regression command, the regression-evidence carve-out, the lesson-outcome declaration, the archive-time technical-standard sync applied without operator confirmation, task completion discipline, and ship's operator-confirmed push all remain stated.
+  - validate-skills and the cli-only-yaml-policy maintenance check report no diagnostics.
+roadmap:
+  milestone: streamline-skill-guidance
+  planned_change: rewrite-execution-family-skills

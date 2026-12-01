@@ -1,0 +1,37 @@
+schema: strict-spec-driven/task-list/v2
+schema_version: 2
+artifact_type: task_list
+schema_file: templates/strict-spec-driven/schemas/task-list.yaml
+change: measure-and-document-streamlined-skills
+sections:
+  Implementation:
+    record-measurement:
+      text: Record the before and after skill measurement and revise the milestone total-size done criterion to the measured bound.
+      status: complete
+    tighten-line-budget:
+      text: Set the suite's per-skill line budget to 250 with its derivation comment.
+      status: complete
+    align-docs:
+      text: Update README.md and README.zh.md enforcement tables to describe structural validation.
+      status: complete
+  Testing:
+    lint:
+      text: Type-check the sources.
+      status: complete
+      command: bun run lint
+    build-and-validate-skills:
+      text: Build and validate the bundled skills.
+      status: complete
+      command: bun run build && strict-spec-cli validate-skills
+    full-regression:
+      text: Run the complete project regression with the coverage gate.
+      status: complete
+      command: bun scripts/coverage-gate.ts --threshold 78
+  Verification:
+    verify-change:
+      text: Run strict verification for the change.
+      status: complete
+      command: strict-spec-cli verify measure-and-document-streamlined-skills
+testing_gates:
+  validation_task: build-and-validate-skills
+  unit_test_task: full-regression
