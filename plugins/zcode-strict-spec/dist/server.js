@@ -18835,7 +18835,7 @@ function realReadOnlyFsPort(workspaceRoot, options = {}) {
 
 // src/server.ts
 var PLUGIN_ID = "zcode-strict-spec";
-var PLUGIN_VERSION = "0.1.1";
+var PLUGIN_VERSION = "0.1.2";
 var SURFACE_ID = "strict-spec-viewer";
 var PANEL_URI = `ui://${PLUGIN_ID}/panel.html`;
 var PANEL_MIME_TYPE = "text/html;profile=mcp-app";

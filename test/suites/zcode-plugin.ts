@@ -32,6 +32,7 @@ import {
   createViewerState,
   PANEL_URI,
   PLUGIN_ID,
+  PLUGIN_VERSION,
   SURFACE_ID,
 } from "../../plugins/zcode-strict-spec/src/server.ts";
 import type { ServerDeps } from "../../plugins/zcode-strict-spec/src/server.ts";
@@ -834,10 +835,30 @@ export async function runZcodePluginSuite(context: TestContext): Promise<void> {
   assertEqual(manifest.name, PLUGIN_ID, "plugin.json name matches zcode-strict-spec");
   assertEqual(pkg.name, PLUGIN_ID, "package.json name matches plugin.json name");
   assertEqual(manifest.version, pkg.version, "plugin.json version matches package.json version");
+  assertEqual(manifest.version, PLUGIN_VERSION, "plugin.json version matches server PLUGIN_VERSION");
   const surfaces = (manifest.ui as { surfaces: Array<{ id: string; resourceUri: string; server: string }> }).surfaces;
   assertEqual(surfaces[0].id, SURFACE_ID, "plugin.json declares strict-spec-viewer UI surface");
   assertEqual(surfaces[0].resourceUri, PANEL_URI, "plugin.json resourceUri matches ui://zcode-strict-spec/panel.html");
   assertEqual(surfaces[0].server, PLUGIN_ID, "plugin.json UI surface binds to zcode-strict-spec MCP server");
+  const slots = manifest.slots as {
+    "nav.primary"?: Array<{
+      id: string;
+      target: { surface?: string };
+      title?: Record<string, string>;
+      icon?: string;
+    }>;
+  } | undefined;
+  const navPrimary = slots?.["nav.primary"];
+  assert(
+    Array.isArray(navPrimary)
+      && navPrimary.length === 1
+      && navPrimary[0].id === SURFACE_ID
+      && navPrimary[0].target?.surface === SURFACE_ID
+      && Boolean(navPrimary[0].title?.["zh-CN"])
+      && Boolean(navPrimary[0].title?.["en-US"])
+      && navPrimary[0].icon === "file-text",
+    "plugin.json declares static nav.primary slot bound to strict-spec-viewer surface",
+  );
   const userConfig = manifest.userConfig as Record<string, { default?: unknown }> | undefined;
   const manifestText = readFileSync(path.join(PLUGIN_ROOT, ".zcode-plugin", "plugin.json"), "utf8");
   for (const match of manifestText.matchAll(/\$\{user_config\.([A-Za-z0-9_]+)\}/gu)) {

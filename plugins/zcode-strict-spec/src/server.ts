@@ -33,7 +33,7 @@ import {
 import type { CandidateProbe, RootSource } from "./model/root.ts";
 
 export const PLUGIN_ID = "zcode-strict-spec";
-export const PLUGIN_VERSION = "0.1.1";
+export const PLUGIN_VERSION = "0.1.2";
 export const SURFACE_ID = "strict-spec-viewer";
 export const PANEL_URI = `ui://${PLUGIN_ID}/panel.html`;
 export const PANEL_MIME_TYPE = "text/html;profile=mcp-app";

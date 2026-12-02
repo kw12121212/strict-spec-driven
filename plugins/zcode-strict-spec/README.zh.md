@@ -21,7 +21,7 @@
 1. 在 ZCode 中打开 **插件市场 → 添加 → 添加插件市场**。
 2. 粘贴本仓库 `plugins` 目录的绝对路径（其下包含 `marketplace.json`）并点击 **添加**。
 3. 在 **个人** 列表中找到对应本地市场，点击安装 **Strict 文档（zcode-strict-spec）**。
-4. 在包含 `.strict-spec-driven/` 的项目中新建任务，打开右侧 **Strict 文档** 面板即可使用。
+4. 在包含 `.strict-spec-driven/` 的项目中，点击左侧主导航栏常驻的 **Strict 文档** 按钮，或在会话中让 Agent 打开右侧 **Strict 文档** 面板即可使用；切换不同项目时会自动定位当前项目的 `.strict-spec-driven/`。
 
 ## 本地构建与冒烟测试
 

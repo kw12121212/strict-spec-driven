@@ -21,7 +21,7 @@ Read-only ZCode MCP Apps document viewer plugin for `strict-spec-driven` workspa
 1. Open **Plugin Marketplace → Add → Add Plugin Marketplace** in ZCode.
 2. Paste the repository's `plugins` directory (containing `marketplace.json`) and click **Add**.
 3. Under **Personal**, locate the dev marketplace and install **Strict Docs (zcode-strict-spec)**.
-4. Open a new task in a project containing `.strict-spec-driven/` and open the **Strict Docs** side panel.
+4. In any project containing `.strict-spec-driven/`, click the persistent **Strict Docs** button in the left primary navigation bar (or ask the agent to open the panel) to open the **Strict Docs** side panel for the active project.
 
 ## Build & Smoke Check
 
