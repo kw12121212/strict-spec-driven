@@ -18835,7 +18835,7 @@ function realReadOnlyFsPort(workspaceRoot, options = {}) {
 
 // src/server.ts
 var PLUGIN_ID = "zcode-strict-spec";
-var PLUGIN_VERSION = "0.1.0";
+var PLUGIN_VERSION = "0.1.1";
 var SURFACE_ID = "strict-spec-viewer";
 var PANEL_URI = `ui://${PLUGIN_ID}/panel.html`;
 var PANEL_MIME_TYPE = "text/html;profile=mcp-app";
@@ -19134,6 +19134,7 @@ function buildTools(deps, viewer) {
       },
       visibility: ["model", "app"],
       readOnly: true,
+      opensPanel: true,
       async run(args) {
         const rawPath = optionalString(args.path);
         let targetPath;
@@ -19184,6 +19185,7 @@ function buildTools(deps, viewer) {
       },
       visibility: ["model", "app"],
       readOnly: true,
+      opensPanel: true,
       async run(args) {
         const rawPath = optionalString(args.path);
         if (rawPath === undefined) {
@@ -19310,7 +19312,9 @@ function createMcpServer(deps) {
       description: row.description,
       inputSchema: row.inputSchema,
       annotations: { readOnlyHint: row.readOnly },
-      _meta: { ui: { visibility: row.visibility } }
+      _meta: {
+        ui: row.opensPanel === true ? { resourceUri: PANEL_URI, surface: SURFACE_ID, visibility: row.visibility } : { visibility: row.visibility }
+      }
     }))
   }));
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
@@ -19328,18 +19332,10 @@ function createMcpServer(deps) {
     } catch (error) {
       outcome = toolError(error instanceof Error ? error.message : String(error), "internal-error");
     }
-    const meta = {};
-    if (outcome.uiSurface !== undefined) {
-      meta.ui = {
-        surface: outcome.uiSurface,
-        ...outcome.uiNote !== undefined ? { note: outcome.uiNote } : {}
-      };
-    }
     return {
       content: [{ type: "text", text: JSON.stringify(outcome.result) }],
       structuredContent: outcome.result,
-      ...outcome.isError ? { isError: true } : {},
-      ...Object.keys(meta).length > 0 ? { _meta: meta } : {}
+      ...outcome.isError ? { isError: true } : {}
     };
   });
   server.setRequestHandler(ListResourcesRequestSchema, () => ({
@@ -19370,9 +19366,10 @@ function createMcpServer(deps) {
 }
 function defaultServerDeps() {
   const panelHtmlUrl = new URL("./panel.html", import.meta.url);
+  const projectDir = normalizePathInput(process.env.ZCODE_WORKSPACE_ROOT) ?? process.cwd();
   return {
     config: { workspaceRoot: process.env.ZCODE_SS_WORKSPACE_ROOT },
-    processCwd: process.cwd(),
+    processCwd: projectDir,
     readPanelHtml: () => readFile2(panelHtmlUrl, "utf8"),
     workflowExistsAt: workflowDirExistsAt,
     createFsPort: (workspaceRoot) => realReadOnlyFsPort(workspaceRoot),

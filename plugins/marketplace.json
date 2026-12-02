@@ -4,7 +4,7 @@
     {
       "name": "zcode-strict-spec",
       "source": "./zcode-strict-spec",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Read-only ZCode panel for strict-spec-driven workspaces (.strict-spec-driven/): 10-family document tree, dedicated views for every strict artifact type, cross-document navigation, and lightweight read-only viewer coordination tools.",
       "displayName": "Strict Docs",
       "displayName_i18n": {

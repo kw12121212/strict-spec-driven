@@ -1,6 +1,6 @@
 {
   "name": "zcode-strict-spec",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Read-only ZCode panel for strict-spec-driven workspaces (.strict-spec-driven/): 10-family document tree, dedicated views for every strict artifact type, cross-document navigation, and lightweight read-only viewer coordination tools.",
   "description_i18n": {
     "en": "Read-only ZCode side panel for strict-spec-driven workspaces (.strict-spec-driven/): 10-family collapsible document tree, dedicated views for roadmap, changes, deltas, specs, scenes, tech standards, lessons, SOPs, and design system, cross-document navigation, raw YAML source view, plus read-only open/focus/inspect tools.",
@@ -20,6 +20,7 @@
       ],
       "cwd": "${ZCODE_PROJECT_DIR}",
       "env": {
+        "ZCODE_WORKSPACE_ROOT": "${ZCODE_PROJECT_DIR}",
         "ZCODE_SS_WORKSPACE_ROOT": "${user_config.workspaceRoot}"
       }
     }

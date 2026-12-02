@@ -1,6 +1,6 @@
 {
   "name": "zcode-strict-spec",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Read-only ZCode MCP Apps document viewer plugin for strict-spec-driven workspaces (.strict-spec-driven/)",
   "type": "module",
   "private": true,

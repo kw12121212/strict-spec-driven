@@ -800,6 +800,8 @@ export async function runZcodePluginSuite(context: TestContext): Promise<void> {
   assertEqual(byName.get("expand_group")?.visibility, ["app"], "expand_group is app-only");
   assertEqual(byName.get("report_view")?.visibility, ["app"], "report_view is app-only");
   assertEqual(byName.get("release_view")?.visibility, ["app"], "release_view is app-only");
+  assertEqual(byName.get("open_viewer")?.opensPanel, true, "open_viewer declares opensPanel for ZCode tools/list _meta.ui");
+  assertEqual(byName.get("show_in_viewer")?.opensPanel, true, "show_in_viewer declares opensPanel for ZCode tools/list _meta.ui");
 
   const showOutcome = await byName.get("show_in_viewer")!.run({
     path: ".strict-spec-driven/config.yaml",

@@ -76,7 +76,7 @@ interface PanelState {
 
 const REPORT_DEBOUNCE_MS = 350;
 
-const app = new App({ name: "zcode-strict-spec", version: "0.1.0" });
+const app = new App({ name: "zcode-strict-spec", version: "0.1.1" });
 
 const state: PanelState = {
   locale: "en",

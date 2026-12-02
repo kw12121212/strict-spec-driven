@@ -105,6 +105,16 @@ try {
     const vis = listed.tools.find((tool) => tool.name === name)?._meta?.ui?.visibility;
     check(`app-only visibility (${name})`, JSON.stringify(vis) === JSON.stringify(["app"]), JSON.stringify(vis));
   }
+  for (const name of ["open_viewer", "show_in_viewer"]) {
+    const uiMeta = listed.tools.find((tool) => tool.name === name)?._meta?.ui;
+    check(
+      `panel-opening _meta.ui in tools/list (${name})`,
+      uiMeta?.resourceUri === "ui://zcode-strict-spec/panel.html"
+        && uiMeta?.surface === "strict-spec-viewer"
+        && JSON.stringify(uiMeta?.visibility) === JSON.stringify(["model", "app"]),
+      JSON.stringify(uiMeta),
+    );
+  }
 
   const status = await request("tools/call", { name: "workspace_status", arguments: {} });
   check("workspace_status locates repo", status.structuredContent?.workspaceExists === true);
@@ -149,13 +159,22 @@ try {
     name: "open_viewer",
     arguments: { path: ".strict-spec-driven/config.yaml", note: "Smoke check" },
   });
-  check("open_viewer carries ui.surface", opened._meta?.ui?.surface === "strict-spec-viewer");
+  check(
+    "open_viewer returns structured surface and path",
+    opened.structuredContent?.opened === true
+      && opened.structuredContent?.surface === "strict-spec-viewer"
+      && opened.structuredContent?.path === ".strict-spec-driven/config.yaml",
+  );
 
   const shown = await request("tools/call", {
     name: "show_in_viewer",
     arguments: { path: ".strict-spec-driven/specs/INDEX.yaml" },
   });
-  check("show_in_viewer carries ui.surface", shown._meta?.ui?.surface === "strict-spec-viewer");
+  check(
+    "show_in_viewer returns structured surface and path",
+    shown.structuredContent?.surface === "strict-spec-viewer"
+      && shown.structuredContent?.path === ".strict-spec-driven/specs/INDEX.yaml",
+  );
 
   await request("tools/call", {
     name: "report_view",
