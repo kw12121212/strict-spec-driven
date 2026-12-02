@@ -836,6 +836,15 @@ export async function runZcodePluginSuite(context: TestContext): Promise<void> {
   assertEqual(surfaces[0].id, SURFACE_ID, "plugin.json declares strict-spec-viewer UI surface");
   assertEqual(surfaces[0].resourceUri, PANEL_URI, "plugin.json resourceUri matches ui://zcode-strict-spec/panel.html");
   assertEqual(surfaces[0].server, PLUGIN_ID, "plugin.json UI surface binds to zcode-strict-spec MCP server");
+  const userConfig = manifest.userConfig as Record<string, { default?: unknown }> | undefined;
+  const manifestText = readFileSync(path.join(PLUGIN_ROOT, ".zcode-plugin", "plugin.json"), "utf8");
+  for (const match of manifestText.matchAll(/\$\{user_config\.([A-Za-z0-9_]+)\}/gu)) {
+    const key = match[1];
+    assert(
+      userConfig?.[key] !== undefined && userConfig[key].default !== undefined,
+      `plugin.json userConfig.${key} declares a default so ZCode does not reject unconfigured MCP startup`,
+    );
+  }
 
   const skillDirs = readdirSync(path.join(PLUGIN_ROOT, "skills"), { withFileTypes: true })
     .filter((e) => e.isDirectory())

@@ -43,7 +43,9 @@
     "workspaceRoot": {
       "type": "string",
       "title": "固定的项目目录（workspaceRoot）",
-      "description": "可选：填写包含 .strict-spec-driven/ 的项目目录绝对路径。设置后仅探测该目录，不存在时显示空态，不再回退其他目录。"
+      "description": "可选：填写包含 .strict-spec-driven/ 的项目目录绝对路径。设置后仅探测该目录，不存在时显示空态，不再回退其他目录。",
+      "default": "",
+      "required": false
     }
   }
 }
