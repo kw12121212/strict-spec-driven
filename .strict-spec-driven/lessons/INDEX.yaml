@@ -345,7 +345,7 @@ categories:
     a-byte-identical-bundle-reproduction-must-build-d9cff5:
       title: A byte-identical bundle reproduction must build from the original working directory
       status: active
-      occurrences: 1
+      occurrences: 2
       path: .strict-spec-driven/lessons/tooling/a-byte-identical-bundle-reproduction-must-build-d9cff5.yaml
     a-parse-clean-github-workflow-can-still-be-rejec-3b0951:
       title: A parse-clean GitHub workflow can still be rejected at push time

@@ -1,0 +1,49 @@
+{
+  "name": "zcode-strict-spec",
+  "version": "0.1.0",
+  "description": "Read-only ZCode panel for strict-spec-driven workspaces (.strict-spec-driven/): 10-family document tree, dedicated views for every strict artifact type, cross-document navigation, and lightweight read-only viewer coordination tools.",
+  "description_i18n": {
+    "en": "Read-only ZCode side panel for strict-spec-driven workspaces (.strict-spec-driven/): 10-family collapsible document tree, dedicated views for roadmap, changes, deltas, specs, scenes, tech standards, lessons, SOPs, and design system, cross-document navigation, raw YAML source view, plus read-only open/focus/inspect tools.",
+    "zh-CN": "strict-spec-driven 工作区（.strict-spec-driven/）的 ZCode 只读文档面板：10 类严格制品可折叠文档树、roadmap/变更/delta/规范/场景/技术标准/经验/SOP/设计系统专属视图、跨文档跳转、源码高亮切换，以及只读的打开/定位/读取当前视图工具。"
+  },
+  "author": {
+    "name": "kw12121212"
+  },
+  "license": "Apache-2.0",
+  "skills": "skills",
+  "mcpServers": {
+    "zcode-strict-spec": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "${ZCODE_PLUGIN_ROOT}/dist/server.js"
+      ],
+      "cwd": "${ZCODE_PROJECT_DIR}",
+      "env": {
+        "ZCODE_SS_WORKSPACE_ROOT": "${user_config.workspaceRoot}"
+      }
+    }
+  },
+  "ui": {
+    "surfaces": [
+      {
+        "id": "strict-spec-viewer",
+        "title": {
+          "zh-CN": "Strict 文档",
+          "en-US": "Strict Docs"
+        },
+        "icon": "file-text",
+        "server": "zcode-strict-spec",
+        "resourceUri": "ui://zcode-strict-spec/panel.html",
+        "availability": "session"
+      }
+    ]
+  },
+  "userConfig": {
+    "workspaceRoot": {
+      "type": "string",
+      "title": "固定的项目目录（workspaceRoot）",
+      "description": "可选：填写包含 .strict-spec-driven/ 的项目目录绝对路径。设置后仅探测该目录，不存在时显示空态，不再回退其他目录。"
+    }
+  }
+}

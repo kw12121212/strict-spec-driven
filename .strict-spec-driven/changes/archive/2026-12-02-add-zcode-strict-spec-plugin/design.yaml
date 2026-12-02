@@ -1,0 +1,37 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: add-zcode-strict-spec-plugin
+approach:
+  - Implement plugins/zcode-strict-spec/ as a self-contained TypeScript ESM sub-package using @modelcontextprotocol/sdk (stdio MCP server), @modelcontextprotocol/ext-apps (panel App client), and js-yaml (YAML 1.2 CORE_SCHEMA), bundled with bun build through a pure output-planning build script (scripts/build.ts) into dist/server.js and a single self-contained dist/panel.html.
+  - Port the 10-family discovery model, YAML loader, and all DOM-free artifact view-model mappers into plugins/zcode-strict-spec/src/ without touching plugins/dsh-strict-spec/, paired with a read-only Node fs adapter that rejects symlinks and enforces strict path confinement beneath .strict-spec-driven/.
+  - Expose a low-level JSON-RPC MCP tool and resource surface carrying _meta.ui visibility and surface directives (workspace_status, workspace_tree, expand_group, read_document, open_viewer, show_in_viewer, get_view, report_view, release_view; ui://zcode-strict-spec/panel.html) plus one minimal companion skill (skills/strict-spec-viewer/SKILL.md).
+  - Build the panel with vanilla DOM (createElement + textContent only, zero innerHTML on workspace data), syncing host dark/light theme variables and zh/en locale through App.getHostContext() and onhostcontextchanged.
+decisions:
+  standalone-plugin-no-dsh-coupling:
+    decision: Keep plugins/zcode-strict-spec/ independent from plugins/dsh-strict-spec/ instead of extracting a shared workspace package.
+    rationale: Honors the requester non-goal of leaving plugins/dsh-strict-spec/, its tracked dist/ bundle, and its release pipeline untouched.
+  mcp-apps-vanilla-panel:
+    decision: Use @modelcontextprotocol/ext-apps App and vanilla DOM (createElement + textContent) inlined into one self-contained dist/panel.html.
+    rationale: Matches ZCode ui.surfaces MCP Apps contract (single ui:// HTML resource), prevents XSS by construction, and keeps tracked build output compact.
+  bun-build-pure-output-plan:
+    decision: Bundle dist/server.js and dist/panel.html via scripts/build.ts exporting a pure planBuildOutputs() function verified byte-for-byte in test/suites/zcode-plugin.ts.
+    rationale: Follows typescript-esm-baseline build-scripts-expose-pure-output-plan so local marketplace installs work directly from checkout while tests catch bundle drift.
+  read-only-confined-fs-port:
+    decision: Route all server filesystem reads through an injected read-only FsPort using lstat (rejecting symlinks) and strict .strict-spec-driven/ path containment.
+    rationale: Enforces strict read-only safety both architecturally and via a static source check over src/, and allows deterministic testing with in-memory fakes and real temp fixtures.
+  companion-skill-without-workflow-bundle:
+    decision: Ship only one minimal read-only companion skill (skills/strict-spec-viewer/SKILL.md) and omit bundling the 26 strict-* workflow skills and CLI.
+    rationale: 'Honors the requester interpretation: keeps the plugin focused on document viewing and light agent coordination without duplicating workflow skill maintenance.'
+alternatives:
+  - option: Extract a shared package between plugins/dsh-strict-spec/ and plugins/zcode-strict-spec/.
+    reason: Requires modifying plugins/dsh-strict-spec/ and its tracked bundle, violating the zero-change non-goal for DSH.
+  - option: Use React and CSS Modules inside the ZCode panel HTML bundle.
+    reason: ZCode MCP Apps panels serve a single self-contained ui:// HTML document where vanilla DOM plus CSS variables yields a smaller, simpler, zero-XSS bundle.
+  - option: Invoke strict-spec-cli subprocesses to derive roadmap status or validate artifacts.
+    reason: Violates declared-values-only viewing and introduces unnecessary external CLI process dependencies.
+risks:
+  - ZCode desktop host visual rendering and live marketplace installation require manual verification in ZCode; mitigated with stdio JSON-RPC smoke checks, view-model and renderer tests over all registered examples/strict-spec-driven/ fixtures, and step-by-step manual trial instructions.
+  - Running bun add inside a sub-package mutates root package.json and bun.lock; mitigated by editing plugins/zcode-strict-spec/package.json directly and running bun install only inside plugins/zcode-strict-spec/.
+  - Plugin Markdown docs or skill text matching mutation guidance patterns can fail check:yaml-inventory; mitigated by keeping read-only phrasing and verifying bun run check:yaml-inventory.

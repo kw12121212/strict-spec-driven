@@ -1,0 +1,37 @@
+schema: strict-spec-driven/main-tech/v1
+schema_version: 1
+artifact_type: main_tech
+schema_file: templates/strict-spec-driven/schemas/main-tech.yaml
+standard:
+  id: zcode-plugin-conventions
+  title: ZCode Plugin Viewer Conventions
+  category: ui
+rules:
+  zcode-plugin-read-only-filesystem:
+    strength: MUST
+    statement: The ZCode strict document viewer server MUST perform read-only filesystem operations only, MUST never follow symlinks when listing or reading, and MUST confine every document path beneath the resolved workspace .strict-spec-driven/ directory.
+    rationale: Prevents accidental mutation of strict YAML artifacts or out-of-workspace file reads through the viewer MCP server.
+    enforcement:
+      method: test
+      detail: Static scan over plugins/zcode-strict-spec/src/ verifies zero write-capable node:fs imports or calls, plus runtime tests for symlink and path-escape refusal.
+  zcode-panel-mcp-apps-protocol:
+    strength: MUST
+    statement: The ZCode viewer panel MUST connect through @modelcontextprotocol/ext-apps App with handlers registered before connect(), MUST render workspace text via plain-text DOM nodes only (never innerHTML), MUST follow host theme variables and zh/en locale catalogs, and MUST ship as a self-contained dist/panel.html resource at ui://zcode-strict-spec/panel.html.
+    rationale: Matches ZCode ui.surfaces MCP Apps loading rules and eliminates XSS and external-asset loading failures inside sandboxed panel iframes.
+    enforcement:
+      method: test
+      detail: Static source check rejects innerHTML on panel rendering code, locale parity test checks zh/en key equality, and bundle checks verify self-contained panel HTML with no external script or link URLs.
+  zcode-renderers-cover-registered-examples:
+    strength: MUST
+    statement: Every dedicated ZCode viewer renderer MUST map parsed YAML through a DOM-free view-model module sharing one known-keys partition helper and MUST be covered by a suite case rendering the corresponding registered example from examples/strict-spec-driven/.
+    rationale: Prevents schema evolution from silently degrading or dropping fields in dedicated views.
+    enforcement:
+      method: test
+      detail: test/suites/zcode-plugin.ts renders every registered example under examples/strict-spec-driven/ through its dedicated view model and DOM/markup renderer.
+  zcode-tracked-bundle-and-manifest-parity:
+    strength: MUST
+    statement: The ZCode plugin manifest (.zcode-plugin/plugin.json), local marketplace entry (plugins/marketplace.json), and tracked dist/server.js and dist/panel.html bundles MUST stay synchronized with the build script pure output plan and pass stdio JSON-RPC server smoke checks.
+    rationale: Guarantees local ZCode marketplace installations work directly from checkout without drift or broken manifests.
+    enforcement:
+      method: test
+      detail: test/suites/zcode-plugin.ts checks manifest/marketplace parity, byte-identical diff against planBuildOutputs(), and stdio JSON-RPC initialize/tools/resources smoke checks.

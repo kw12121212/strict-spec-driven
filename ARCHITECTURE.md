@@ -422,6 +422,7 @@ Projected from `.strict-spec-driven/specs/INDEX.yaml` and the main specs it refe
 | [Roadmap Domain Behavior](.strict-spec-driven/specs/roadmap/domain-behavior.yaml) | `roadmap-domain-behavior` | 29 |
 | [SOP Domain Behavior](.strict-spec-driven/specs/sop/domain-behavior.yaml) | `sop-domain-behavior` | 6 |
 | [Testing Coverage Gate](.strict-spec-driven/specs/testing/coverage-gate.yaml) | `testing-coverage-gate` | 4 |
+| [ZCode Strict Document Viewer Behavior](.strict-spec-driven/specs/zcode-viewer/behavior.yaml) | `zcode-viewer-behavior` | 14 |
 
 ## Technical Standards
 
@@ -531,3 +532,10 @@ Projected from `.strict-spec-driven/tech/`. MUST rules are binding; SHOULD rules
 - **MUST** `schemas-declare-contracts-in-the-enforced-dialect` — A registered strict YAML artifact schema MUST express its validation contract in the dialect the shared validator executes, so every rule the schema declares is actually checked; a validation path MUST NOT be described as validating a candidate against a declared contract when the schema behind it carries keywords the validator does not interpret.
 - **MUST** `contract-first-families-declare-no-unshipped-operation` — A repository-owned artifact family whose registered schema ships in a change that ships no command writing it MUST declare every mutation operation as not-applicable, MUST name no CLI owner and no direct-write path, and MUST record a reference side effect naming the later change that will flip the operations a command comes to own.
 - **MUST** `named-removal-prunes-the-container-it-empties` — A named-entry removal MUST also remove any grouping container the removal leaves empty — a keyed map, a nested flow, a category or area subdirectory, or a whole index whose contract requires at least one member — so the store after a removal is a state the family's own schema still accepts and a later write does not have to repair.
+
+### [ZCode Plugin Viewer Conventions](.strict-spec-driven/tech/zcode-plugin-conventions.yaml) (`zcode-plugin-conventions`) — ui
+
+- **MUST** `zcode-plugin-read-only-filesystem` — The ZCode strict document viewer server MUST perform read-only filesystem operations only, MUST never follow symlinks when listing or reading, and MUST confine every document path beneath the resolved workspace .strict-spec-driven/ directory.
+- **MUST** `zcode-panel-mcp-apps-protocol` — The ZCode viewer panel MUST connect through @modelcontextprotocol/ext-apps App with handlers registered before connect(), MUST render workspace text via plain-text DOM nodes only (never innerHTML), MUST follow host theme variables and zh/en locale catalogs, and MUST ship as a self-contained dist/panel.html resource at ui://zcode-strict-spec/panel.html.
+- **MUST** `zcode-renderers-cover-registered-examples` — Every dedicated ZCode viewer renderer MUST map parsed YAML through a DOM-free view-model module sharing one known-keys partition helper and MUST be covered by a suite case rendering the corresponding registered example from examples/strict-spec-driven/.
+- **MUST** `zcode-tracked-bundle-and-manifest-parity` — The ZCode plugin manifest (.zcode-plugin/plugin.json), local marketplace entry (plugins/marketplace.json), and tracked dist/server.js and dist/panel.html bundles MUST stay synchronized with the build script pure output plan and pass stdio JSON-RPC server smoke checks.

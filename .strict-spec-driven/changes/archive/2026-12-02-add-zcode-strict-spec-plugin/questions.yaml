@@ -1,0 +1,42 @@
+schema: strict-spec-driven/question-list/v1
+schema_version: 1
+artifact_type: question_list
+schema_file: templates/strict-spec-driven/schemas/question-list.yaml
+change: add-zcode-strict-spec-plugin
+open: []
+resolved:
+  - id: requirement-problem
+    question: What is concretely going wrong today, and for whom?
+    context: 'Why this is asked: the change is planned against a need, and the need lives only with the requester. A "problem" here means what someone does or suffers today — not a feature that is missing. If the answer names a button, a field, a page, or an endpoint, it is a solution, and the underlying problem is still unstated. What a sufficient answer contains: who is affected, what they do today instead, and how often. Worked example: "every Monday one person spends forty minutes copying order rows into a spreadsheet to send the weekly report". What it changes: this becomes the proposal''s why, and it decides whether the change is worth making.'
+    answer: When working on strict-spec-driven projects in ZCode, developers have to browse raw nested YAML files across .strict-spec-driven/ directories on nearly every change to check roadmap progress, active change planning and delta files, specs, scenes, tech standards, lessons, SOPs, and design-system documents, which is hard to scan and lacks cross-document navigation.
+    status: resolved
+    kind: requirement
+    answered_by: human
+  - id: requirement-outcome
+    question: What observable difference proves the problem is solved?
+    context: 'Why this is asked: without a success condition, nobody can tell afterwards whether the change worked. "Observable" means someone outside the system can check it without reading the code. What a sufficient answer contains: what a person will see, or no longer have to do, once this is done. Worked example: "the report is in the manager''s inbox on Monday morning without anyone assembling it". What it changes: this becomes the delta spec''s scenarios and the acceptance evidence at review time.'
+    answer: Opening the ZCode plugin side panel shows all 10 strict artifact families of the active workspace .strict-spec-driven/ directory in a collapsible tree with absent families omitted, lazy-loaded archives, refresh and workspace-root switching, and explicit empty state; renders read-only dedicated structured views aligned with the DSH plugin for every strict artifact type with cross-document navigation, additional-fields fallback, raw YAML source toggle, located parse errors, ZCode host theme and zh/en localization, lightweight read-only Agent viewer tools, and a local dev marketplace catalog ready for manual installation.
+    status: resolved
+    kind: requirement
+    answered_by: human
+  - id: requirement-trigger
+    question: Why now — what forced this?
+    context: 'Why this is asked: work that nothing forced is the work most often thrown away later. This question catches a request that sounds reasonable but has no real driver behind it. What a sufficient answer contains: the concrete event, deadline, incident, or cost that made this surface now, or an honest statement that nothing did. Worked example: "the report was missed last month and it was raised with the team". What it changes: a change with no trigger is a candidate for deferral, and the answer is weighed at review before archive.'
+    answer: Daily strict-spec-driven development has moved to ZCode where only the DSH viewer plugin currently exists, leaving no strict-document viewer available in ZCode despite established familiarity with ZCode MCP Apps panel plugins.
+    status: resolved
+    kind: requirement
+    answered_by: human
+  - id: requirement-non-goals
+    question: What must explicitly not change?
+    context: 'Why this is asked: the requester knows which nearby behavior other people depend on, and the agent does not. A "non-goal" is something the change must leave alone even though it sits close to the work. What a sufficient answer contains: the behavior, setting, or output that must survive untouched, and who relies on it. Worked example: "do not change the saved filters — several people rely on their own". What it changes: these become the proposal''s unchanged_behavior items, which review checks the finished result against.'
+    answer: Do not modify plugins/dsh-strict-spec/, its bundle, specs, tests, or .github/workflows/publish-npm.yml; do not modify core src/ CLI, templates/, examples/, or root skills/; keep the viewer strictly read-only showing declared values only (except task completion counts); do not port DSH milestone /goal launcher, do not bundle the 26 strict-* workflow skills or built-in CLI, and do not auto-register the marketplace or add CI publishing.
+    status: resolved
+    kind: requirement
+    answered_by: human
+  - id: requirement-interpretation
+    question: Which reading of the request is intended, where more than one is possible?
+    context: 'Why this is asked: a short request usually admits several readings, and building the wrong one is indistinguishable from building nothing. What a sufficient answer contains: the reading that is meant, stated plainly enough to rule the others out — or a statement that only one reading exists and what it is. Worked example: "export means the version sent to the manager, not the one I read myself". What it changes: this fixes the scope boundary before any code is written, and settles disputes about what was asked for.'
+    answer: 'Build a standalone ZCode MCP Apps viewer plugin at plugins/zcode-strict-spec/ plus local dev marketplace plugins/marketplace.json in one change: full read-only document tree and dedicated renderers matching DSH 10 artifact families, lightweight read-only Agent viewer tools (open_viewer, show_in_viewer, get_view) with one minimal companion skill (strict-spec-viewer), and explicitly no bundled strict-* workflow skills or built-in CLI.'
+    status: resolved
+    kind: requirement
+    answered_by: human
