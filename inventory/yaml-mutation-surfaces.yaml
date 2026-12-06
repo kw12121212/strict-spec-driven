@@ -842,6 +842,8 @@ mutation_surfaces:
       - ROADMAP_QUICKSTART.zh.md
       - AGENTS.md
       - CLAUDE.md
+      - WORKFLOW_GUIDE.md
+      - WORKFLOW_GUIDE.zh.md
     mechanism: documentation-guidance
     classification: remaining-direct-writer
     operations:

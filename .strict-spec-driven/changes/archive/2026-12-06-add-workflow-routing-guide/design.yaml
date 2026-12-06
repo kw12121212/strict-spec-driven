@@ -1,0 +1,18 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: add-workflow-routing-guide
+approach:
+  - 'One short page per language: a decision table mapping the situation to the entry skill, the shared change lifecycle all three paths end in, how a roadmap milestone turns into a change and how archive reconciles it back, what makes a bugfix different, and the routing rules for mid-flight scope changes; detail stays in the linked guides.'
+decisions:
+  no-delta-spec:
+    decision: No main spec or technical standard changes.
+    rationale: The guide documents existing skill routing; no observable product behavior changes.
+  bilingual-root-doc:
+    decision: Place the guide at the repository root as WORKFLOW_GUIDE.md with a .zh.md twin.
+    rationale: The operator chose this; it matches the existing ROADMAP_GUIDE and QUICKSTART pairs.
+alternatives:
+  - option: A section in AGENTS.md.
+    reason: The operator chose a standalone bilingual guide.
+risks: []
