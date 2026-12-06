@@ -1,0 +1,19 @@
+schema: strict-spec-driven/lesson/v1
+schema_version: 1
+artifact_type: lesson
+schema_file: templates/strict-spec-driven/schemas/lesson.yaml
+lesson:
+  id: retiring-a-workflow-step-leaves-skills-that-ran-bc6b04
+  title: Retiring a workflow step leaves skills that ran its command directly as silent bypasses
+category: tooling
+status: active
+created_at: '2026-12-06T07:38:04.812Z'
+updated_at: '2026-12-06T07:38:04.812Z'
+context: merge-verify-into-review retired the standalone verify skill and moved the verify gate to the start of strict-spec-review, updating apply, auto, and the review skill.
+observation: strict-spec-maintenance still ran the raw verify command and then archive. Nothing failed, because the command still existed, so maintenance kept archiving seeded changes with no review until a later survey read the skill text.
+takeaway: When a step is retired or folded into another skill, sweep every skill for direct uses of the step's underlying command, not only for the retired skill's name, and reroute each to the new owner.
+applies_when: A change retires a skill or folds a lifecycle step into another skill while the step's CLI command stays available.
+occurrences:
+  - origin: fix-maintenance-skips-review
+    date: '2026-12-06'
+    evidence: skills/strict-spec-maintenance/SKILL.md step 4 'Verify and archive' survived merge-verify-into-review; the follow-up fix routes it through strict-spec-review.

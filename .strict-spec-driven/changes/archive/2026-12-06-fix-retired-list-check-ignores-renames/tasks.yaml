@@ -1,0 +1,29 @@
+schema: strict-spec-driven/task-list/v2
+schema_version: 2
+artifact_type: task_list
+schema_file: templates/strict-spec-driven/schemas/task-list.yaml
+change: fix-retired-list-check-ignores-renames
+sections:
+  Implementation:
+    add-no-renames:
+      text: Add --no-renames to the git log and git diff calls in the retired-list cross-check.
+      status: complete
+    add-renamed-names-to-retired-list:
+      text: Add strict-spec-ticket and strict-spec-ticket-triage to retired-skills.json.
+      status: complete
+  Testing:
+    run-full-regression:
+      text: Run the complete project regression; the two cross-check failures pass, having failed before the fix.
+      status: complete
+      command: bun test/run.ts > /tmp/suite.log 2>&1; echo EXIT=$?
+    run-coverage-gate:
+      text: Run the coverage gate at the configured threshold.
+      status: complete
+      command: bun scripts/coverage-gate.ts --threshold 78 > /tmp/coverage.log 2>&1; echo EXIT=$?
+  Verification:
+    review-and-archive:
+      text: Pass the review readiness gate, review directly, then archive.
+      status: complete
+testing_gates:
+  validation_task: run-full-regression
+  unit_test_task: run-full-regression

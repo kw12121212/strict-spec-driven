@@ -1,0 +1,50 @@
+schema: strict-spec-driven/delta-spec/v1
+schema_version: 1
+artifact_type: delta_spec
+schema_file: templates/strict-spec-driven/schemas/delta-spec.yaml
+target_spec: cli-foundation
+operations:
+  ADDED: {}
+  MODIFIED:
+    cli-ship-skill-content-validation-smoke-coverage:
+      strength: MUST
+      statement: The system MUST include automated checks that exercise the strict-spec-archive skill's ship command mapping for both passing and failing states, not only package-shape validation, where failing states are a generic placeholder command block or a missing ship command mapping.
+      scenarios:
+        automated-checks-accept-aligned-ship-skill-content:
+          - GIVEN: strict-spec-archive/SKILL.md maps the ship command
+          - WHEN: repository automated checks are executed
+          - THEN: the archive skill content checks pass
+        automated-checks-reject-placeholder-ship-skill-content:
+          - GIVEN: strict-spec-archive/SKILL.md retains a generic placeholder command block or omits the ship command mapping
+          - WHEN: repository automated checks are executed
+          - THEN: the archive skill content checks fail and diagnostics identify the failing skill package deterministically
+    cli-validate-skills-enforces-scene-aware-lifecycle-skills:
+      strength: MUST
+      statement: The system MUST validate the strict-spec-apply, strict-spec-review, strict-spec-specs, strict-spec-archive, and strict-spec-auto skill packages through validate-skills by requiring each to map the scene-status command, and their guidance MUST recognize scenes and the coverage-gap diagnostic without restating the gating rules those skills delegate; validation MUST report deterministic path-specific diagnostics when the mapping is missing.
+      scenarios:
+        validate-skills-accepts-scene-aware-lifecycle-guidance:
+          - GIVEN: the apply, review, specs, archive, and auto packages map the scene status command
+          - WHEN: validate-skills runs
+          - THEN: the command reports no scene-awareness diagnostic for any of those packages
+        validate-skills-reports-missing-scene-status-mapping:
+          - GIVEN: the scene-status command mapping is removed from the strict-spec-auto package
+          - WHEN: validate-skills runs
+          - THEN: the command exits non-zero and emits a deterministic diagnostic naming the strict-spec-auto package path and the missing command mapping
+    cli-tech-sync-supports-active-change-mode:
+      strength: MUST
+      statement: The system MUST require strict-spec-tech guidance to scope active-change evidence to attributable artifacts, capture confirmed active-change findings as delta-tech, and route confirmed standalone main-standard mutations through an artifact-aware CLI operation rather than direct live-standard editing.
+      scenarios:
+        active-change-sync-uses-bounded-evidence:
+          - GIVEN: An active strict change is selected for current-change tech sync
+          - WHEN: The AI determines the scan scope
+          - THEN: The scope is derived from that change's planning artifacts, delta artifacts, task evidence, attributable repository changes, and applicable standards
+        active-change-sync-routes-through-delta-tech:
+          - GIVEN: A bounded scan finds a reusable convention gap and the operator confirms its rule content
+          - WHEN: The synchronization applies the finding
+          - THEN: The finding is generated or updated as delta-tech under the selected active change and no live main standard is directly edited
+        standalone-sync-uses-cli-owned-main-standard-mutation:
+          - GIVEN: strict-spec-tech runs as standalone repository maintenance and the operator confirms a main-standard edit
+          - WHEN: The synchronization applies the confirmed mutation
+          - THEN: The skill invokes the artifact-aware main-standard CLI operation with named semantic arguments
+          - THEN: The skill does not edit the live YAML document directly
+  REMOVED: {}

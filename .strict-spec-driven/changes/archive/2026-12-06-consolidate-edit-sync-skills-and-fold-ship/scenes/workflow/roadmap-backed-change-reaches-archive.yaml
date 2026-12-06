@@ -1,0 +1,19 @@
+schema: strict-spec-driven/delta-scene/v1
+schema_version: 1
+artifact_type: delta_scene
+schema_file: templates/strict-spec-driven/schemas/delta-scene.yaml
+target_scene: roadmap-backed-change-reaches-archive
+operations:
+  ADDED: {}
+  MODIFIED:
+    main_flow:
+      ship:
+        action: Archive commits only the archived change's files with a focused message, and the push remains the operator's to run.
+        covered_by:
+          - spec_id: operations-domain-behavior
+            requirement_id: operations-ship-contract
+          - spec_id: cli-foundation
+            requirement_id: cli-ship-reads-archived-change
+          - spec_id: contracts-yaml-artifacts
+            requirement_id: strict-archive-skill-commit-step
+  REMOVED: {}

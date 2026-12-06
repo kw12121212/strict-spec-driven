@@ -14,20 +14,12 @@ context: |
   Test command: bun test/run.ts.
 rules:
   specs:
-    - >-
-      Describe observable behavior only — no implementation details, technology choices, or internal
-      structure
-    - >-
-      MUST = required with no exceptions; SHOULD = default unless explicitly justified; MAY =
-      genuinely optional
+    - Describe observable behavior only — no implementation details, technology choices, or internal structure
+    - MUST = required with no exceptions; SHOULD = default unless explicitly justified; MAY = genuinely optional
     - Each requirement must be independently verifiable from outside the system
   change:
-    - >-
-      Implement only what is in scope in proposal.yaml — if scope needs to expand, use
-      strict-spec-modify first, never expand silently
-    - >-
-      When a requirement or task is ambiguous, ask the user before proceeding — do not assume or
-      guess
+    - Implement only what is in scope in proposal.yaml — if scope needs to expand, use strict-spec-modify first, never expand silently
+    - When a requirement or task is ambiguous, ask the user before proceeding — do not assume or guess
     - Delta specs must reflect what was actually built, not the original plan
     - Mark tasks done immediately upon completion — never batch at the end
     - Every change must include test tasks (validation + unit tests at minimum)
@@ -40,43 +32,20 @@ rules:
     - Each test must be independent — no shared mutable state between tests
     - Prefer real dependencies over mocks for code the project owns
   tech:
-    - >-
-      Technical standards under .strict-spec-driven/tech/ capture implementation-facing engineering
-      rules that specs deliberately exclude — technology choices, conventions, architecture, and
-      security, performance, or API baselines
-    - >-
-      Treat applicable MUST rules as binding and SHOULD rules as defaults during proposal,
-      implementation, and review
-    - >-
-      When a change must alter a standard, carry it as a delta tech artifact under the change's tech/
-      directory so it merges on archive — never edit live standards during a change
-    - >-
-      Standalone standard maintenance outside an active change may use /strict-tech-edit directly
+    - Technical standards under .strict-spec-driven/tech/ capture implementation-facing engineering rules that specs deliberately exclude — technology choices, conventions, architecture, and security, performance, or API baselines
+    - Treat applicable MUST rules as binding and SHOULD rules as defaults during proposal, implementation, and review
+    - When a change must alter a standard, carry it as a delta tech artifact under the change's tech/ directory so it merges on archive — never edit live standards during a change
+    - Standalone standard maintenance outside an active change may use /strict-spec-tech directly
   ui:
-    - >-
-      User-observable UI behavior — what is shown, what is interactive, how state changes, and
-      loading, error, and empty conditions — is captured as main spec requirements, not as
-      implementation detail
-    - >-
-      UI engineering and design rules — design-system usage, styling conventions, accessibility
-      baselines, internationalization — are captured as technical standards in the ui category
-    - >-
-      Pixel-level visual fidelity is governed by visual-regression snapshots referenced from
-      mappings, not inlined into YAML artifacts
+    - User-observable UI behavior — what is shown, what is interactive, how state changes, and loading, error, and empty conditions — is captured as main spec requirements, not as implementation detail
+    - UI engineering and design rules — design-system usage, styling conventions, accessibility baselines, internationalization — are captured as technical standards in the ui category
+    - Pixel-level visual fidelity is governed by visual-regression snapshots referenced from mappings, not inlined into YAML artifacts
 review_evidence:
   project_regression:
     method: complete_project_regression
     command: bun scripts/coverage-gate.ts --threshold 78
-    meaning: >-
-      Passing this command is required review evidence before strict-spec-review recommends archive
-      or strict-spec-auto performs archive. The command builds the project, runs the complete
-      project-level regression suite with subprocess coverage collection, and exits non-zero when
-      measured src/** line coverage falls below the declared threshold, so insufficient coverage is
-      a blocking workflow failure rather than advisory output.
-    unavailable_behavior: >-
-      If the command cannot run because required dependencies, services, credentials, fixtures, or
-      other test conditions are unavailable, review or auto archive is blocked until a human
-      prepares the environment or explicitly provides the missing evidence.
+    meaning: Passing this command is required review evidence before strict-spec-review recommends archive or strict-spec-auto performs archive. The command builds the project, runs the complete project-level regression suite with subprocess coverage collection, and exits non-zero when measured src/** line coverage falls below the declared threshold, so insufficient coverage is a blocking workflow failure rather than advisory output.
+    unavailable_behavior: If the command cannot run because required dependencies, services, credentials, fixtures, or other test conditions are unavailable, review or auto archive is blocked until a human prepares the environment or explicitly provides the missing evidence.
     coverage:
       threshold: 78
       metric: line

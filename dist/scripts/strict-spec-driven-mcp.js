@@ -26660,20 +26660,17 @@ mutation_surfaces:
       - skills/strict-spec-brainstorm/SKILL.md
       - skills/strict-spec-bugfix/SKILL.md
       - skills/strict-spec-design/SKILL.md
-      - skills/strict-spec-design-sync/SKILL.md
       - skills/strict-spec-init/SKILL.md
       - skills/strict-spec-maintenance/SKILL.md
       - skills/strict-spec-modify/SKILL.md
       - skills/strict-spec-propose/SKILL.md
       - skills/strict-spec-review/SKILL.md
-      - skills/strict-spec-spec-edit/SKILL.md
-      - skills/strict-spec-sync-specs/SKILL.md
-      - skills/strict-tech-edit/SKILL.md
-      - skills/strict-tech-sync/SKILL.md
       - skills/strict-roadmap-transition/SKILL.md
       - skills/strict-roadmap-reorder/SKILL.md
       - skills/strict-scene-edit/SKILL.md
       - plugins/dsh-strict-spec/dist/skills/*/SKILL.md
+      - skills/strict-spec-specs/SKILL.md
+      - skills/strict-spec-tech/SKILL.md
     mechanism: agent-guidance
     classification: remaining-direct-writer
     operations:
@@ -26738,21 +26735,6 @@ mutation_surfaces:
     evidence:
       - README.md
       - ROADMAP_GUIDE.md
-  read-only-skill-guidance:
-    path_patterns:
-      - skills/strict-spec-ship/SKILL.md
-    mechanism: agent-guidance
-    classification: read-only
-    operations:
-      - read
-    families:
-      - spec-state
-      - tech-state
-      - change-planning-state
-      - change-delta-state
-      - roadmap-state
-    evidence:
-      - skills/strict-spec-ship/SKILL.md
   generated-document-guidance:
     path_patterns:
       - ARCHITECTURE.md

@@ -9,7 +9,7 @@ metadata:
 ---
 
 Turn the configured maintenance checks' findings into an auditable maintenance
-change that is worked, verified, and archived.
+change that is worked, reviewed, and archived.
 
 ## This Skill's Commands
 
@@ -18,8 +18,6 @@ check-workflow-state: strict-spec-cli check-workflow-state
 run-maintenance: strict-spec-cli maintenance
 seed-maintenance-change: strict-spec-cli maintenance --seed
 list-changes: strict-spec-cli list
-verify-change: strict-spec-cli verify <change-name>
-archive-change: strict-spec-cli archive <change-name>
 retire-lesson: strict-spec-cli lesson-obsolete <lesson-id> --reason <text>
 ```
 
@@ -70,8 +68,9 @@ run `init` from this skill.
      rarely triggered lesson is not stale, and a wrongly retired one loses the
      failure context its promoted rule omits.
 
-4. **Verify and archive** — once every task is complete, run `verify` until it
-   passes, then `archive`.
+4. **Review and archive** — once every task is complete, follow
+   `strict-spec-review`, which opens with the `verify` readiness gate, then
+   `strict-spec-archive`.
 
 ## Rules
 

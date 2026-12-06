@@ -978,7 +978,7 @@ context.assert(validateSkillsJson.valid === true, "validate-skills CLI emits val
 
   const reviewSkillContent = readFileSync(path.join(ROOT, "skills", "strict-spec-review", "SKILL.md"), "utf8");
   const archiveSkillContent = readFileSync(path.join(ROOT, "skills", "strict-spec-archive", "SKILL.md"), "utf8");
-  const techSyncSkillContent = readFileSync(path.join(ROOT, "skills", "strict-tech-sync", "SKILL.md"), "utf8");
+  const techSyncSkillContent = readFileSync(path.join(ROOT, "skills", "strict-spec-tech", "SKILL.md"), "utf8");
   const applySkillContent = readFileSync(path.join(ROOT, "skills", "strict-spec-apply", "SKILL.md"), "utf8");
   const proposeSkillContent = readFileSync(path.join(ROOT, "skills", "strict-spec-propose", "SKILL.md"), "utf8");
   const autoSkillContent = readFileSync(path.join(ROOT, "skills", "strict-spec-auto", "SKILL.md"), "utf8");
@@ -1097,6 +1097,61 @@ context.assert(
     && !normalizedApplySkillContent.includes("`strict-spec-verify`"),
   "strict-spec-apply keeps its delegated steps, task-order adjustment identifiers, and gitignore hygiene before the review handoff",
 );
+// Identifier-level: a seeded maintenance change reaches archive only through review, which opens
+// with the verify readiness gate; a bare verify-then-archive step would skip the review that
+// replaced the retired standalone verify step.
+{
+  const rawMaintenanceSkillContent = readFileSync(path.join(ROOT, "skills", "strict-spec-maintenance", "SKILL.md"), "utf8");
+  const maintenanceSkillContent = rawMaintenanceSkillContent.replace(/\s+/g, " ");
+  const finalStep = maintenanceSkillContent.split("**Review and archive**")[1]?.split("## Rules")[0] ?? "";
+  const reviewAt = finalStep.indexOf("`strict-spec-review`");
+  context.assert(
+    carriesStepLabel(rawMaintenanceSkillContent, "Review and archive")
+      && !carriesStepLabel(rawMaintenanceSkillContent, "Verify and archive")
+      && reviewAt >= 0
+      && reviewAt < finalStep.indexOf("`strict-spec-archive`")
+      && !rawMaintenanceSkillContent.includes("strict-spec-cli archive"),
+    "strict-spec-maintenance routes the completed seeded change through strict-spec-review before strict-spec-archive",
+  );
+}
+// Structural and identifier-level: the retired ship skill is now archive's commit step, placed after
+// the archive itself, mapping the ship command, staging only the change, skipping on ambiguous
+// attribution, and leaving git push to explicit confirmation; auto delegates that step and never
+// pushes. The surrounding wording is reviewed, not pinned.
+{
+  const archiveLabels = archiveSkillContent
+    .split("\n")
+    .map((line) => line.match(/^\s*\d+[a-z]?\.\s+\*\*(.+?)\*\*/)?.[1])
+    .filter((label): label is string => label !== undefined);
+  const commitStep = normalizedArchiveSkillContent.split("**Commit the change**")[1]?.split("**Report the result**")[0] ?? "";
+  context.assert(
+    archiveLabels.indexOf("Commit the change") === archiveLabels.indexOf("Archive the change") + 1
+      && archiveSkillContent.includes("ship: strict-spec-cli ship <change-name>")
+      && ["`ship <change-name>`", "`git status`", "`git commit`", "`git push`", "explicit confirmation", "unrelated work in progress"]
+        .every((identifier) => commitStep.includes(identifier)),
+    "strict-spec-archive commits only the archived change after archiving it and leaves git push to explicit confirmation",
+  );
+  context.assert(
+    autoSkillContent.includes("- archive-commit: owned by `strict-spec-archive`")
+      && normalizedAutoSkillContent.includes("never run `git push`")
+      && !autoSkillContent.includes("strict-spec-ship")
+      && !normalizedAutoSkillContent.includes("Never commit or push automatically"),
+    "strict-spec-auto commits through the delegated archive commit step and never pushes",
+  );
+}
+// Identifier-level: each merged artifact skill names the modes it absorbed from the retired pair
+// and keeps the explicit-approval gate before any standalone write.
+{
+  const specsSkill = readFileSync(path.join(ROOT, "skills", "strict-spec-specs", "SKILL.md"), "utf8").replace(/\s+/g, " ");
+  const designSkill = readFileSync(path.join(ROOT, "skills", "strict-spec-design", "SKILL.md"), "utf8").replace(/\s+/g, " ");
+  context.assert(
+    ["**edit**", "**sync**", "`spec-edit`", "`scene-status`", "explicitly approves"].every((identifier) => specsSkill.includes(identifier))
+      && ["**edit**", "**standalone sync**", "**active-change sync**", "explicitly approves", "`strict-spec-archive`"]
+        .every((identifier) => normalizedTechSyncSkillContent.includes(identifier))
+      && ["**author**", "**sync**", "`design-edit`", "explicitly approves"].every((identifier) => designSkill.includes(identifier)),
+    "strict-spec-specs, strict-spec-tech, and strict-spec-design each name the edit and sync modes they absorbed and keep explicit approval",
+  );
+}
   // Every mutation-capable skill, propose and modify included, reaches schema and sample lookup
   // through the yaml-authoring-protocol pointer its authoring section names, checked by
   // validate-skills, so no skill restates the schema cache or sample commands.
@@ -1195,7 +1250,7 @@ context.assert(
       && normalizedTechSyncSkillContent.includes(REGRESSION_EVIDENCE_CARVE_OUT_WORDING)
       && carriesStepLabel(archiveSkillContent, "Run the final current-change tech sync")
       && archiveSkillContent.includes("generate: strict-spec-cli generate <change-name> delta-tech --<named-args>")
-      && archiveSkillContent.includes("`strict-tech-sync`")
+      && archiveSkillContent.includes("`strict-spec-tech`")
       // Both branches of the checkpoint decision are pinned, plus the report that replaces the
       // confirmation. Asserting only the capture branch would let a skill ship with no sanctioned
       // way to close a finding it judged change-local, and asserting neither report nor branches
@@ -2633,7 +2688,7 @@ try {
 
 const invalidSemanticSkillRoot = mkdtempSync(path.join(os.tmpdir(), "strict-core-skill-semantics-invalid-"));
 try {
-  const semanticSkillNames = ["strict-spec-propose", "strict-roadmap-recommend", "strict-spec-archive", "strict-spec-review", "strict-spec-auto", "strict-spec-bugfix", "strict-tech-sync"];
+  const semanticSkillNames = ["strict-spec-propose", "strict-roadmap-recommend", "strict-spec-archive", "strict-spec-review", "strict-spec-auto", "strict-spec-bugfix", "strict-spec-tech"];
   mkdirSync(path.join(invalidSemanticSkillRoot, "dist", "scripts"), { recursive: true });
   mkdirSync(path.join(invalidSemanticSkillRoot, "dist", "templates"), { recursive: true });
 
@@ -2879,13 +2934,13 @@ try {
   );
 
   writeFileSync(
-    path.join(invalidSemanticSkillRoot, "skills", "strict-tech-sync", "SKILL.md"),
+    path.join(invalidSemanticSkillRoot, "skills", "strict-spec-tech", "SKILL.md"),
     [
       "---",
-      "name: strict-tech-sync",
+      "name: strict-spec-tech",
       "description: Synchronize technical standards.",
       "metadata:",
-      "  skill_id: strict_tech_sync",
+      "  skill_id: strict_spec_tech",
       "  author: strict-spec-driven",
       "  type: agent_skill",
       "  version: 1.0.0",
@@ -2965,9 +3020,9 @@ try {
     invalidSemanticResult.diagnostics.some(
       (diagnostic) =>
         diagnostic.code === "skill.core.command.missing"
-        && diagnostic.path === "skills/strict-tech-sync/SKILL.md#commands.generate",
+        && diagnostic.path === "skills/strict-spec-tech/SKILL.md#commands.generate",
     ),
-    "a tech-sync skill missing its generate mapping reports a missing command diagnostic",
+    "a tech skill missing its generate mapping reports a missing command diagnostic",
   );
   for (const code of [
     "skill.requirement_interrogation.heading.missing",
@@ -3036,7 +3091,7 @@ try {
       "utf8",
     );
   };
-  fixtureSkill("strict-spec-ship", [
+  fixtureSkill("strict-spec-archive", [
     "check-workflow-state: strict-spec-cli check-workflow-state",
     "command: strict-spec-cli <command>",
   ]);
@@ -3047,22 +3102,22 @@ try {
     "verify: strict-spec-cli verify <change-name>",
   ]);
   const shipAndPrecheckResult = skillValidationModule.validateStrictSkillPackaging(shipAndPrecheckRoot);
-  context.assert(!shipAndPrecheckResult.valid, "validation fails for a placeholder ship skill and a mis-mapped precheck");
+  context.assert(!shipAndPrecheckResult.valid, "validation fails for an archive skill with a placeholder in place of its ship mapping and a mis-mapped precheck");
   context.assert(
     shipAndPrecheckResult.diagnostics.some(
       (diagnostic) =>
         diagnostic.code === "skill.core.command.missing"
-        && diagnostic.path === "skills/strict-spec-ship/SKILL.md#commands.ship",
+        && diagnostic.path === "skills/strict-spec-archive/SKILL.md#commands.ship",
     ),
-    "a ship skill without its ship mapping reports a missing command diagnostic",
+    "an archive skill without its ship mapping reports a missing command diagnostic",
   );
   context.assert(
     shipAndPrecheckResult.diagnostics.some(
       (diagnostic) =>
         diagnostic.code === "skill.core.placeholder_command"
-        && diagnostic.path === "skills/strict-spec-ship/SKILL.md",
+        && diagnostic.path === "skills/strict-spec-archive/SKILL.md",
     ),
-    "a ship skill keeping the generic placeholder command block reports a placeholder diagnostic",
+    "an archive skill keeping the generic placeholder command block reports a placeholder diagnostic",
   );
   context.assert(
     shipAndPrecheckResult.diagnostics.some(
@@ -3127,14 +3182,15 @@ function bodyWithoutProtocolSection(skillText: string): string {
 
 const expectedProtocolSkills: string[] = [];
 const expectedReadOnlySkills: string[] = [];
+/** Whether a skill body names a CLI command that owns a repository-owned YAML mutation. */
+const bodyDirectsMutation = (skillBody: string): boolean =>
+  [...mutatingOwnerCommands].some((command) =>
+    new RegExp(`strict-spec-cli\\s+${command}(?![a-z0-9-])`).test(skillBody),
+  );
 for (const skillName of strictSkillNames) {
   const skillText = readFileSync(path.join(ROOT, "skills", skillName, "SKILL.md"), "utf8");
-  const skillBody = bodyWithoutProtocolSection(skillText);
   const directsMutation =
-    PROTOCOL_SKILL_EXCEPTIONS.has(skillName)
-    || [...mutatingOwnerCommands].some((command) =>
-      new RegExp(`strict-spec-cli\\s+${command}(?![a-z0-9-])`).test(skillBody),
-    );
+    PROTOCOL_SKILL_EXCEPTIONS.has(skillName) || bodyDirectsMutation(bodyWithoutProtocolSection(skillText));
   (directsMutation ? expectedProtocolSkills : expectedReadOnlySkills).push(skillName);
 }
 context.assert(
@@ -3142,8 +3198,13 @@ context.assert(
     === "intro\n\n## Next\n\ntail",
   "the membership scan removes the protocol section before looking for owning commands",
 );
+// The bundled set no longer holds a read-only skill since strict-spec-ship folded into archive, so
+// the derivation's read-only branch is proved against a synthetic body that maps only inspection
+// commands, rather than by requiring the real set to keep one.
 context.assert(
-  expectedProtocolSkills.length > 0 && expectedReadOnlySkills.length > 0,
+  expectedProtocolSkills.length > 0
+    && bodyDirectsMutation("```yaml\nspec-edit: strict-spec-cli spec-edit <spec-id>\n```")
+    && !bodyDirectsMutation("```yaml\nship: strict-spec-cli ship <change-name>\nlist: strict-spec-cli list\n```"),
   "the derivation separates mutation-capable skills from read-only skills",
 );
 
@@ -3229,7 +3290,7 @@ context.assert(
 // whose mutation-capable classification comes from its command mapping, so removing the section
 // entirely still leaves the check in scope rather than exempting the package.
 const skillContentModule = await loadDistModule<SkillContentModule>("skills/content.js");
-const pointerSubjectName = "strict-tech-edit";
+const pointerSubjectName = "strict-spec-specs";
 const pointerSubject = readFileSync(path.join(ROOT, "skills", pointerSubjectName, "SKILL.md"), "utf8");
 function pointerDiagnosticCodes(text: string): string[] {
   const diagnostics: Array<{ code: string }> = [];
@@ -3257,7 +3318,7 @@ const pointerNegativeCases: Array<{ label: string; code: string; text: string }>
   {
     label: "a skill that names no registered artifact kind",
     code: "skill.authoring_protocol.artifact_kind.missing",
-    text: pointerSubject.replace(/`tech-state`/g, "the artifact"),
+    text: pointerSubject.replace(/`spec-state`/g, "the artifact"),
   },
   {
     label: "a skill that restates a protocol step title",
@@ -3475,18 +3536,16 @@ const PINNED_MUTATION_CAPABLE_SKILLS = [
   "strict-spec-brainstorm",
   "strict-spec-bugfix",
   "strict-spec-design",
-  "strict-spec-design-sync",
   "strict-spec-init",
   "strict-spec-maintenance",
   "strict-spec-modify",
   "strict-spec-propose",
   "strict-spec-review",
-  "strict-spec-spec-edit",
-  "strict-spec-sync-specs",
-  "strict-tech-edit",
-  "strict-tech-sync",
+  "strict-spec-specs",
+  "strict-spec-tech",
 ];
-const PINNED_READ_ONLY_SKILLS = ["strict-spec-ship"];
+// strict-spec-ship was the last read-only package; it folded into strict-spec-archive.
+const PINNED_READ_ONLY_SKILLS: string[] = [];
 
 const classifiedMutationCapable: string[] = [];
 const classifiedReadOnly: string[] = [];
@@ -3514,12 +3573,14 @@ context.assert(
 // restored later fails a test instead of quietly moving the count. It went from 24 to 25 when the
 // standalone scene-editing package landed; the plugin-release skill went 25→26→25 when it
 // moved from the bundled set to the operator's personal dsh user root; it went 25→24 when
-// strict-spec-verify was retired into strict-spec-review's readiness gate.
+// strict-spec-verify was retired into strict-spec-review's readiness gate; it went 24→20 when the
+// edit/sync pairs merged into strict-spec-specs, strict-spec-tech, and strict-spec-design and
+// strict-spec-ship folded into strict-spec-archive.
 context.assert(
-  packageValidation.summary.skillCount === 24
-    && packageValidation.summary.marketplaceCount === 24
+  packageValidation.summary.skillCount === 20
+    && packageValidation.summary.marketplaceCount === 20
     && packageValidation.summary.diagnosticsCount === 0,
-  "validate-skills reports 24 bundled skills with marketplace parity and no diagnostics",
+  "validate-skills reports 20 bundled skills with marketplace parity and no diagnostics",
   `skillCount: ${packageValidation.summary.skillCount}, marketplaceCount: ${packageValidation.summary.marketplaceCount}, diagnosticsCount: ${packageValidation.summary.diagnosticsCount}`,
 );
 // strict-spec-verify was folded into strict-spec-review's readiness gate: the package and its
@@ -3535,6 +3596,28 @@ context.assert(
       && !retiredVerifyMarketplace.skills.some((entry) => entry.name === "strict-spec-verify")
       && retiredVerifyList.retired.includes("strict-spec-verify"),
     "strict-spec-verify is absent from skills/ and marketplace.json and listed in retired-skills.json",
+  );
+  // The edit/sync pairs and the ship skill retired the same way: no package, no marketplace
+  // entry, no alias, and an installer retirement entry; their replacements are packaged.
+  const consolidatedRetirements = [
+    "strict-spec-spec-edit",
+    "strict-spec-sync-specs",
+    "strict-tech-edit",
+    "strict-tech-sync",
+    "strict-spec-design-sync",
+    "strict-spec-ship",
+  ];
+  const missingRetirements = consolidatedRetirements.filter((name) =>
+    existsSync(path.join(ROOT, "skills", name))
+    || retiredVerifyMarketplace.skills.some((entry) => entry.name === name)
+    || !retiredVerifyList.retired.includes(name));
+  context.assert(
+    missingRetirements.length === 0
+      && ["strict-spec-specs", "strict-spec-tech", "strict-spec-design"]
+        .every((name) => existsSync(path.join(ROOT, "skills", name, "SKILL.md"))
+          && retiredVerifyMarketplace.skills.some((entry) => entry.name === name)),
+    "the merged edit/sync and ship skills are retired with no package or marketplace entry, listed in retired-skills.json, and replaced by strict-spec-specs, strict-spec-tech, and strict-spec-design",
+    `not retired: ${missingRetirements.join(", ")}`,
   );
 }
 
@@ -4647,7 +4730,7 @@ const AUTO_ONLY_INCREMENTS: Array<[string, string]> = [
   ["carrying roadmap planned-change provenance forward", "`depends_on`"],
   ["reusing regression evidence only on an exact command match", "complete project regression command"],
   ["the lint task ordering", "lint Testing task"],
-  ["the ship handoff", "/strict-spec-ship <change-name>"],
+  ["the push hand-off it never runs", "never run `git push`"],
 ];
 for (const [label, phrase] of AUTO_ONLY_INCREMENTS) {
   const statedByAnOwner = autoDelegations
@@ -5052,7 +5135,7 @@ context.assert(
     "strict-spec-brainstorm",
     "strict-spec-apply",
     "strict-spec-review",
-    "strict-spec-sync-specs",
+    "strict-spec-specs",
     "strict-spec-archive",
     "strict-spec-auto",
     "strict-scene-edit",
@@ -5425,14 +5508,17 @@ const crossCheckRetiredList = (
 };
 
 {
+  // --no-renames: a skill whose SKILL.md git pairs with a newly added package as a rename (as
+  // strict-tech-sync was with strict-spec-tech) is still a deleted directory, and --diff-filter=D
+  // would otherwise not list it.
   const deletedSkillLog = runCommand(
     "git",
-    ["log", "--all", "--diff-filter=D", "--name-only", "--format=", "--", "skills/*/SKILL.md"],
+    ["log", "--all", "--no-renames", "--diff-filter=D", "--name-only", "--format=", "--", "skills/*/SKILL.md"],
     { cwd: ROOT },
   );
   const workingTreeDeletions = runCommand(
     "git",
-    ["diff", "HEAD", "--diff-filter=D", "--name-only", "--", "skills/*/SKILL.md"],
+    ["diff", "HEAD", "--no-renames", "--diff-filter=D", "--name-only", "--", "skills/*/SKILL.md"],
     { cwd: ROOT },
   );
   const everDeletedSkillNames = [

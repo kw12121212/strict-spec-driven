@@ -190,7 +190,7 @@ maintenance:
 
 `--check` and `generated-doc-check` compare `DESIGN.md` against `design-system.yaml`. Neither can tell that the *artifact* has fallen behind the interface — that a component was deleted, or a palette retuned. `design-status` catches only mapped paths that no longer exist.
 
-For that, use `/strict-spec-design-sync`. It scans the stylesheets, theme files, and UI sources, reports each divergence between the code and the recorded identity, and reconciles the artifact after you confirm every edit, then re-renders the document.
+For that, ask `/strict-spec-design` to sync the artifact with the code. In sync mode it scans the stylesheets, theme files, and UI sources, reports each divergence between the code and the recorded identity, and reconciles the artifact after you confirm every edit, then re-renders the document.
 
 ---
 
@@ -210,5 +210,4 @@ For that, use `/strict-spec-design-sync`. It scans the stylesheets, theme files,
 
 | Skill | Use it for |
 | :--- | :--- |
-| `/strict-spec-design` | Authoring or refreshing the design system artifact, then rendering `DESIGN.md` |
-| `/strict-spec-design-sync` | Reconciling the artifact with UI code that has since changed |
+| `/strict-spec-design` | Authoring or refreshing the design system artifact, or reconciling it with UI code that has since changed, then rendering `DESIGN.md` |

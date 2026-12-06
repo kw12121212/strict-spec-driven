@@ -1,0 +1,19 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: fix-retired-list-check-ignores-renames
+approach:
+  - Pass --no-renames to git log and git diff so a deleted SKILL.md is reported under --diff-filter=D even when git's similarity heuristic pairs it with a newly added skill file.
+decisions:
+  disable-rename-detection:
+    decision: Disable rename detection in the history query rather than also collecting R entries.
+    rationale: A skill directory that stops existing is retired whatever git pairs it with; --no-renames states that directly, while parsing rename pairs would add a second path for the same fact.
+  no-delta-spec:
+    decision: No main spec requirement changes; the retired-list requirement already says every deleted skill must be listed.
+    rationale: The fix makes a test query see a deletion the requirement already covers; observable product behavior is unchanged.
+alternatives:
+  - option: Add --diff-filter=R and take the old path of each rename.
+    reason: Needs --name-status parsing and still depends on git's similarity threshold, which can flip between R and D as file contents change.
+risks:
+  - None beyond the test itself; no shipped code changes.

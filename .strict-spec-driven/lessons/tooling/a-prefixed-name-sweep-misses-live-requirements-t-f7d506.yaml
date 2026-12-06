@@ -1,0 +1,19 @@
+schema: strict-spec-driven/lesson/v1
+schema_version: 1
+artifact_type: lesson
+schema_file: templates/strict-spec-driven/schemas/lesson.yaml
+lesson:
+  id: a-prefixed-name-sweep-misses-live-requirements-t-f7d506
+  title: A prefixed-name sweep misses live requirements that name a skill by its short name
+category: tooling
+status: active
+created_at: '2026-12-06T08:21:04.861Z'
+updated_at: '2026-12-06T08:21:04.861Z'
+context: consolidate-edit-sync-skills-and-fold-ship retired six skills and swept live specs, tech, and docs with git grep for their full package names before writing deltas.
+observation: strict-planning-skill-command-contract required packages for brainstorm, spec-edit, and sync-specs by short name, so the sweep missed it; archiving would have merged it beside a new MUST forbidding those packages. A fresh-context reviewer found it; verify and the suite did not.
+takeaway: When retiring or renaming a skill, search live artifacts for both the full package name and the name without its family prefix, and treat every hit as needing a delta.
+applies_when: A change deletes or renames a package under skills/ while live specs, standards, or scenes describe the skill set.
+occurrences:
+  - origin: consolidate-edit-sync-skills-and-fold-ship
+    date: '2026-12-06'
+    evidence: .strict-spec-driven/specs/contracts/yaml-artifacts.yaml strict-planning-skill-command-contract named spec-edit and sync-specs; fixed by a MODIFIED delta naming brainstorm and specs.

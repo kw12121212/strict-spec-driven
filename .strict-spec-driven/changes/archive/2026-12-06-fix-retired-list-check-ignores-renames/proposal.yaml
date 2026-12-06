@@ -1,0 +1,21 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: fix-retired-list-check-ignores-renames
+  status: proposed
+summary:
+  what:
+    - Make the retired-skill cross-check count a skill directory that git records as renamed into another package as deleted, by passing --no-renames to its git log and git diff queries.
+  why:
+    - After consolidate-edit-sync-skills-and-fold-ship was committed, git paired skills/strict-tech-sync/SKILL.md with the new skills/strict-spec-tech/SKILL.md as a rename, so --diff-filter=D no longer listed strict-tech-sync and the cross-check reported its correct retired-list entry as unearned, failing the release regression.
+scope:
+  in:
+    - Add --no-renames to the two git commands in the retired-list cross-check in test/suites/entrypoint-and-skills.ts.
+    - Add strict-spec-ticket and strict-spec-ticket-triage, renamed to strict-ticket and strict-ticket-triage on 2026-06-13 and never listed, to the retired list; the corrected query exposes them.
+  out:
+    - Changing the cross-check's judgment logic or other tests.
+unchanged_behavior:
+  - The cross-check function and its negative cases.
+  - Every existing retired-list entry stays.

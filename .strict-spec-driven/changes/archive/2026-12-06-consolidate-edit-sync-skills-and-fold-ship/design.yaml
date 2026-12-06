@@ -1,0 +1,30 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: consolidate-edit-sync-skills-and-fold-ship
+approach:
+  - 'Each merged artifact skill opens by choosing its mode from the request: edit when the operator states the intended content, sync when asked to find drift between the record and the repository, and for strict-spec-tech also active-change sync, which writes only delta tech and is the procedure strict-spec-archive''s pre-archive checkpoint follows. The shared steps — read the records, decide what changes, confirm the exact edit, write through the owning CLI command, re-check — appear once; mode-specific guidance sits inside the step that needs it.'
+  - 'strict-spec-archive gains a ''Commit the change'' step after ''Archive the change'': run ship <change-name> for the structured record, build a conventional title from the proposal summary, stage only files attributable to the change, commit, and show git push for explicit confirmation. When unrelated work in progress makes attribution ambiguous, the archive stands and the commit is skipped with a report. A new archive-commit delegable obligation anchors that step, and strict-spec-auto delegates it, commits, and reports the push command instead of running it.'
+  - The six old packages are deleted and appended to retired-skills.json so install.sh and install.ps1 remove installed copies; references are rewritten to the new owners, and the packaged plugin copy is rebuilt with stale directories removed by hand because the plugin build never prunes.
+decisions:
+  name-by-artifact:
+    decision: Name the merged skills strict-spec-specs, strict-spec-tech, and strict-spec-design.
+    rationale: The operator chose artifact names; they match strict-spec-architecture and state what the skill owns rather than one of its two operations.
+  mode-chosen-from-request:
+    decision: Select edit or sync from what the request asks, and ask only when it fits neither.
+    rationale: The two modes differ in where the facts come from, which the request already states; an explicit operation argument like strict-roadmap-transition's would reintroduce the selection cost that merging removes.
+  commit-in-archive-and-auto:
+    decision: strict-spec-archive commits the archived change, and strict-spec-auto commits through it, but neither pushes without explicit confirmation.
+    rationale: The operator chose 'auto also commits, never pushes'; a commit is local and reversible while a push publishes, so the confirmation boundary stays at push.
+  keep-ship-cli:
+    decision: Keep the ship CLI command and call it from the archive commit step.
+    rationale: Its structured record of the archived change and roadmap snapshot is what the commit message is built from; only the skill wrapper is redundant.
+alternatives:
+  - option: Keep strict-spec-ship and add a commit step to auto only.
+    reason: Leaves the separate step the operator asked to remove for every non-auto change.
+  - option: Merge strict-roadmap-reorder back into strict-roadmap-transition in the same change.
+    reason: It was split out deliberately because frequent use made the operation-selection step costlier than a dedicated entry point, and the operator kept that decision.
+risks:
+  - Installed slash commands for the six retired names stop working; mitigated by retired-skills.json removing stale copies and README naming the new owners.
+  - An archive commit could sweep unrelated work in progress; mitigated by staging only attributable files and skipping the commit when attribution is ambiguous.

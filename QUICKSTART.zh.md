@@ -190,20 +190,11 @@ node dist/strict-spec-cli.js apply my-first-change
 - 将增量场景合并到 `.strict-spec-driven/scenes/` 并重新生成场景索引
 - 将变更目录移至 `.strict-spec-driven/changes/archive/YYYY-MM-DD-my-first-change/`
 - 重新生成严格规范索引
-
-### 5. 发布变更（可选）
-
-为已归档的变更创建一个专注的 git 提交：
-
-```
-/strict-spec-ship my-first-change
-```
-
-Ship Skill 读取已归档的变更摘要，构建提交信息，并将 `git push` 交给你明确确认。
+- 只提交属于该变更的文件，提交信息由变更摘要构建，然后把 `git push` 交给你明确确认；若存在无关的进行中改动导致归属不清，归档照常完成，但跳过提交并报告原因
 
 ## 自动化端到端生命周期
 
-对于范围已经明确的变更，`/strict-spec-auto` 自动运行完整生命周期——提议、执行、审查（以验证开始）、归档：
+对于范围已经明确的变更，`/strict-spec-auto` 自动运行完整生命周期——提议、执行、审查（以验证开始）、归档并提交，`git push` 留给你：
 
 ```
 /strict-spec-auto

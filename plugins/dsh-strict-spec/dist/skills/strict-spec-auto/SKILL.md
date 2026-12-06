@@ -1,6 +1,6 @@
 ---
 name: strict-spec-auto
-description: Run the strict workflow end to end. Propose, implement, review (opening with the strict verify readiness gate), and archive a strict YAML change without extra confirmation unless open questions block progress.
+description: Run the strict workflow end to end. Propose, implement, review (opening with the strict verify readiness gate), archive, and commit a strict YAML change without extra confirmation unless open questions block progress; never pushes.
 metadata:
   skill_id: strict_spec_auto
   author: strict-spec-driven
@@ -30,6 +30,7 @@ verify: strict-spec-cli verify <change-name>
 ready: strict-spec-cli ready <change-name>
 next: strict-spec-cli next <change-name>
 archive: strict-spec-cli archive <change-name>
+ship: strict-spec-cli ship <change-name>
 ```
 
 ## Delegated Procedures
@@ -52,6 +53,7 @@ stops the run exactly as an inline one would.
 - lesson-outcome: owned by `strict-spec-review`
 - archive-tech-sync: owned by `strict-spec-archive`
 - archive-execution: owned by `strict-spec-archive`
+- archive-commit: owned by `strict-spec-archive`
 
 ## CLI-Only YAML Authoring Protocol
 
@@ -141,9 +143,10 @@ run `init` from this skill.
    write is. When it cannot run, stop with actionable setup or waiting
    guidance. Then follow the delegated archive-tech-sync procedure, which
    applies the review's recommendation without pausing and must clear first,
-   and the delegated archive-execution procedure. Summarize the result,
-   including reconciled roadmap statuses, and recommend
-   `/strict-spec-ship <change-name>` as an optional next step.
+   the delegated archive-execution procedure, and the delegated archive-commit
+   procedure, stopping before its push hand-off: never run `git push`.
+   Summarize the result, including reconciled roadmap statuses, the commit made
+   or the reason it was skipped, and the `git push` command for the operator.
 
 ## Rules
 
@@ -155,4 +158,5 @@ run `init` from this skill.
 - Archive requires, in order: a passing `verify`, direct code review evidence
   with no unprovable MUST-strength item, passing complete regression evidence
   for the final state, and a cleared technical-standard checkpoint.
-- Never commit or push automatically; the ship recommendation is advisory.
+- Commit only through the delegated archive-commit procedure, and never push:
+  the push command is reported for the operator to run.

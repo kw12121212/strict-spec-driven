@@ -1,0 +1,16 @@
+schema: strict-spec-driven/delta-tech/v1
+schema_version: 1
+artifact_type: delta_tech
+schema_file: templates/strict-spec-driven/schemas/delta-tech.yaml
+target_standard: workflow-regression-coverage
+operations:
+  ADDED:
+    history-deletion-queries-disable-rename-detection:
+      strength: SHOULD
+      statement: A test that reads deletions from git history with --diff-filter=D SHOULD pass --no-renames, so a file that git pairs with a newly added file as a rename still counts as deleted.
+      rationale: Retiring strict-tech-sync while adding strict-spec-tech made git record a rename once committed, and the retired-skills cross-check stopped seeing the deletion; the same blind spot had hidden two names renamed away on 2026-06-13 that were never put on the retired list.
+      enforcement:
+        method: test
+        detail: test/suites/entrypoint-and-skills.ts passes --no-renames to both the git log and git diff deletion queries in the retired-list cross-check.
+  MODIFIED: {}
+  REMOVED: {}

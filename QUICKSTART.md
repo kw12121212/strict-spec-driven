@@ -191,20 +191,11 @@ Archiving:
 - Merges delta scenes into `.strict-spec-driven/scenes/` and regenerates the scene index
 - Moves the change directory to `.strict-spec-driven/changes/archive/YYYY-MM-DD-my-first-change/`
 - Regenerates the strict spec index
-
-### 5. Ship the change (optional)
-
-To create a focused git commit for the archived change:
-
-```
-/strict-spec-ship my-first-change
-```
-
-The ship skill reads the archived change summary, constructs a commit message, and hands off `git push` to you for explicit confirmation.
+- Commits only the archived change's files with a message built from its summary, then hands off `git push` to you for explicit confirmation; when unrelated work in progress makes the commit ambiguous, the archive stands and the commit is skipped with a report
 
 ## Automated End-to-End Lifecycle
 
-For changes where the scope is already clear, `/strict-spec-auto` runs the full lifecycle — propose, apply, review (opening with verification), archive — automatically:
+For changes where the scope is already clear, `/strict-spec-auto` runs the full lifecycle — propose, apply, review (opening with verification), archive and commit — automatically, leaving `git push` to you:
 
 ```
 /strict-spec-auto

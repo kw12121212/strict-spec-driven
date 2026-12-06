@@ -255,6 +255,10 @@ export const DELEGABLE_OBLIGATIONS: Record<string, DelegableObligation> = {
     element: "the archive execution procedure",
     anchor: "Archive the change",
   },
+  "archive-commit": {
+    element: "the commit of the archived change and the push hand-off",
+    anchor: "Commit the change",
+  },
 };
 
 /** Every delegation `content` declares, as an obligation id with the skill named as its owner. */
@@ -328,6 +332,7 @@ export const CORE_STRICT_SKILL_EXPECTATIONS: Record<string, SkillContentExpectat
       modify: `${COMMAND_PREFIX} modify [change-name|archive-dir]`,
       verify: `${COMMAND_PREFIX} verify <change-name>`,
       archive: `${COMMAND_PREFIX} archive <change-name>`,
+      ship: `${COMMAND_PREFIX} ship <change-name>`,
       "scene-status": SCENE_STATUS_COMMAND,
     },
     requiredHeadings: ["## Steps", "## Rules"],
@@ -359,19 +364,13 @@ export const CORE_STRICT_SKILL_EXPECTATIONS: Record<string, SkillContentExpectat
     },
     requiredHeadings: ["## Steps", "## Rules"],
   },
-  "strict-tech-sync": {
+  "strict-spec-tech": {
     requiredCommands: {
       modify: `${COMMAND_PREFIX} modify [change-name|archive-dir]`,
       generate: `${COMMAND_PREFIX} generate <change-name> delta-tech --<named-args>`,
       "tech-edit": `${COMMAND_PREFIX} tech-edit <standard-id> [--tech-path <path>] --<named-args>`,
-      verify: `${COMMAND_PREFIX} verify <change-name>`,
-    },
-    requiredHeadings: ["## Steps", "## Rules"],
-  },
-  "strict-tech-edit": {
-    requiredCommands: {
-      "tech-edit": `${COMMAND_PREFIX} tech-edit <standard-id> [--tech-path <path>] --<named-args>`,
       "tech-status": `${COMMAND_PREFIX} tech-status`,
+      verify: `${COMMAND_PREFIX} verify <change-name>`,
     },
     requiredHeadings: ["## Steps", "## Rules"],
   },
@@ -379,12 +378,6 @@ export const CORE_STRICT_SKILL_EXPECTATIONS: Record<string, SkillContentExpectat
     requiredCommands: {
       modify: `${COMMAND_PREFIX} modify [change-name|archive-dir]`,
       verify: `${COMMAND_PREFIX} verify <change-name>`,
-    },
-    requiredHeadings: ["## Steps", "## Rules"],
-  },
-  "strict-spec-ship": {
-    requiredCommands: {
-      ship: `${COMMAND_PREFIX} ship <change-name>`,
     },
     requiredHeadings: ["## Steps", "## Rules"],
   },
@@ -460,13 +453,7 @@ export const PLANNING_STRICT_SKILL_EXPECTATIONS: Record<string, SkillContentExpe
     },
     requiredHeadings: ["## Steps", "## Rules"],
   },
-  "strict-spec-spec-edit": {
-    requiredCommands: {
-      "spec-edit": `${COMMAND_PREFIX} spec-edit <spec-id> [--spec-path <path>] --<named-args>`,
-    },
-    requiredHeadings: ["## Steps", "## Rules"],
-  },
-  "strict-spec-sync-specs": {
+  "strict-spec-specs": {
     requiredCommands: {
       "spec-edit": `${COMMAND_PREFIX} spec-edit <spec-id> [--spec-path <path>] --<named-args>`,
       "scene-status": SCENE_STATUS_COMMAND,

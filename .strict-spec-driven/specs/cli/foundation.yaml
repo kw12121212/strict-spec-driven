@@ -767,16 +767,16 @@ requirements:
         - THEN: the command exits with exit code zero
   cli-ship-skill-content-validation-smoke-coverage:
     strength: MUST
-    statement: The system MUST include automated checks that exercise strict ship skill content for both passing and failing states, not only package-shape validation, where failing states are a generic placeholder command block or a missing ship command mapping.
+    statement: The system MUST include automated checks that exercise the strict-spec-archive skill's ship command mapping for both passing and failing states, not only package-shape validation, where failing states are a generic placeholder command block or a missing ship command mapping.
     scenarios:
       automated-checks-accept-aligned-ship-skill-content:
-        - GIVEN: strict-spec-ship/SKILL.md maps the ship command
+        - GIVEN: strict-spec-archive/SKILL.md maps the ship command
         - WHEN: repository automated checks are executed
-        - THEN: the ship skill content checks pass
+        - THEN: the archive skill content checks pass
       automated-checks-reject-placeholder-ship-skill-content:
-        - GIVEN: strict-spec-ship/SKILL.md retains a generic placeholder command block or omits the ship command mapping
+        - GIVEN: strict-spec-archive/SKILL.md retains a generic placeholder command block or omits the ship command mapping
         - WHEN: repository automated checks are executed
-        - THEN: the ship skill content checks fail and diagnostics identify the failing skill package deterministically
+        - THEN: the archive skill content checks fail and diagnostics identify the failing skill package deterministically
   cli-shared-output-helpers:
     strength: MUST
     statement: The system MUST provide a shared `src/cli/output.ts` module with typed helpers for writing JSON, human-readable text, usage hints, and error messages to stdout and stderr so command modules do not call `process.stdout.write` or `process.stderr.write` directly.
@@ -1904,7 +1904,7 @@ requirements:
         - AND: only the npm-global strict-spec-driven command resolves on PATH
   cli-tech-sync-supports-active-change-mode:
     strength: MUST
-    statement: The system MUST require strict-tech-sync guidance to scope active-change evidence to attributable artifacts, capture confirmed active-change findings as delta-tech, and route confirmed standalone main-standard mutations through an artifact-aware CLI operation rather than direct live-standard editing.
+    statement: The system MUST require strict-spec-tech guidance to scope active-change evidence to attributable artifacts, capture confirmed active-change findings as delta-tech, and route confirmed standalone main-standard mutations through an artifact-aware CLI operation rather than direct live-standard editing.
     scenarios:
       active-change-sync-uses-bounded-evidence:
         - GIVEN: An active strict change is selected for current-change tech sync
@@ -1915,10 +1915,10 @@ requirements:
         - WHEN: The synchronization applies the finding
         - THEN: The finding is generated or updated as delta-tech under the selected active change and no live main standard is directly edited
       standalone-sync-uses-cli-owned-main-standard-mutation:
-        - GIVEN: Strict-tech-sync runs as standalone repository maintenance and the operator confirms a main-standard edit
+        - GIVEN: strict-spec-tech runs as standalone repository maintenance and the operator confirms a main-standard edit
         - WHEN: The synchronization applies the confirmed mutation
         - THEN: The skill invokes the artifact-aware main-standard CLI operation with named semantic arguments
-        - AND: The skill does not edit the live YAML document directly
+        - THEN: The skill does not edit the live YAML document directly
   cli-archive-runs-current-change-tech-sync:
     strength: MUST
     statement: The system MUST require every supported AI-guided strict change archive surface, including strict-spec-archive, strict-spec-auto, and the strict archive MCP prompt, to complete a final current-change-scoped tech sync before invoking the raw archive command; a surface MAY satisfy this by performing the sync itself or by a checked delegation to the skill that owns the archive procedure, and delegation does not remove the obligation that the sync completes. The surface MUST continue immediately when existing standards and delta-tech cover the change; MUST resolve every uncovered reusable convention finding on the recommendation the bounded evidence supports, without pausing for operator confirmation, by capturing the convention as current-change delta tech or by recording the classification that the pattern is not reusable; MUST report each applied decision in the archive summary, naming the target standard, operation, rule id, strength, statement, rationale, and enforcement for a captured convention or the recorded reason for a not-reusable classification; MUST forbid post-archive deferral of a convention confirmed as reusable; and MUST rerun strict verification and delta-tech review after archive-time delta-tech edits while treating a change-local workflow record that the configured complete regression command neither compiles nor reads, currently a change-local delta-tech artifact or a lesson, as a write that does not invalidate previously passed complete regression evidence, so any other implementation, test, strict artifact, or configuration file written after that evidence passed, including a delta spec and a planning artifact, still requires a regression rerun before archive. Every AI-guided surface that directs a lesson or delta-tech write after complete regression evidence has passed, including strict-spec-review and strict-spec-bugfix, MUST state that evidence rule at the step where the rerun decision is made, or declare a delegation to the skill that states it; skill packaging validation checks that delegation by its anchor rather than by matching the rule's wording.
@@ -3176,10 +3176,10 @@ requirements:
         - THEN: the command exits non-zero and emits a deterministic diagnostic naming the scene-editing package path and the missing command
   cli-validate-skills-enforces-scene-aware-lifecycle-skills:
     strength: MUST
-    statement: The system MUST validate the strict-spec-apply, strict-spec-review, strict-spec-sync-specs, strict-spec-archive, and strict-spec-auto skill packages through validate-skills by requiring each to map the scene-status command, and their guidance MUST recognize scenes and the coverage-gap diagnostic without restating the gating rules those skills delegate; validation MUST report deterministic path-specific diagnostics when the mapping is missing.
+    statement: The system MUST validate the strict-spec-apply, strict-spec-review, strict-spec-specs, strict-spec-archive, and strict-spec-auto skill packages through validate-skills by requiring each to map the scene-status command, and their guidance MUST recognize scenes and the coverage-gap diagnostic without restating the gating rules those skills delegate; validation MUST report deterministic path-specific diagnostics when the mapping is missing.
     scenarios:
       validate-skills-accepts-scene-aware-lifecycle-guidance:
-        - GIVEN: the apply, review, sync-specs, archive, and auto packages map the scene status command
+        - GIVEN: the apply, review, specs, archive, and auto packages map the scene status command
         - WHEN: validate-skills runs
         - THEN: the command reports no scene-awareness diagnostic for any of those packages
       validate-skills-reports-missing-scene-status-mapping:
