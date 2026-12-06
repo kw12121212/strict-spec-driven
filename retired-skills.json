@@ -30,6 +30,8 @@
     "strict-spec-sop",
     "strict-spec-spec-edit",
     "strict-spec-sync-specs",
+    "strict-spec-ticket",
+    "strict-spec-ticket-triage",
     "strict-spec-verify",
     "strict-tech-edit",
     "strict-tech-sync",

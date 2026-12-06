@@ -507,6 +507,7 @@ Projected from `.strict-spec-driven/tech/`. MUST rules are binding; SHOULD rules
 - **MUST** `workflow-job-if-uses-available-contexts` — A change that ships a GitHub Actions workflow MUST keep every job-level if condition within the contexts GitHub offers there — github, needs, vars, and inputs — reading env and secrets only inside step-level env or through a gate job's needs outputs, and MUST check this statically because a YAML parse proves syntax only: an unavailable context in a job-level if makes GitHub reject the whole workflow file at push time, which no local run observes.
 - **SHOULD** `history-cross-checks-include-working-tree` — A test that cross-checks a hand-maintained list against git history SHOULD also count the changes the working tree carries against HEAD, so the change that edits the list is checked before it is committed rather than only after.
 - **SHOULD** `skill-family-size-pinned-once` — The bundled skill count SHOULD be pinned in exactly one deliberate assertion; every other suite derives the expected skill family from skills/marketplace.json instead of carrying its own fixed count or lower bound.
+- **SHOULD** `history-deletion-queries-disable-rename-detection` — A test that reads deletions from git history with --diff-filter=D SHOULD pass --no-renames, so a file that git pairs with a newly added file as a rename still counts as deleted.
 
 ### [Workflow Scope Discipline](.strict-spec-driven/tech/workflow-scope-discipline.yaml) (`workflow-scope-discipline`) — architecture
 

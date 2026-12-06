@@ -5508,14 +5508,17 @@ const crossCheckRetiredList = (
 };
 
 {
+  // --no-renames: a skill whose SKILL.md git pairs with a newly added package as a rename (as
+  // strict-tech-sync was with strict-spec-tech) is still a deleted directory, and --diff-filter=D
+  // would otherwise not list it.
   const deletedSkillLog = runCommand(
     "git",
-    ["log", "--all", "--diff-filter=D", "--name-only", "--format=", "--", "skills/*/SKILL.md"],
+    ["log", "--all", "--no-renames", "--diff-filter=D", "--name-only", "--format=", "--", "skills/*/SKILL.md"],
     { cwd: ROOT },
   );
   const workingTreeDeletions = runCommand(
     "git",
-    ["diff", "HEAD", "--diff-filter=D", "--name-only", "--", "skills/*/SKILL.md"],
+    ["diff", "HEAD", "--no-renames", "--diff-filter=D", "--name-only", "--", "skills/*/SKILL.md"],
     { cwd: ROOT },
   );
   const everDeletedSkillNames = [
