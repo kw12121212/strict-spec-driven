@@ -412,7 +412,7 @@ Projected from `.strict-spec-driven/specs/INDEX.yaml` and the main specs it refe
 | --- | --- | --- |
 | [Architecture Document Domain Behavior](.strict-spec-driven/specs/architecture/domain-behavior.yaml) | `architecture-domain-behavior` | 7 |
 | [CLI Foundation](.strict-spec-driven/specs/cli/foundation.yaml) | `cli-foundation` | 230 |
-| [Strict YAML Artifact Schemas](.strict-spec-driven/specs/contracts/yaml-artifacts.yaml) | `contracts-yaml-artifacts` | 125 |
+| [Strict YAML Artifact Schemas](.strict-spec-driven/specs/contracts/yaml-artifacts.yaml) | `contracts-yaml-artifacts` | 126 |
 | [Design System Document Domain Behavior](.strict-spec-driven/specs/design/domain-behavior.yaml) | `design-domain-behavior` | 8 |
 | [DSH Strict Plugin Built-in Tooling Behavior](.strict-spec-driven/specs/dsh-plugin-tooling/behavior.yaml) | `dsh-plugin-tooling-behavior` | 5 |
 | [DSH Strict Document Viewer Behavior](.strict-spec-driven/specs/dsh-viewer/behavior.yaml) | `dsh-viewer-behavior` | 33 |
@@ -422,6 +422,7 @@ Projected from `.strict-spec-driven/specs/INDEX.yaml` and the main specs it refe
 | [Roadmap Domain Behavior](.strict-spec-driven/specs/roadmap/domain-behavior.yaml) | `roadmap-domain-behavior` | 29 |
 | [SOP Domain Behavior](.strict-spec-driven/specs/sop/domain-behavior.yaml) | `sop-domain-behavior` | 6 |
 | [Testing Coverage Gate](.strict-spec-driven/specs/testing/coverage-gate.yaml) | `testing-coverage-gate` | 4 |
+| [ZCode Strict Document Viewer Behavior](.strict-spec-driven/specs/zcode-viewer/behavior.yaml) | `zcode-viewer-behavior` | 14 |
 
 ## Technical Standards
 
@@ -503,6 +504,8 @@ Projected from `.strict-spec-driven/tech/`. MUST rules are binding; SHOULD rules
 - **MUST** `blocking-gate-commands-run-as-recorded` — A command recorded as a blocking workflow gate — in the workflow config, in a technical standard, or in repository agent instructions — MUST succeed when run exactly as recorded on an ordinary developer machine, with no environment variable, flag, or resource override the recorded form omits. When the command needs a runtime resource beyond a default, the command or its script MUST supply it rather than relying on the caller to discover it.
 - **MUST** `manual-checks-record-observed-evidence` — A change whose acceptance needs a manual check against an external host must record each leg's observed evidence — what ran, what was observed, and which legs did not run with the reason — inside the change's own artifacts, so review verifies recorded evidence rather than trusting task completion status.
 - **MUST** `workflow-job-if-uses-available-contexts` — A change that ships a GitHub Actions workflow MUST keep every job-level if condition within the contexts GitHub offers there — github, needs, vars, and inputs — reading env and secrets only inside step-level env or through a gate job's needs outputs, and MUST check this statically because a YAML parse proves syntax only: an unavailable context in a job-level if makes GitHub reject the whole workflow file at push time, which no local run observes.
+- **SHOULD** `history-cross-checks-include-working-tree` — A test that cross-checks a hand-maintained list against git history SHOULD also count the changes the working tree carries against HEAD, so the change that edits the list is checked before it is committed rather than only after.
+- **SHOULD** `skill-family-size-pinned-once` — The bundled skill count SHOULD be pinned in exactly one deliberate assertion; every other suite derives the expected skill family from skills/marketplace.json instead of carrying its own fixed count or lower bound.
 
 ### [Workflow Scope Discipline](.strict-spec-driven/tech/workflow-scope-discipline.yaml) (`workflow-scope-discipline`) — architecture
 
@@ -531,3 +534,10 @@ Projected from `.strict-spec-driven/tech/`. MUST rules are binding; SHOULD rules
 - **MUST** `schemas-declare-contracts-in-the-enforced-dialect` — A registered strict YAML artifact schema MUST express its validation contract in the dialect the shared validator executes, so every rule the schema declares is actually checked; a validation path MUST NOT be described as validating a candidate against a declared contract when the schema behind it carries keywords the validator does not interpret.
 - **MUST** `contract-first-families-declare-no-unshipped-operation` — A repository-owned artifact family whose registered schema ships in a change that ships no command writing it MUST declare every mutation operation as not-applicable, MUST name no CLI owner and no direct-write path, and MUST record a reference side effect naming the later change that will flip the operations a command comes to own.
 - **MUST** `named-removal-prunes-the-container-it-empties` — A named-entry removal MUST also remove any grouping container the removal leaves empty — a keyed map, a nested flow, a category or area subdirectory, or a whole index whose contract requires at least one member — so the store after a removal is a state the family's own schema still accepts and a later write does not have to repair.
+
+### [ZCode Plugin Viewer Conventions](.strict-spec-driven/tech/zcode-plugin-conventions.yaml) (`zcode-plugin-conventions`) — ui
+
+- **MUST** `zcode-plugin-read-only-filesystem` — The ZCode strict document viewer server MUST perform read-only filesystem operations only, MUST never follow symlinks when listing or reading, and MUST confine every document path beneath the resolved workspace .strict-spec-driven/ directory.
+- **MUST** `zcode-panel-mcp-apps-protocol` — The ZCode viewer panel MUST connect through @modelcontextprotocol/ext-apps App with handlers registered before connect(), MUST render workspace text via plain-text DOM nodes only (never innerHTML), MUST follow host theme variables and zh/en locale catalogs, and MUST ship as a self-contained dist/panel.html resource at ui://zcode-strict-spec/panel.html.
+- **MUST** `zcode-renderers-cover-registered-examples` — Every dedicated ZCode viewer renderer MUST map parsed YAML through a DOM-free view-model module sharing one known-keys partition helper and MUST be covered by a suite case rendering the corresponding registered example from examples/strict-spec-driven/.
+- **MUST** `zcode-tracked-bundle-and-manifest-parity` — The ZCode plugin manifest (.zcode-plugin/plugin.json), local marketplace entry (plugins/marketplace.json), and tracked dist/server.js and dist/panel.html bundles MUST stay synchronized with the build script pure output plan and pass stdio JSON-RPC server smoke checks.

@@ -1,0 +1,19 @@
+{
+  "name": "dev-strict-spec-driven-8461a7f4",
+  "plugins": [
+    {
+      "name": "zcode-strict-spec",
+      "source": "./zcode-strict-spec",
+      "version": "0.1.2",
+      "description": "Read-only ZCode panel for strict-spec-driven workspaces (.strict-spec-driven/): 10-family document tree, dedicated views for every strict artifact type, cross-document navigation, and lightweight read-only viewer coordination tools.",
+      "displayName": "Strict Docs",
+      "displayName_i18n": {
+        "zh-CN": "Strict 文档"
+      },
+      "description_i18n": {
+        "zh-CN": "strict-spec-driven 工作区（.strict-spec-driven/）的 ZCode 只读文档面板：10 类严格制品可折叠文档树、24 类专属视图、跨文档跳转、源码高亮切换与轻量只读 Agent 联动。"
+      },
+      "category": "developer-tools"
+    }
+  ]
+}

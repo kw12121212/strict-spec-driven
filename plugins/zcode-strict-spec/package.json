@@ -1,0 +1,30 @@
+{
+  "name": "zcode-strict-spec",
+  "version": "0.1.2",
+  "description": "Read-only ZCode MCP Apps document viewer plugin for strict-spec-driven workspaces (.strict-spec-driven/)",
+  "type": "module",
+  "private": true,
+  "license": "Apache-2.0",
+  "files": [
+    ".zcode-plugin",
+    "dist",
+    "skills",
+    "README.md",
+    "README.zh.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "lint": "tsc --noEmit -p .",
+    "smoke": "node scripts/server-smoke.mjs"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.0",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@types/bun": "^1.4.3",
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^20.19.39",
+    "js-yaml": "4.1.1",
+    "typescript": "^5.9.3"
+  }
+}

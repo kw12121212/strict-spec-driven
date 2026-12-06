@@ -1,0 +1,49 @@
+schema: strict-spec-driven/delta-spec/v1
+schema_version: 1
+artifact_type: delta_spec
+schema_file: templates/strict-spec-driven/schemas/delta-spec.yaml
+target_spec: contracts-yaml-artifacts
+operations:
+  ADDED:
+    strict-review-skill-readiness-gate:
+      strength: MUST
+      statement: The strict-spec-review skill MUST, before it reconstructs the requirement, run a readiness step that runs the strict CLI verify command and routes safe structural and scene-coverage fixes through strict-spec-modify until verify passes without reading implementation files, MUST stop and route back to strict-spec-apply or the human when a task is unfinished or questions.yaml.open is non-empty, and its review checklist MUST treat a delta spec that disagrees with what was built as a MUST FIX finding, resolved by fixing the code when the implementation is wrong, by correcting the delta spec through strict-spec-modify when it is stale and scope is unchanged, or by stopping for a human scope decision through strict-spec-modify when scope would change.
+      scenarios:
+        readiness-stops-on-unfinished-work:
+          - GIVEN: a change with a pending task or a non-empty questions.yaml.open
+          - WHEN: strict-spec-review runs its readiness step
+          - THEN: review stops before reading any implementation file and routes the operator to strict-spec-apply or to a human answer
+        delta-spec-drift-is-must-fix:
+          - GIVEN: a reviewed change whose delta spec describes behavior different from what was built
+          - WHEN: the review checklist is applied
+          - THEN: review reports a MUST FIX finding naming whether the code, the delta spec, or the change scope must move, and does not recommend archive while it stands
+        readiness-fixes-structural-diagnostics:
+          - GIVEN: a completed change whose strict verify run reports a safe structural diagnostic
+          - WHEN: strict-spec-review runs its readiness step
+          - THEN: the agent routes the fix through strict-spec-modify and reruns verify until it passes before reconstructing the requirement
+  MODIFIED:
+    strict-core-skill-command-contract:
+      strength: MUST
+      statement: 'The system MUST provide strict core lifecycle skill packages for `init`, `propose`, `apply`, `review`, `archive`, `auto`, and `modify` with explicit command mappings that reference the strict bundled CLI subcommands those skills depend on, and MUST NOT package a separate `cancel` skill or a separate `verify` skill: cancelling an active change is performed through the strict CLI cancel command or the confirm-gated cancel_change MCP tool, and pre-review verification is the readiness step of the `review` skill, which runs the strict CLI verify command.'
+      scenarios:
+        core-skills-expose-concrete-strict-commands:
+          - GIVEN: a strict core lifecycle SKILL.md file is reviewed
+          - WHEN: its '## This Skill's Commands' section is inspected
+          - THEN: the command mapping identifies the specific strict bundled CLI command entry or entries the skill uses and is not limited to a generic placeholder command
+        cancel-skill-is-not-packaged:
+          - GIVEN: the repository skill packaging surfaces are reviewed
+          - WHEN: the skills directory and marketplace metadata are inspected
+          - THEN: no strict-spec-cancel skill package or marketplace entry exists
+        verify-skill-is-not-packaged:
+          - GIVEN: the repository skill packaging surfaces are reviewed
+          - WHEN: the skills directory, marketplace metadata, and retired-skills registry are inspected
+          - THEN: no strict-spec-verify skill package or marketplace entry exists and strict-spec-verify is listed in the retired-skills registry
+    strict-core-skill-guidance-contract:
+      strength: MUST
+      statement: The system MUST ensure the strict-spec-apply skill includes a post-task-completion step that automatically detects non-source artifacts generated during task implementation and adds matching entries to .gitignore before suggesting strict-spec-review.
+      scenarios:
+        apply-skill-auto-gitignore:
+          - GIVEN: the strict-spec-apply skill workflow has completed all tasks
+          - WHEN: the post-task-completion step is reached
+          - THEN: the agent checks for non-source artifacts using git status and adds matching entries to .gitignore before suggesting strict-spec-review
+  REMOVED: {}

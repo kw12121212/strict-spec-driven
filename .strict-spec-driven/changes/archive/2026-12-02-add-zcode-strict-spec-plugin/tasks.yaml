@@ -1,0 +1,48 @@
+schema: strict-spec-driven/task-list/v2
+schema_version: 2
+artifact_type: task_list
+schema_file: templates/strict-spec-driven/schemas/task-list.yaml
+change: add-zcode-strict-spec-plugin
+sections:
+  Implementation:
+    scaffold-zcode-plugin-package:
+      text: Create plugins/zcode-strict-spec/package.json, tsconfig.json, .zcode-plugin/plugin.json, LICENSE, skills/strict-spec-viewer/SKILL.md, and install sub-package dependencies cleanly inside plugins/zcode-strict-spec/ without mutating root package.json or bun.lock.
+      status: complete
+    implement-readonly-model-and-loader:
+      text: Implement read-only workspace root resolver, symlink-rejecting confined FsPort, 10-family document discovery with lazy archives and truncation markers, declared labels/status/roadmap/spec facts, task completion counter, YAML 1.2 CORE_SCHEMA loader with located parse errors, and archived-milestone ownership resolver under plugins/zcode-strict-spec/src/model/.
+      status: complete
+    implement-mcp-server:
+      text: Implement the read-only stdio MCP server (plugins/zcode-strict-spec/src/server.ts) exposing workspace_status, workspace_tree, expand_group, read_document, open_viewer, show_in_viewer, get_view, report_view, release_view with _meta.ui metadata and the ui://zcode-strict-spec/panel.html resource.
+      status: complete
+    implement-view-models-and-locales:
+      text: Implement pure DOM-free view-model mappers (documentParts, recordFields, changeParts, deltaParts, roadmapParts, specParts, sceneParts, contextParts, treeRows, yamlHighlight) and zh/en locale catalogs under plugins/zcode-strict-spec/src/view/.
+      status: complete
+    implement-panel-ui-and-renderers:
+      text: Implement the MCP Apps panel (plugins/zcode-strict-spec/src/panel/template.html, renderDocument.ts, panel.ts) using vanilla DOM with zero innerHTML, host theme/locale sync, responsive two-pane tree/document layout, pointer and keyboard navigation, dedicated renderers for all 24 known strict artifact types plus generic/additional-fields and raw YAML source toggle, cross-document links, and Agent viewer sync.
+      status: complete
+    implement-build-marketplace-and-docs:
+      text: Implement scripts/build.ts (exporting pure planBuildOutputs()) and scripts/server-smoke.mjs, build tracked dist/server.js and dist/panel.html, create plugins/marketplace.json, and author bilingual README.md and README.zh.md.
+      status: complete
+    add-zcode-plugin-test-suite:
+      text: Add test/suites/zcode-plugin.ts covering static read-only checks, symlink/path-escape refusal, 10-family discovery, lazy archives, truncation, located parse errors, all registered examples/strict-spec-driven/ renderers, tree navigation, locale parity, manifest/marketplace/bundle byte-identity parity, and stdio JSON-RPC smoke, and wire it into test/run.ts.
+      status: complete
+  Testing:
+    lint-project-and-plugin:
+      text: Run TypeScript typechecking for repository root and plugins/zcode-strict-spec/.
+      status: complete
+      command: bun run lint && bun run --cwd plugins/zcode-strict-spec lint
+    check-yaml-inventory-and-smoke:
+      text: Run YAML mutation inventory check and ZCode plugin stdio JSON-RPC server smoke check.
+      status: complete
+      command: bun run check:yaml-inventory && node plugins/zcode-strict-spec/scripts/server-smoke.mjs
+    run-complete-regression-gate:
+      text: Run the complete project regression suite with coverage gate.
+      status: complete
+      command: bun scripts/coverage-gate.ts --threshold 78
+  Verification:
+    verify-strict-artifacts-and-non-goals:
+      text: Verify strict-spec-cli verify add-zcode-strict-spec-plugin passes, confirm all non-goals and unchanged_behavior items remain intact, and verify all 14 spec requirements and 4 technical standard rules.
+      status: complete
+testing_gates:
+  validation_task: check-yaml-inventory-and-smoke
+  unit_test_task: run-complete-regression-gate

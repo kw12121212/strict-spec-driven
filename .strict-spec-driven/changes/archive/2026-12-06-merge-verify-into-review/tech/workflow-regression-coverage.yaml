@@ -1,0 +1,33 @@
+schema: strict-spec-driven/delta-tech/v1
+schema_version: 1
+artifact_type: delta_tech
+schema_file: templates/strict-spec-driven/schemas/delta-tech.yaml
+target_standard: workflow-regression-coverage
+operations:
+  ADDED:
+    history-cross-checks-include-working-tree:
+      strength: SHOULD
+      statement: A test that cross-checks a hand-maintained list against git history SHOULD also count the changes the working tree carries against HEAD, so the change that edits the list is checked before it is committed rather than only after.
+      rationale: The workflow runs the complete regression before a change is committed. A cross-check that reads committed history alone fails every in-flight change that legitimately edits the list — retiring a skill failed the retired-skills cross-check until commit — which trains people to distrust or bypass the check.
+      enforcement:
+        method: test
+        detail: test/suites/entrypoint-and-skills.ts unions git log --diff-filter=D with git diff HEAD --diff-filter=D before cross-checking retired-skills.json against packaged skill names.
+      examples:
+        good:
+          - Deriving deleted skill names from both git log --diff-filter=D and git diff HEAD --diff-filter=D.
+        bad:
+          - Deriving deleted skill names from git log alone, so an uncommitted retirement reports the new retired entry as unearned.
+    skill-family-size-pinned-once:
+      strength: SHOULD
+      statement: The bundled skill count SHOULD be pinned in exactly one deliberate assertion; every other suite derives the expected skill family from skills/marketplace.json instead of carrying its own fixed count or lower bound.
+      rationale: A second fixed count or floor in an unrelated suite fails for a reason that suite does not measure whenever a skill is added or retired, and its fix is a number edit that proves nothing.
+      enforcement:
+        method: review
+        detail: Review rejects a new fixed skill count or floor outside the validate-skills count assertion in test/suites/entrypoint-and-skills.ts.
+      examples:
+        good:
+          - Asserting the plugin's bundled skill names equal the marketplace skill names.
+        bad:
+          - Asserting skillNames.length >= 25 in the plugin host suite.
+  MODIFIED: {}
+  REMOVED: {}

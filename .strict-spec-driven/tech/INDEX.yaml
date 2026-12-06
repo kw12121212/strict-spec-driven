@@ -35,3 +35,7 @@ standards:
     title: YAML-First Artifact Authoring
     category: architecture
     path: .strict-spec-driven/tech/yaml-first-artifacts.yaml
+  - id: zcode-plugin-conventions
+    title: ZCode Plugin Viewer Conventions
+    category: ui
+    path: .strict-spec-driven/tech/zcode-plugin-conventions.yaml

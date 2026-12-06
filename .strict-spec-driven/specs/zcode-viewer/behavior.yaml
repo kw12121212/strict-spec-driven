@@ -1,0 +1,132 @@
+schema: strict-spec-driven/main-spec/v1
+schema_version: 1
+artifact_type: main_spec
+schema_file: templates/strict-spec-driven/schemas/main-spec.yaml
+spec:
+  id: zcode-viewer-behavior
+  title: ZCode Strict Document Viewer Behavior
+requirements:
+  zcode-panel-surface-and-workspace-resolution:
+    strength: MUST
+    statement: The plugin MUST register a ZCode MCP Apps panel surface that resolves the target project root honoring an exclusive workspaceRoot userConfig pin, an explicit valid absolute panel root override, or the server startup working directory, and syncs dark/light theme and zh/en locale from the host context.
+    scenarios:
+      exclusive-config-pin:
+        - GIVEN: userConfig.workspaceRoot is configured to a directory without .strict-spec-driven/
+        - WHEN: workspace_status or workspace_tree runs with no explicit panel root override
+        - THEN: only the configured directory is probed and the response reports empty state without falling back to the server cwd
+      host-theme-and-locale:
+        - GIVEN: the panel connects to the ZCode host
+        - WHEN: the host context reports dark theme or zh-CN locale and later changes
+        - THEN: the panel updates its theme tokens and rendered strings to match the host context
+  tree-family-order-and-omission:
+    strength: MUST
+    statement: The document tree MUST present present strict artifact families in the fixed order config, architecture, roadmap, changes, scenes, specs, tech, lessons, sops, and design-system from their canonical locations under .strict-spec-driven/, omitting any family whose canonical locations are absent.
+    scenarios:
+      fixed-family-order:
+        - GIVEN: a workspace contains config.yaml, roadmap/, changes/, scenes/, specs/, tech/, and lessons/
+        - WHEN: workspace_tree loads the workspace
+        - THEN: families appear in exact fixed order and absent families such as sops and design-system are omitted
+  document-labels-and-badges:
+    strength: MUST
+    statement: Non-archived document nodes MUST derive labels from declared artifact fields with filename fallback, show file-type glyphs, loaded group counts, milestone and planned-change declared status badges, and non-archived change task-completion badges, while archived entries MUST label from directory or file names alone without reading file contents.
+    scenarios:
+      declared-labels-and-badges:
+        - GIVEN: a workspace contains non-archived milestones, planned changes, specs, scenes, and an active change with tasks.yaml
+        - WHEN: the tree renders
+        - THEN: nodes display declared titles or ids, milestone and planned-change status badges, and completed-over-total task counts on active change groups
+      archived-labels-unread:
+        - GIVEN: the workspace contains archived changes and archived roadmap files
+        - WHEN: the archived groups are listed
+        - THEN: archived entries are labeled solely from directory or file names without reading archived file contents
+  archive-groups-lazy-collapsed:
+    strength: MUST
+    statement: Archived groups MUST render collapsed by default with entries unread until expanded or navigated into, and expand/collapse choices MUST be remembered per workspace.
+    scenarios:
+      collapsed-until-expanded:
+        - GIVEN: a workspace holds changes/archive and roadmap/archive directories
+        - WHEN: workspace_tree first loads
+        - THEN: both archive groups are collapsed and unread until expand_group or direct navigation expands them
+  tree-pointer-and-keyboard-navigation:
+    strength: MUST
+    statement: Pointer clicks and keyboard navigation (ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Home, End, Enter, Space) MUST move focus, toggle groups including single-file and directory family roots, open documents, and keep the focused row visible; opening a document via cross-document link or show_in_viewer MUST expand collapsed ancestor groups including archives and focus that document row.
+    scenarios:
+      keyboard-and-pointer-navigation:
+        - GIVEN: the document tree renders visible group and document rows
+        - WHEN: the operator clicks a row or presses Arrow keys, Home, End, Enter, or Space
+        - THEN: focus moves row by row, groups toggle cleanly, documents open, and collapsed family roots re-expand on next activation
+  read-only-and-declared-values:
+    strength: MUST
+    statement: The plugin MUST perform read-only filesystem operations only, offer no control that writes or deletes strict workflow files, reject symlinks and path traversals outside .strict-spec-driven/, and display declared field values exactly as written without deriving roadmap status or validation results (except summarizing declared task statuses into completion counts).
+    scenarios:
+      symlink-and-escape-refused:
+        - GIVEN: a read_document request passes a path containing .. traversal or pointing to a symlinked file
+        - WHEN: the server handles the request
+        - THEN: the request is refused with a read error and no file outside .strict-spec-driven/ is accessed
+      declared-values-preserved:
+        - GIVEN: a strict YAML document contains ISO dates, yes/no strings, and declared status fields
+        - WHEN: the document is loaded and rendered
+        - THEN: values are parsed under YAML 1.2 CORE_SCHEMA and displayed exactly as written with no derived roadmap status
+  dedicated-change-and-delta-views:
+    strength: MUST
+    statement: Opening active or archived change_proposal, change_design, task_list, question_list, delta_spec, delta_scene, or delta_tech documents MUST render their dedicated structured layouts showing proposal what/why/scope/unchanged/roadmap link, design approach/decisions/alternatives/risks, task sections with per-task done/pending markers and per-section plus overall completion, separated open/resolved questions with answers, and operation-labeled delta groups reusing main requirement, scene-step, and tech-rule layouts.
+    scenarios:
+      active-and-archived-change-views:
+        - GIVEN: an active or archived change contains proposal, design, tasks, questions, and delta files
+        - WHEN: each document is opened
+        - THEN: each renders its dedicated structured view with declared entries, task completion counts, and operation-labeled delta groups
+  dedicated-roadmap-views-and-navigation:
+    strength: MUST
+    statement: 'Opening roadmap_index, roadmap_milestone, or planned_change documents MUST render their dedicated views: roadmap index ordered by milestone order with declared status, milestone with goal, side-by-side scope in/out, done criteria checklist, intake question cards, and clickable owned planned changes (resolving archived planned changes on demand for archived milestones), and planned change with clickable depends_on targets showing an unresolved marker when not found.'
+    scenarios:
+      roadmap-views-and-cross-links:
+        - GIVEN: a workspace contains roadmap index, milestones, planned changes, and archived roadmap entries
+        - WHEN: the operator opens roadmap documents and selects owned planned changes or depends_on links
+        - THEN: milestones sort by declared order, resolvable targets open and focus in the tree, archived milestones resolve owned archived planned changes, and missing targets display an unresolved marker
+  dedicated-spec-and-scene-views-and-coverage:
+    strength: MUST
+    statement: 'Opening main_spec, spec_index, scene, or scenes_index documents MUST render their dedicated views: main spec with emphasized MUST/SHOULD/MAY badges, scenario GIVEN/WHEN/THEN steps, and stable requirement anchors; spec index and scenes index grouped by area; and scene with actors, preconditions, ordered main flow, and triggered exception flows where step covered_by links open the anchored requirement in its spec, waived steps show no_coverage_reason, uncovered steps are visibly flagged, and missing targets show an unresolved marker.'
+    scenarios:
+      scene-coverage-jumps-to-spec-anchor:
+        - GIVEN: a scene declares steps with covered_by references, a waived no_coverage_reason, an uncovered step, and an unresolved reference
+        - WHEN: the scene renders and the operator activates a resolvable covering requirement link
+        - THEN: the target spec opens scrolled to the matching stable requirement anchor while waived, uncovered, and unresolved states are visibly shown
+  dedicated-project-context-views:
+    strength: MUST
+    statement: Opening workflow_config, architecture, main_tech, tech_index, lesson, lessons_index, sop, sop_category, sops_index, or design_system documents MUST render their dedicated views covering config grouped rules, review evidence command/coverage threshold, and maintenance checks; architecture components, data flows, and decisions; tech standard category and emphasized rule strengths plus tech index; lesson status/obsolete marking and category-grouped lessons index; SOP steps sorted by declared order with roles, exceptions, and success criteria plus SOP category and index; and design system token families, components, and guidance.
+    scenarios:
+      project-context-dedicated-views:
+        - GIVEN: registered examples of workflow_config, architecture, main_tech, tech_index, lesson, lessons_index, sop, sop_category, sops_index, and design_system
+        - WHEN: each document renders through its dedicated view
+        - THEN: all declared sections render accurately without dropping declared fields
+  generic-fallback-additional-fields-and-source-toggle:
+    strength: MUST
+    statement: Documents with unknown or absent artifact_type MUST render through the generic structured view (header scalars, titled mapping sections, sequence lists, multiline paragraphs, collapsible nested structures), dedicated views MUST append any unrecognized top-level fields under an additional-fields section via the same generic view, and every parsed document MUST offer a toggle to view syntax-highlighted raw YAML source.
+    scenarios:
+      additional-fields-and-source-toggle:
+        - GIVEN: a dedicated artifact contains an extra top-level field and an unknown artifact renders generically
+        - WHEN: the document pane renders and the operator switches between structured and source views
+        - THEN: extra top-level fields appear under additional fields, unknown artifacts render generically, and source mode shows the highlighted raw YAML text
+  agent-viewer-tools-and-companion-skill:
+    strength: MUST
+    statement: The MCP server MUST expose read-only agent tools open_viewer, show_in_viewer, and get_view alongside workspace_status, workspace_tree, read_document, and panel-only expand_group, report_view, and release_view with ZCode _meta.ui visibility and surface metadata, accompanied by one minimal strict-spec-viewer skill and zero bundled strict-* workflow skills or CLI binaries.
+    scenarios:
+      agent-tools-and-view-reporting:
+        - GIVEN: the MCP server is running over stdio JSON-RPC
+        - WHEN: tools/list is inspected and open_viewer, show_in_viewer, report_view, and get_view are called
+        - THEN: open_viewer and show_in_viewer return _meta.ui.surface strict-spec-viewer, panel-only tools declare app visibility, get_view returns the last panel report, and skills/ holds only strict-spec-viewer
+  empty-loading-error-and-parse-states:
+    strength: MUST
+    statement: The viewer MUST display explicit loading conditions, an explicit empty state with probed candidates and strict-spec-cli init guidance when .strict-spec-driven/ is absent, a readable rootError without silent fallback on invalid workspace-root overrides, explicit truncation marker rows when a directory listing hits the entry cap, located 1-based line and column YAML parse errors beside raw text without breaking the tree, and readable read/removal errors.
+    scenarios:
+      malformed-yaml-and-empty-workspace:
+        - GIVEN: one workspace has no .strict-spec-driven/ directory and another contains a malformed YAML file and an invalid root override
+        - WHEN: the server and panel handle those inputs
+        - THEN: empty state names strict-spec-cli init, invalid root returns rootError without fallback, and malformed YAML shows 1-based line/column beside raw text
+  local-marketplace-and-self-contained-bundle:
+    strength: MUST
+    statement: The plugin MUST ship a valid .zcode-plugin/plugin.json, a synchronized local development catalog at plugins/marketplace.json, and tracked self-contained dist/server.js and dist/panel.html bundles matching the build output plan byte-for-byte with no external script or stylesheet URLs.
+    scenarios:
+      manifest-marketplace-and-bundle-parity:
+        - GIVEN: the repository checkout contains plugins/zcode-strict-spec/ and plugins/marketplace.json
+        - WHEN: manifest, marketplace, and pure build output plan checks run
+        - THEN: plugin identity, version, relative source, resource URIs, and tracked dist/ bytes match the fresh build output plan

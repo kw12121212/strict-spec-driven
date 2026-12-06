@@ -1,6 +1,6 @@
 ---
 name: strict-spec-review
-description: Review the code quality of a completed strict YAML change through direct repository evidence, changed-file reading, and complete regression evidence.
+description: Review a completed strict YAML change before archive. Opens with the strict verify readiness gate, then reviews code quality through direct repository evidence, changed-file reading, and complete regression evidence.
 metadata:
   skill_id: strict_spec_review
   author: strict-spec-driven
@@ -65,12 +65,13 @@ MUST-strength requirement is a MUST FIX finding that blocks the archive
 recommendation until a test or an explicit human decision resolves it; on any
 other item it is a non-blocking SHOULD FIX.
 
-**Fresh-context reviewer.** When the running harness provides one, hand steps
-3 to 6 to a sub-agent started with a fresh context and briefed with the change
-name and this skill, never with how the change was implemented. It edits no
-file and returns the verdict table, its findings, and any convention candidate;
-the implementing agent resumes at step 7. This is a recommendation, not a
-requirement: otherwise review in the current context under the same stances.
+**Fresh-context reviewer.** When the running harness provides one, once step
+2 passes, hand steps 3 to 6 to a sub-agent started with a fresh context and
+briefed with the change name and this skill, never with how the change was
+implemented. It edits no file and returns the verdict table, its findings, and
+any convention candidate; the implementing agent resumes at step 7. This is a
+recommendation, not a requirement: otherwise review in the current context
+under the same stances.
 
 ## Steps
 
@@ -81,7 +82,15 @@ run `init` from this skill.
 1. **Select the change** — use the change the user named; otherwise `modify`
    without an argument lists the active ones.
 
-2. **Confirm readiness** — `verify <change-name>` must pass first.
+2. **Pass the readiness gate** — run `verify <change-name>`; every diagnostic
+   is a blocker. Route each safe structural fix through `strict-spec-modify`
+   and rerun until it passes, without opening any implementation file. For a
+   scene coverage gap, inspect the scene with `scene-status --scene <scene-id>`
+   and record coverage that is real through the same route; a step needing a
+   requirement nobody wrote stops review as a finding, because a no-coverage
+   reason written to clear the diagnostic is not a safe fix. An unfinished task
+   or a non-empty `questions.yaml.open` is not review work: stop and route back
+   to `strict-spec-apply` or to the human. Done when `verify` passes.
 
 3. **Reconstruct the requirement** — stance one, from the planning artifacts,
    delta specs, delta scenes, and delta tech only. Done when the numbered
@@ -102,7 +111,12 @@ run `init` from this skill.
    maintainability and needless abstraction; user-visible CLI and docs;
    generated artifacts and packaging. A standard's MUST violation is MUST FIX
    and an unjustified SHOULD violation at least SHOULD FIX, unless `design.yaml`
-   justifies the deviation. An unjustified or malformed delta-tech operation
+   justifies the deviation. A delta spec that disagrees with what was built
+   is MUST FIX: fix the code when the implementation is wrong, correct the
+   delta spec through `strict-spec-modify` when it is stale and scope is
+   unchanged, and stop for a human scope decision through `strict-spec-modify`
+   when scope would change. An unjustified or malformed
+   delta-tech operation
    (`schema-show delta-tech`) is MUST FIX. For each delta scene, run
    `scene-status --scene <scene-id>` and judge what `verify` cannot: whether a
    no-coverage reason is a real decision and a covering requirement truly
@@ -161,3 +175,5 @@ run `init` from this skill.
   guidance explaining why it is blocked.
 - Review from repository evidence, never from authorship; focus on real
   issues, not style churn handled elsewhere.
+- A checked task is not proof by itself; the current YAML artifacts and
+  repository state are the source of truth.

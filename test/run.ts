@@ -13,6 +13,7 @@ import { runDshPluginSuite } from "./suites/dsh-plugin.js";
 import { runDshPluginHostSuite } from "./suites/dsh-plugin-host.js";
 import { runDshPluginModelSuite } from "./suites/dsh-plugin-model.js";
 import { runDshPluginComponentSuite } from "./suites/dsh-plugin-components.js";
+import { runZcodePluginSuite } from "./suites/zcode-plugin.js";
 import { runMcpInstallSuite } from "./suites/mcp-install.js";
 import { runMcpServerSuite } from "./suites/mcp-server.js";
 import { runOperationsSuite } from "./suites/operations.js";
@@ -53,6 +54,7 @@ async function main(): Promise<void> {
   await runDshPluginHostSuite(context);
   await runDshPluginModelSuite(context);
   await runDshPluginComponentSuite(context);
+  await runZcodePluginSuite(context);
   await runCoverageGateSuite(context);
 
   printFinalSummary(context);

@@ -1,0 +1,19 @@
+schema: strict-spec-driven/lesson/v1
+schema_version: 1
+artifact_type: lesson
+schema_file: templates/strict-spec-driven/schemas/lesson.yaml
+lesson:
+  id: rebuilding-the-dsh-plugin-never-removes-a-delete-1acf7c
+  title: Rebuilding the dsh plugin never removes a deleted skill's packaged copy
+category: tooling
+status: active
+created_at: '2026-12-05T16:14:58.884Z'
+updated_at: '2026-12-05T16:14:58.884Z'
+context: A change retired skills/strict-spec-verify and rebuilt plugins/dsh-strict-spec with bun run build.
+observation: The plugin build only writes the current skills' bodies into dist/skills and never prunes, so dist/skills/strict-spec-verify/SKILL.md survived the rebuild; the plugin host discovers built-in skills by reading the dist/skills directory, so the retired skill would still have been served, and no suite failed on the stale directory.
+takeaway: When a change deletes or renames a skill package, git rm its directory under plugins/dsh-strict-spec/dist/skills as well, and confirm the dist/skills listing matches skills/marketplace.json; a green suite does not prove the stale copy is gone.
+applies_when: A change deletes or renames a skills/<name> package while plugins/dsh-strict-spec ships a tracked dist/skills copy.
+occurrences:
+  - origin: merge-verify-into-review
+    date: '2026-12-05'
+    evidence: plugins/dsh-strict-spec/scripts/build-client.ts writes with mkdirSync/writeFileSync only; src/host/builtinTooling.ts discovers skills with readdir(skillsDir); ls dist/skills showed 25 entries after a build reporting 24 bundled skill bodies.

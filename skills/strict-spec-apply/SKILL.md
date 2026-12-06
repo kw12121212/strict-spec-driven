@@ -92,7 +92,7 @@ run `init` from this skill.
    source, configuration, or deliberate project output.
 
 7. **Finish** — done when `tasks.yaml` holds no pending task; suggest
-   `strict-spec-verify`.
+   `strict-spec-review`.
 
 ## Rules
 

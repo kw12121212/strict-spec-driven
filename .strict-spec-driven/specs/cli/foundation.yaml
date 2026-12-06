@@ -3324,10 +3324,10 @@ requirements:
         - THEN: no unregistered-subcommand diagnostic is reported for that skill
   cli-auto-skill-keeps-blocking-gate-steps:
     strength: MUST
-    statement: The strict-spec-auto skill MUST keep verification, review, and archive as separate numbered steps labelled Verify, Review, and Archive, declare no more than eight steps in total, and skill packaging validation MUST report a diagnostic naming the skill path and the missing step when any of the three labels is absent.
+    statement: The strict-spec-auto skill MUST keep review and archive as separate numbered steps labelled Review and Archive, open its Review step with the strict verify readiness gate, declare no more than eight steps in total, and skill packaging validation MUST report a diagnostic naming the skill path and the missing step when either label is absent.
     scenarios:
       auto-with-gate-steps-passes:
-        - GIVEN: the bundled strict-spec-auto skill with numbered steps labelled Verify, Review, and Archive
+        - GIVEN: the bundled strict-spec-auto skill with numbered steps labelled Review and Archive
         - WHEN: validate-skills runs
         - THEN: no required-step diagnostic is reported
       auto-missing-a-gate-step-fails:

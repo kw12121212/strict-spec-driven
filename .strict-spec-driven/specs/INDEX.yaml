@@ -39,3 +39,6 @@ specs:
   - id: testing-coverage-gate
     title: Testing Coverage Gate
     path: .strict-spec-driven/specs/testing/coverage-gate.yaml
+  - id: zcode-viewer-behavior
+    title: ZCode Strict Document Viewer Behavior
+    path: .strict-spec-driven/specs/zcode-viewer/behavior.yaml

@@ -1,0 +1,19 @@
+schema: strict-spec-driven/lesson/v1
+schema_version: 1
+artifact_type: lesson
+schema_file: templates/strict-spec-driven/schemas/lesson.yaml
+lesson:
+  id: a-cross-check-against-git-history-fails-every-un-7358d2
+  title: A cross-check against git history fails every uncommitted change that edits the checked list
+category: testing
+status: active
+created_at: '2026-12-05T16:14:59.112Z'
+updated_at: '2026-12-05T16:14:59.112Z'
+context: A change added strict-spec-verify to retired-skills.json and ran the complete regression before committing, as the workflow requires.
+observation: The retired-list cross-check derived deleted skills from git log --diff-filter=D alone, so the uncommitted deletion was invisible and the new retired entry was reported as unearned, failing the suite for a correct change.
+takeaway: A test that cross-checks a hand-maintained list against git history must also read the working tree's changes against HEAD (git diff HEAD --diff-filter=D), or it can only pass after the commit the workflow places after regression.
+applies_when: A test validates a checked-in list against git history while the workflow runs that test before the change is committed.
+occurrences:
+  - origin: merge-verify-into-review
+    date: '2026-12-05'
+    evidence: FAIL every name on the retired list is a skill directory history deleted and the repository does not package (strict-spec-verify) in test/suites/entrypoint-and-skills.ts until git diff HEAD --diff-filter=D was unioned in.

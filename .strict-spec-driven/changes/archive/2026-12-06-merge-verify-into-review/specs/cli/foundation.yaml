@@ -1,0 +1,21 @@
+schema: strict-spec-driven/delta-spec/v1
+schema_version: 1
+artifact_type: delta_spec
+schema_file: templates/strict-spec-driven/schemas/delta-spec.yaml
+target_spec: cli-foundation
+operations:
+  ADDED: {}
+  MODIFIED:
+    cli-auto-skill-keeps-blocking-gate-steps:
+      strength: MUST
+      statement: The strict-spec-auto skill MUST keep review and archive as separate numbered steps labelled Review and Archive, open its Review step with the strict verify readiness gate, declare no more than eight steps in total, and skill packaging validation MUST report a diagnostic naming the skill path and the missing step when either label is absent.
+      scenarios:
+        auto-with-gate-steps-passes:
+          - GIVEN: the bundled strict-spec-auto skill with numbered steps labelled Review and Archive
+          - WHEN: validate-skills runs
+          - THEN: no required-step diagnostic is reported
+        auto-missing-a-gate-step-fails:
+          - GIVEN: a strict-spec-auto skill whose Review step is merged into another step's prose and no longer carries its label
+          - WHEN: validate-skills runs
+          - THEN: the command exits non-zero with a skill.core.required_step.missing diagnostic naming the skill path and Review
+  REMOVED: {}

@@ -140,7 +140,7 @@ strict-spec-cli roadmap-status
 
 ```text
 /strict-spec-apply add-session-model
-/strict-spec-verify add-session-model
+/strict-spec-review add-session-model
 /strict-spec-archive add-session-model
 ```
 

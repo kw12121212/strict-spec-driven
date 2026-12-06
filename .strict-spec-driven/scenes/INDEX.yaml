@@ -26,3 +26,8 @@ areas:
       title: A roadmap-backed change is carried from recommendation to archive
       status: active
       path: .strict-spec-driven/scenes/workflow/roadmap-backed-change-reaches-archive.yaml
+  zcode-viewer:
+    operator-browses-strict-documents-in-zcode:
+      title: An operator browses strict documents in ZCode
+      status: draft
+      path: .strict-spec-driven/scenes/zcode-viewer/operator-browses-strict-documents-in-zcode.yaml

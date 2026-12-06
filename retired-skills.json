@@ -26,6 +26,7 @@
     "strict-spec-resync-code-mapping",
     "strict-spec-simple-task",
     "strict-spec-sop",
+    "strict-spec-verify",
     "strict-ticket",
     "strict-ticket-archive",
     "strict-ticket-dispatch"

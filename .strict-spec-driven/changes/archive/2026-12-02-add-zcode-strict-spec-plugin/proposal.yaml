@@ -1,0 +1,30 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: add-zcode-strict-spec-plugin
+  status: proposed
+summary:
+  what:
+    - Add a standalone ZCode MCP Apps document viewer plugin at plugins/zcode-strict-spec/ and a local development marketplace catalog at plugins/marketplace.json for read-only browsing of .strict-spec-driven/ workflow artifacts.
+    - Provide dedicated read-only structured views aligned with the DSH viewer plugin across all 10 strict artifact families (config, architecture, roadmap, changes, scenes, specs, tech, lessons, SOPs, design system), cross-document navigation, additional-fields fallback, raw YAML source toggle, located parse errors, empty state, refresh and workspace-root switching, ZCode host theme and zh/en localization, plus lightweight read-only Agent viewer tools (open_viewer, show_in_viewer, get_view) and one companion skill (strict-spec-viewer).
+  why:
+    - Developers using strict-spec-driven in ZCode currently have to open nested raw YAML files across .strict-spec-driven/ directories on nearly every change to inspect roadmap status, change tasks, specs, scenes, technical standards, lessons, SOPs, and design systems, because only the DSH viewer plugin exists today.
+scope:
+  in:
+    - Standalone ZCode plugin package under plugins/zcode-strict-spec/ with .zcode-plugin/plugin.json (mcpServers, ui.surfaces, userConfig.workspaceRoot, skills pointing to companion skill strict-spec-viewer) and tracked self-contained dist/server.js and dist/panel.html bundles.
+    - Read-only MCP stdio server serving workspace_status, workspace_tree, expand_group, read_document, open_viewer, show_in_viewer, get_view, report_view, release_view, and the ui://zcode-strict-spec/panel.html MCP Apps resource, strictly confined to .strict-spec-driven/ without following symlinks or writing files.
+    - Collapsible 10-family document tree with absent-family omission, lazy-loaded collapsed archives, declared-field labels, milestone/planned-change status badges, non-archived change task-completion badges, truncation markers, pointer and keyboard navigation, per-workspace expand state memory, refresh, and explicit workspace-root override.
+    - Dedicated DOM-free view models and vanilla DOM renderers for all 24 known strict artifact types with additional-fields generic append, cross-document navigation (milestone owned planned changes including archived milestone resolution, planned-change depends_on, scene step coverage to anchored spec requirements, index entries), raw YAML highlighted source toggle, located YAML parse errors, and empty/loading/error states.
+    - Local development marketplace catalog at plugins/marketplace.json, bilingual plugin READMEs (README.md and README.zh.md), repository regression suite test/suites/zcode-plugin.ts wired into test/run.ts, and stdio JSON-RPC server smoke script.
+  out:
+    - Bundling the 26 repository strict-* workflow skills or a built-in strict-spec-cli binary into the ZCode plugin.
+    - Editing, creating, or deleting strict YAML files from the viewer panel or MCP tools, or computing derived roadmap statuses or schema validation results.
+    - Porting DSH-specific host commands such as the /goal milestone launcher.
+    - Modifying plugins/dsh-strict-spec/, core src/ CLI commands, templates/, examples/, root skills/, or adding GitHub Actions publication workflows or automated ZCode marketplace installation.
+unchanged_behavior:
+  - plugins/dsh-strict-spec/ sources, built dist/ bundle, specs, tests, and .github/workflows/publish-npm.yml release pipeline remain completely untouched.
+  - Core strict-spec-cli commands under src/, templates/strict-spec-driven/, examples/strict-spec-driven/, and root skills/ remain completely untouched.
+  - Viewing or inspecting any workspace through the ZCode plugin leaves every file in .strict-spec-driven/ unchanged and never mutates YAML artifacts.
+  - Root package.json and root bun.lock remain untouched by the sub-package dependency installation.

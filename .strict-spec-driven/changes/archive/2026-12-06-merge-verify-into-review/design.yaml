@@ -1,0 +1,38 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: merge-verify-into-review
+approach:
+  - Treat strict-spec-verify as a weaker subset of strict-spec-review and move its only unique duty, fixing strict verification diagnostics before review proceeds, into review's readiness step. The strict verify command stays the deterministic gate; only the skill that wrapped it disappears.
+  - 'Keep review independence intact by limiting the readiness step to artifact-level work: run verify, fix structural and scene-coverage diagnostics that are safe without reading the implementation, and stop on an unfinished task or open question instead of completing implementation inside review. When a fresh-context reviewer is used, the implementing agent performs the readiness step before handing off.'
+  - 'Retire the skill the same way earlier consolidations did: delete the package, list it in retired-skills.json so install.sh removes installed copies, and repoint every handoff, expectation, inventory entry, test, document, and plugin dist copy in the same change so validate-skills and the regression suite stay green.'
+decisions:
+  retire-without-alias:
+    decision: Delete strict-spec-verify outright with no redirect skill, and list it in retired-skills.json.
+    rationale: The skill-surface-consolidation milestone rejected alias skills because they reinstate the count being reduced; retired-skills.json already makes upgrades remove the stale slash command.
+  readiness-step-fixes-structural-only:
+    decision: Review's readiness step routes safe verify fixes and real scene coverage through strict-spec-modify, raises a step needing an unwritten requirement as a stopping finding, and stops and routes back to strict-spec-apply or the human on an unfinished task or a non-empty questions.yaml.open.
+    rationale: Completing tasks or answering questions requires reading and writing implementation, which would violate stance one's rule that no implementation file is read before the acceptance items are written; routing artifact fixes through strict-spec-modify keeps review within the CLI-only authoring protocol without making review itself a change-artifact writer.
+  delta-spec-drift-is-must-fix:
+    decision: 'A delta spec that disagrees with what was built is a MUST FIX finding: fix the code when the implementation is wrong, correct the delta spec through strict-spec-modify when it is stale and scope is unchanged, and stop for a human scope decision through strict-spec-modify when scope would change.'
+    rationale: The config rule says delta specs must reflect what was actually built, and review reads the delta spec as the requirement, so a silent mismatch would otherwise surface only as an ambiguous not-satisfied verdict; strict-spec-apply already routes the same reconciliation through strict-spec-modify.
+  auto-gate-steps-review-archive:
+    decision: strict-spec-auto merges Verify into Review, and the cli-auto-skill-keeps-blocking-gate-steps requirement and AUTO_GATE_STEP_ANCHORS change to require the Review and Archive labels.
+    rationale: The requirement existed to keep blocking gates from dissolving into prose; the verify gate still runs as the first action of the labelled Review step, so the protection survives while auto mirrors the manual flow.
+  no-scene:
+    decision: No delta scene is authored.
+    rationale: This is skill-guidance and packaging work with no new actor flow; the live workflow scene's verify step is covered by strict verify command requirements, which still run unchanged.
+alternatives:
+  - option: Fold only the manual flow and leave strict-spec-auto's separate Verify step.
+    reason: auto and the manual flow would describe different lifecycles, and auto's Verify step already duplicates the guidance review will own.
+  - option: Always treat delta-spec drift as a code defect.
+    reason: It contradicts the config rule that delta specs reflect what was actually built and would force code churn when only the spec is stale.
+  - option: Keep strict-spec-verify as a thin alias that redirects to strict-spec-review.
+    reason: It keeps the bundled skill count at 25 and preserves a duplicate entry point, which is the exact cost this change exists to remove.
+risks:
+  - 'Deleting a skill that other skills hand off to breaks the handoff: validate-skills checks handoff targets, so apply''s finish step and any other reference must be repointed in the same change (lesson: deleting a delegated section removes the step that invoked it).'
+  - Editing bundled skills drifts the dsh plugin's packaged copy unless plugins/dsh-strict-spec is rebuilt and its dist reviewed.
+  - Frontmatter descriptions of review and auto are routing text no content check reads, so they must be updated by hand to mention the verify gate.
+  - Installed copies of strict-spec-verify in external checkouts dangle until the next install.sh run removes them via retired-skills.json.
+  - Removing expectation code may shift measured coverage; the threshold of 78 is kept unless the final measurement forces a change, which must be recorded with its measurement.

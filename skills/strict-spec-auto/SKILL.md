@@ -1,6 +1,6 @@
 ---
 name: strict-spec-auto
-description: Run the strict workflow end to end. Propose, implement, verify, review, and archive a strict YAML change without extra confirmation unless open questions block progress.
+description: Run the strict workflow end to end. Propose, implement, review (opening with the strict verify readiness gate), and archive a strict YAML change without extra confirmation unless open questions block progress.
 metadata:
   skill_id: strict_spec_auto
   author: strict-spec-driven
@@ -47,6 +47,7 @@ stops the run exactly as an inline one would.
 - delta-artifact-authoring: owned by `strict-spec-propose`
 - implementation-order: owned by `strict-spec-apply`
 - gitignore-hygiene: owned by `strict-spec-apply`
+- review-readiness-gate: owned by `strict-spec-review`
 - review-independence: owned by `strict-spec-review`
 - lesson-outcome: owned by `strict-spec-review`
 - archive-tech-sync: owned by `strict-spec-archive`
@@ -117,14 +118,9 @@ run `init` from this skill.
    its `command` has run. Then follow the delegated gitignore-hygiene
    procedure. `next` reports deterministic state, never judgment.
 
-5. **Verify** — run `verify <change-name>` and fix safe blockers until it
-   passes. A scene coverage gap names the command that records the coverage;
-   inspect the scene with `scene-status --scene <scene-id>`, record coverage
-   that is real, and raise a missing requirement as a finding — a no-coverage
-   reason written to clear the diagnostic is not a safe fix.
-
-6. **Review** — follow the delegated review-independence procedure, including
-   its fresh-context reviewer recommendation. The review must produce direct
+5. **Review** — pass the delegated review-readiness-gate procedure first, then
+   follow the delegated review-independence procedure, including its
+   fresh-context reviewer recommendation. The review must produce direct
    code review evidence — every changed implementation and test file read and
    the `strict-spec-review` checklist applied — never a `strict-spec-cli review`
    command or deterministic validation in its place. Fix safe in-scope
@@ -132,11 +128,11 @@ run `init` from this skill.
    an unsafe, ambiguous, or out-of-scope fix, or an unprovable MUST-strength
    item, stops the run before archive. Close with the non-blocking
    uncaptured-convention reflection, reporting each finding with the
-   recommendation you derived rather than an operator choice, for step 7 to
+   recommendation you derived rather than an operator choice, for step 6 to
    apply before archive and never after; and with the delegated lesson-outcome
    procedure.
 
-7. **Archive** — archive only with passing complete regression evidence for the
+6. **Archive** — archive only with passing complete regression evidence for the
    final state. The configured complete project regression command — the
    coverage gate when a coverage contract is declared — is blocking evidence,
    never advisory. A passing Testing task run that exactly matches it counts

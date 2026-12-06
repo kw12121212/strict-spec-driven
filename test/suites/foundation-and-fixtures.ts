@@ -3977,7 +3977,7 @@ context.assert(
 
 const nonWritingSurfaceInventory = cloneYamlMutationInventory();
 const nonWritingFamilies = nonWritingSurfaceInventory.artifact_families as Record<string, Record<string, unknown>>;
-nonWritingFamilies["workflow-config"].direct_write_paths = ["skills/strict-spec-verify/SKILL.md"];
+nonWritingFamilies["workflow-config"].direct_write_paths = ["skills/strict-spec-ship/SKILL.md"];
 const nonWritingSurface = validateYamlMutationInventory({
   rootDir: ROOT,
   inventory: nonWritingSurfaceInventory,

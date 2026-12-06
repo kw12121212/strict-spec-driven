@@ -1,0 +1,122 @@
+schema: strict-spec-driven/delta-scene/v1
+schema_version: 1
+artifact_type: delta_scene
+schema_file: templates/strict-spec-driven/schemas/delta-scene.yaml
+target_scene: operator-browses-strict-documents-in-zcode
+scene:
+  title: An operator browses strict documents in ZCode
+  area: zcode-viewer
+  actors:
+    - name: operator
+      role: A developer using ZCode who reads strict workflow documents in the side panel without editing them.
+    - name: agent
+      role: A ZCode AI assistant that opens, focuses, or queries the operator current document view through read-only MCP viewer tools.
+  preconditions:
+    - The zcode-strict-spec plugin is installed from the local dev marketplace or package directory in ZCode.
+    - The active ZCode workspace (or configured workspaceRoot) contains a .strict-spec-driven/ directory.
+operations:
+  ADDED:
+    main_flow:
+      open-zcode-panel:
+        action: The operator opens the Strict Docs side panel in ZCode, which connects over MCP Apps, resolves the workspace root, syncs ZCode host theme and zh/en locale, and shows a loading condition until the tree is ready.
+        covered_by:
+          - spec_id: zcode-viewer-behavior
+            requirement_id: zcode-panel-surface-and-workspace-resolution
+          - spec_id: zcode-viewer-behavior
+            requirement_id: empty-loading-error-and-parse-states
+      browse-family-tree:
+        action: The operator scans the collapsible document tree showing present strict artifact families in fixed order with absent families omitted, file-type glyphs, loaded group counts, declared labels, milestone and planned-change status badges, and non-archived change task completion badges.
+        covered_by:
+          - spec_id: zcode-viewer-behavior
+            requirement_id: tree-family-order-and-omission
+          - spec_id: zcode-viewer-behavior
+            requirement_id: document-labels-and-badges
+      navigate-and-expand-groups:
+        action: The operator expands and collapses groups (including collapsed archive groups loaded lazily on demand) and opens documents via pointer click or keyboard navigation, with expand state remembered per workspace and focused rows kept visible.
+        covered_by:
+          - spec_id: zcode-viewer-behavior
+            requirement_id: archive-groups-lazy-collapsed
+          - spec_id: zcode-viewer-behavior
+            requirement_id: tree-pointer-and-keyboard-navigation
+      read-change-and-delta-views:
+        action: The operator opens active or archived change proposal, design, tasks, questions, or delta spec/scene/tech documents and reads their dedicated structured views showing declared values only.
+        covered_by:
+          - spec_id: zcode-viewer-behavior
+            requirement_id: dedicated-change-and-delta-views
+          - spec_id: zcode-viewer-behavior
+            requirement_id: read-only-and-declared-values
+      read-roadmap-and-follow-links:
+        action: The operator opens the roadmap index, a milestone (including archived milestones resolving owned archived planned changes), or a planned change, and follows owned planned-change or depends_on links with the tree expanding and focusing the target.
+        covered_by:
+          - spec_id: zcode-viewer-behavior
+            requirement_id: dedicated-roadmap-views-and-navigation
+          - spec_id: zcode-viewer-behavior
+            requirement_id: tree-pointer-and-keyboard-navigation
+      read-spec-and-scene-coverage:
+        action: The operator opens main specs, specs index, scenes, and scenes index, and clicks a scene step covering requirement to jump to that anchored requirement in its spec while waived, uncovered, and unresolved steps remain visibly indicated.
+        covered_by:
+          - spec_id: zcode-viewer-behavior
+            requirement_id: dedicated-spec-and-scene-views-and-coverage
+          - spec_id: zcode-viewer-behavior
+            requirement_id: tree-pointer-and-keyboard-navigation
+      read-project-context-views:
+        action: The operator opens workflow config, architecture, technical standards and tech index, lessons and lessons index, SOPs and SOP categories/index, and design system documents in their dedicated views.
+        covered_by:
+          - spec_id: zcode-viewer-behavior
+            requirement_id: dedicated-project-context-views
+      inspect-generic-additional-and-source:
+        action: The operator inspects unknown artifact types via the generic structured view, reads unrecognized top-level fields appended under additional fields on dedicated views, and toggles between structured view and highlighted raw YAML source view.
+        covered_by:
+          - spec_id: zcode-viewer-behavior
+            requirement_id: generic-fallback-additional-fields-and-source-toggle
+      refresh-or-switch-workspace:
+        action: The operator manually refreshes the workspace tree or switches to another absolute project directory (and can restore default resolution) without mutating any workflow file.
+        covered_by:
+          - spec_id: zcode-viewer-behavior
+            requirement_id: zcode-panel-surface-and-workspace-resolution
+          - spec_id: zcode-viewer-behavior
+            requirement_id: read-only-and-declared-values
+      agent-coordinates-viewer:
+        action: The agent calls open_viewer, show_in_viewer, or get_view guided by the companion strict-spec-viewer skill to open the panel, reveal a document or requirement anchor, or inspect what the operator is currently viewing.
+        covered_by:
+          - spec_id: zcode-viewer-behavior
+            requirement_id: agent-viewer-tools-and-companion-skill
+          - spec_id: zcode-viewer-behavior
+            requirement_id: local-marketplace-and-self-contained-bundle
+    exception_flows:
+      missing-workflow-root:
+        trigger: The resolved workspace has no .strict-spec-driven/ directory.
+        steps:
+          show-empty-state:
+            action: The panel shows an explicit empty state with probed candidates and initialization guidance instead of a tree.
+            covered_by:
+              - spec_id: zcode-viewer-behavior
+                requirement_id: empty-loading-error-and-parse-states
+      invalid-root-override:
+        trigger: The operator enters a relative, malformed, or non-workflow directory path in the workspace switcher.
+        steps:
+          show-root-error:
+            action: The server refuses the invalid override with a readable rootError and never silently falls back to another project.
+            covered_by:
+              - spec_id: zcode-viewer-behavior
+                requirement_id: empty-loading-error-and-parse-states
+      malformed-yaml:
+        trigger: The operator opens a strict document whose YAML cannot be parsed.
+        steps:
+          show-located-parse-error:
+            action: The document pane renders a parse error naming the 1-based line and column beside the raw YAML text while the tree stays usable.
+            covered_by:
+              - spec_id: zcode-viewer-behavior
+                requirement_id: empty-loading-error-and-parse-states
+      truncated-or-blocked-fs:
+        trigger: A directory exceeds the listing cap or a requested path traverses outside .strict-spec-driven/ or points through a symlink.
+        steps:
+          mark-truncation-or-refuse:
+            action: A capped listing appends an explicit truncation marker row, and symlink or path-escape requests are refused read-only without reading outside .strict-spec-driven/.
+            covered_by:
+              - spec_id: zcode-viewer-behavior
+                requirement_id: empty-loading-error-and-parse-states
+              - spec_id: zcode-viewer-behavior
+                requirement_id: read-only-and-declared-values
+  MODIFIED: {}
+  REMOVED: {}
