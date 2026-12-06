@@ -159,15 +159,15 @@ node dist/strict-spec-cli.js generate my-first-change delta-scene --target-scene
 node dist/strict-spec-cli.js apply my-first-change
 ```
 
-### 3. 验证变更
+### 3. 审查变更
 
-所有任务完成后，运行验证：
+所有任务完成后，运行审查：
 
 ```
-/strict-spec-verify my-first-change
+/strict-spec-review my-first-change
 ```
 
-验证检查：
+审查以一道准备门禁开始：运行 `strict-spec-cli verify`，并修复安全的结构性问题直到通过。验证检查：
 - 所有任务均为 `status: complete`
 - `questions.yaml` 中无开放性问题
 - 所有规划制品通过严格 YAML 模式验证
@@ -175,9 +175,11 @@ node dist/strict-spec-cli.js apply my-first-change
 - 变更触及的场景中，每个流程步骤都指名了覆盖它的需求或明确的免覆盖理由；诊断信息会给出记录覆盖的可运行命令
 - 没有两个活跃变更以冲突的修改方式针对同一需求 ID
 
+未完成的任务或开放性问题会让审查停下，让你回到 `/strict-spec-apply` 或先回答问题。验证通过后，审查先只根据规划制品重建需求、再阅读任何改动文件，为每个验收项给出结论，并要求配置的完整回归命令通过。
+
 ### 4. 归档变更
 
-验证通过后，归档变更以将其增量规范合并到主严格规范中：
+审查无问题后，归档变更以将其增量规范合并到主严格规范中：
 
 ```
 /strict-spec-archive my-first-change
@@ -201,7 +203,7 @@ Ship Skill 读取已归档的变更摘要，构建提交信息，并将 `git pus
 
 ## 自动化端到端生命周期
 
-对于范围已经明确的变更，`/strict-spec-auto` 自动运行完整生命周期——提议、执行、验证、审查、归档：
+对于范围已经明确的变更，`/strict-spec-auto` 自动运行完整生命周期——提议、执行、审查（以验证开始）、归档：
 
 ```
 /strict-spec-auto

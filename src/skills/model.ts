@@ -86,8 +86,9 @@ export type SkillContentExpectation = {
  * The blocking gates strict-spec-auto must keep as their own steps. Each is a point the automatic
  * run must not pass without evidence, so folding one away into another step's prose would let the
  * run reach archive without it; an anchor keeps the gate visible without pinning its wording.
+ * Strict verification is not a separate gate step: it is the readiness gate that opens Review.
  */
-export const AUTO_GATE_STEP_ANCHORS: readonly string[] = ["Verify", "Review", "Archive"];
+export const AUTO_GATE_STEP_ANCHORS: readonly string[] = ["Review", "Archive"];
 
 /**
  * Skills that start a change from a human request. Each must carry the requirement-interrogation
@@ -226,6 +227,10 @@ export const DELEGABLE_OBLIGATIONS: Record<string, DelegableObligation> = {
     element: "the incremental delta-spec and delta-tech authoring procedure",
     anchor: "Generate strict YAML delta specs only when specs change",
   },
+  "review-readiness-gate": {
+    element: "the strict verify readiness gate that opens review",
+    anchor: "Pass the readiness gate",
+  },
   "review-independence": {
     element: "the review-independence contract",
     anchor: "Review Independence",
@@ -306,13 +311,6 @@ export const CORE_STRICT_SKILL_EXPECTATIONS: Record<string, SkillContentExpectat
       modify: `${COMMAND_PREFIX} modify [change-name|archive-dir]`,
       apply: `${COMMAND_PREFIX} apply <change-name>`,
       "scene-status": SCENE_STATUS_COMMAND,
-      verify: `${COMMAND_PREFIX} verify <change-name>`,
-    },
-    requiredHeadings: ["## Steps", "## Rules"],
-  },
-  "strict-spec-verify": {
-    requiredCommands: {
-      modify: `${COMMAND_PREFIX} modify [change-name|archive-dir]`,
       verify: `${COMMAND_PREFIX} verify <change-name>`,
     },
     requiredHeadings: ["## Steps", "## Rules"],

@@ -1053,26 +1053,49 @@ context.assert(
     .every((identifier) => autoSkillContent.includes(identifier)),
   "strict-spec-auto names the roadmap intake fields it carries forward when resuming populated scaffolds",
 );
-// Structural: the review keeps its fix, regression-evidence, and report steps, names the configured
-// regression command field, and never invokes the retired review command.
+// Structural: the review opens with the strict verify readiness gate that replaced the retired
+// strict-spec-verify skill, keeps its fix, regression-evidence, and report steps, names the
+// configured regression command field, and never invokes the retired review command.
 context.assert(
-  ["Fix safe in-scope findings", "Confirm complete regression evidence", "Report"]
+  ["Pass the readiness gate", "Fix safe in-scope findings", "Confirm complete regression evidence", "Report"]
     .every((label) => carriesStepLabel(reviewSkillContent, label))
     && reviewSkillContent.includes("review_evidence.project_regression.command")
     && reviewSkillContent.includes("`strict-spec-cli review`")
     && !reviewSkillContent.includes("strict-spec-cli review <change-name>"),
   "strict-spec-review keeps its fix, regression-evidence, and report steps and never invokes a review command",
 );
+// Identifier-level: the readiness gate precedes stance one, stops on unfinished work by naming the
+// open-question list and the apply skill it routes back to, and the checklist routes delta-spec
+// drift through the modify skill; the surrounding wording is reviewed, not pinned.
+{
+  const reviewStepLabels = reviewSkillContent
+    .split("\n")
+    .map((line) => line.match(/^\s*\d+[a-z]?\.\s+\*\*(.+?)\*\*/)?.[1])
+    .filter((label): label is string => label !== undefined);
+  const readinessIndex = reviewStepLabels.indexOf("Pass the readiness gate");
+  const reconstructIndex = reviewStepLabels.indexOf("Reconstruct the requirement");
+  const readinessStep = normalizedReviewSkillContent.split("**Pass the readiness gate**")[1]?.split("**Reconstruct the requirement**")[0] ?? "";
+  const checklistStep = normalizedReviewSkillContent.split("**Apply the review checklist**")[1]?.split("**Fix safe in-scope findings**")[0] ?? "";
+  context.assert(
+    readinessIndex >= 0 && reconstructIndex === readinessIndex + 1
+      && ["`verify <change-name>`", "`questions.yaml.open`", "`strict-spec-apply`", "`strict-spec-modify`"]
+        .every((identifier) => readinessStep.includes(identifier))
+      && checklistStep.includes("`strict-spec-modify`"),
+    "strict-spec-review opens stance one with the verify readiness gate that routes unfinished work to apply and delta-spec drift through modify",
+    `readiness step ${readinessIndex}, reconstruct step ${reconstructIndex}`,
+  );
+}
 // Identifier-level: apply keeps the two steps other skills delegate to, records out-of-order work
 // through the tasks generator with its positional anchors, and runs gitignore hygiene before the
-// verify handoff.
+// review handoff.
 context.assert(
   ["Implement tasks in order", "Gitignore hygiene"].every((label) => carriesStepLabel(applySkillContent, label))
     && applySkillContent.includes("generate: strict-spec-cli generate <change-name> tasks --<named-args>")
-    && ["`--before`", "`--after`", "`.gitignore`", "`strict-spec-verify`"]
+    && ["`--before`", "`--after`", "`.gitignore`", "`strict-spec-review`"]
       .every((identifier) => normalizedApplySkillContent.includes(identifier))
-    && normalizedApplySkillContent.indexOf("`.gitignore`") < normalizedApplySkillContent.lastIndexOf("`strict-spec-verify`"),
-  "strict-spec-apply keeps its delegated steps, task-order adjustment identifiers, and gitignore hygiene before verify",
+    && normalizedApplySkillContent.indexOf("`.gitignore`") < normalizedApplySkillContent.lastIndexOf("`strict-spec-review`")
+    && !normalizedApplySkillContent.includes("`strict-spec-verify`"),
+  "strict-spec-apply keeps its delegated steps, task-order adjustment identifiers, and gitignore hygiene before the review handoff",
 );
   // Every mutation-capable skill, propose and modify included, reaches schema and sample lookup
   // through the yaml-authoring-protocol pointer its authoring section names, checked by
@@ -1126,13 +1149,26 @@ context.assert(
     "strict-spec-propose reports the milestone's own blockers instead of selecting or overriding",
   );
   // strict-spec-auto's guidance is verified by review; what the suite pins is structure: each
-  // blocking gate stays its own numbered step and no step calls the retired review command.
+  // blocking gate stays its own numbered step, strict verification is reached through the review
+  // readiness gate rather than a separate Verify step, and no step calls the retired review command.
   context.assert(
-    ["Verify", "Review", "Archive"].every((label) =>
+    ["Review", "Archive"].every((label) =>
       new RegExp(`^\\s*\\d+\\.\\s+\\*\\*${label}\\*\\*`, "m").test(autoSkillContent))
+      && !/^\s*\d+\.\s+\*\*Verify\*\*/m.test(autoSkillContent)
+      && autoSkillContent.includes("- review-readiness-gate: owned by `strict-spec-review`")
       && !autoSkillContent.includes("strict-spec-cli review <change-name>"),
-    "strict-spec-auto keeps Verify, Review, and Archive as gate steps and never calls a review command",
+    "strict-spec-auto keeps Review and Archive as gate steps, delegates the verify readiness gate to review, and never calls a review command",
   );
+  // Structural: the gate-step requirement also caps the orchestrating skill at eight numbered steps.
+  {
+    const autoStepsSection = autoSkillContent.split("\n## Steps\n")[1]?.split(/^## /m)[0] ?? "";
+    const autoStepCount = autoStepsSection.split("\n").filter((line) => /^\d+\.\s+\*\*/.test(line)).length;
+    context.assert(
+      autoStepCount > 0 && autoStepCount <= 8,
+      "strict-spec-auto declares no more than eight numbered steps",
+      `steps: ${autoStepCount}`,
+    );
+  }
   context.assert(
     // Structural: the reflection is its own step labelled non-blocking, it names the standards
     // directory it compares against and the archive skill whose checkpoint applies its
@@ -3004,9 +3040,10 @@ try {
     "check-workflow-state: strict-spec-cli check-workflow-state",
     "command: strict-spec-cli <command>",
   ]);
-  fixtureSkill("strict-spec-verify", [
+  fixtureSkill("strict-spec-review", [
     "check-workflow-state: strict-spec-cli verify <change-name>",
     "modify: strict-spec-cli modify [change-name|archive-dir]",
+    "scene-status: strict-spec-cli scene-status [--area <area>] [--scene <scene-id>]",
     "verify: strict-spec-cli verify <change-name>",
   ]);
   const shipAndPrecheckResult = skillValidationModule.validateStrictSkillPackaging(shipAndPrecheckRoot);
@@ -3031,7 +3068,7 @@ try {
     shipAndPrecheckResult.diagnostics.some(
       (diagnostic) =>
         diagnostic.code === "skill.strict_workflow.check_command.invalid"
-        && diagnostic.path === "skills/strict-spec-verify/SKILL.md#commands.check-workflow-state"
+        && diagnostic.path === "skills/strict-spec-review/SKILL.md#commands.check-workflow-state"
         && diagnostic.expected === "strict-spec-cli check-workflow-state",
     ),
     "a non-init skill mapping check-workflow-state to another command reports an invalid check command diagnostic",
@@ -3449,7 +3486,7 @@ const PINNED_MUTATION_CAPABLE_SKILLS = [
   "strict-tech-edit",
   "strict-tech-sync",
 ];
-const PINNED_READ_ONLY_SKILLS = ["strict-spec-ship", "strict-spec-verify"];
+const PINNED_READ_ONLY_SKILLS = ["strict-spec-ship"];
 
 const classifiedMutationCapable: string[] = [];
 const classifiedReadOnly: string[] = [];
@@ -3476,14 +3513,30 @@ context.assert(
 // The packaged surface is pinned here rather than asserted in a change record, so a skill added or
 // restored later fails a test instead of quietly moving the count. It went from 24 to 25 when the
 // standalone scene-editing package landed; the plugin-release skill went 25→26→25 when it
-// moved from the bundled set to the operator's personal dsh user root.
+// moved from the bundled set to the operator's personal dsh user root; it went 25→24 when
+// strict-spec-verify was retired into strict-spec-review's readiness gate.
 context.assert(
-  packageValidation.summary.skillCount === 25
-    && packageValidation.summary.marketplaceCount === 25
+  packageValidation.summary.skillCount === 24
+    && packageValidation.summary.marketplaceCount === 24
     && packageValidation.summary.diagnosticsCount === 0,
-  "validate-skills reports 25 bundled skills with marketplace parity and no diagnostics",
+  "validate-skills reports 24 bundled skills with marketplace parity and no diagnostics",
   `skillCount: ${packageValidation.summary.skillCount}, marketplaceCount: ${packageValidation.summary.marketplaceCount}, diagnosticsCount: ${packageValidation.summary.diagnosticsCount}`,
 );
+// strict-spec-verify was folded into strict-spec-review's readiness gate: the package and its
+// marketplace entry are gone, and the installer's retirement list names it so an upgrade removes
+// an installed copy instead of leaving a dangling slash command.
+{
+  const retiredVerifyMarketplace = JSON.parse(readFileSync(path.join(ROOT, "skills", "marketplace.json"), "utf8")) as {
+    skills: Array<{ name: string }>;
+  };
+  const retiredVerifyList = JSON.parse(readFileSync(path.join(ROOT, "retired-skills.json"), "utf8")) as { retired: string[] };
+  context.assert(
+    !existsSync(path.join(ROOT, "skills", "strict-spec-verify"))
+      && !retiredVerifyMarketplace.skills.some((entry) => entry.name === "strict-spec-verify")
+      && retiredVerifyList.retired.includes("strict-spec-verify"),
+    "strict-spec-verify is absent from skills/ and marketplace.json and listed in retired-skills.json",
+  );
+}
 
 // The budget is per skill rather than a repository-wide total. A single total couples every
 // skill's headroom to every other skill's growth: with 5058 lines measured against a 5700-line cap,
@@ -4546,7 +4599,7 @@ context.assert(
 );
 const unmodifiedRun = validateSkillsOverPackage("strict-spec-auto", autoSkillText);
 // Each blocking gate must stay its own labelled step: relabelling one fails, the others still pass.
-for (const gate of ["Verify", "Review", "Archive"]) {
+for (const gate of ["Review", "Archive"]) {
   const gateless = validateSkillsOverPackage("strict-spec-auto", autoSkillText.replace(`**${gate}**`, "**Proceed**"));
   context.assert(
     gateless.status !== 0
@@ -5352,8 +5405,10 @@ const writeRetiredListRoot = (retired: unknown, packaged: string[]): string => {
 }
 
 // The list is maintained by hand, so it is cross-checked against a source that does not depend on
-// it: the skill directories git history has deleted. Both directions are checked, because a list
-// that names a package history never deleted is as broken as one that forgets a deletion.
+// it: the skill directories git history has deleted, together with the deletions the working tree
+// carries against HEAD, so a retirement is checked before the change that makes it is committed.
+// Both directions are checked, because a list that names a package history never deleted is as
+// broken as one that forgets a deletion.
 type RetiredListCrossCheck = { missing: string[]; unearned: string[] };
 const crossCheckRetiredList = (
   retiredNames: Iterable<string>,
@@ -5375,9 +5430,14 @@ const crossCheckRetiredList = (
     ["log", "--all", "--diff-filter=D", "--name-only", "--format=", "--", "skills/*/SKILL.md"],
     { cwd: ROOT },
   );
+  const workingTreeDeletions = runCommand(
+    "git",
+    ["diff", "HEAD", "--diff-filter=D", "--name-only", "--", "skills/*/SKILL.md"],
+    { cwd: ROOT },
+  );
   const everDeletedSkillNames = [
     ...new Set(
-      deletedSkillLog.stdout
+      `${deletedSkillLog.stdout}\n${workingTreeDeletions.stdout}`
         .split("\n")
         .map((line) => line.trim())
         .filter((line) => line.startsWith("skills/") && line.endsWith("/SKILL.md"))
@@ -5388,7 +5448,8 @@ const crossCheckRetiredList = (
   const retiredSkillNames = packageNames.readRetiredSkillNames(ROOT).names;
 
   context.assert(
-    deletedSkillLog.status === 0 && everDeletedSkillNames.length > 0 && retiredSkillNames.length > 0,
+    deletedSkillLog.status === 0 && workingTreeDeletions.status === 0
+      && everDeletedSkillNames.length > 0 && retiredSkillNames.length > 0,
     "git history and the retired list both produced names, so the cross-check below is not vacuous",
     `git status ${deletedSkillLog.status}; ${everDeletedSkillNames.length} deleted; ${retiredSkillNames.length} retired`,
   );

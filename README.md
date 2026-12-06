@@ -4,7 +4,7 @@ English | [中文](README.zh.md)
 
 **Documentation:** [Quick Start](QUICKSTART.md) · [Architecture](ARCHITECTURE.md) · [Architecture Quickstart](ARCHITECTURE_QUICKSTART.md) · [UI Design Quickstart](DESIGN_QUICKSTART.md) · [Roadmap Quick Start](ROADMAP_QUICKSTART.md) · [Roadmap Guide](ROADMAP_GUIDE.md) · [AGENTS](AGENTS.md)
 
-`strict-spec-driven` is a YAML-first spec-driven development workflow. It provides the spec-driven lifecycle (propose → apply → verify → skill-driven code review → archive) with Agent Skills integration, converting workflow artifacts — specs, changes, roadmap, tasks, questions — into strict YAML schemas enforced by deterministic scripts.
+`strict-spec-driven` is a YAML-first spec-driven development workflow. It provides the spec-driven lifecycle (propose → apply → skill-driven code review opening with verification → archive) with Agent Skills integration, converting workflow artifacts — specs, changes, roadmap, tasks, questions — into strict YAML schemas enforced by deterministic scripts.
 
 `SKILL.md` files remain Markdown because that is the Agent Skills packaging format requirement. What changes is the artifact format those skills generate and consume.
 
@@ -139,8 +139,7 @@ Skills are Agent Skills packages installed via `install.sh`. Invoke them in Clau
 | `/strict-spec-init` | Initialize strict workflow in a project |
 | `/strict-spec-propose` | Propose a new change, standalone or scoped to a named roadmap milestone |
 | `/strict-spec-apply` | Implement tasks in a change |
-| `/strict-spec-verify` | Verify a change is complete |
-| `/strict-spec-review` | Evidence-based code-quality review of a change |
+| `/strict-spec-review` | Verify a change is complete, then review its code quality from evidence |
 | `/strict-spec-archive` | Archive a completed change |
 | `/strict-spec-auto` | End-to-end automated change lifecycle |
 | `/strict-spec-ship` | Ship an archived change via git commit |

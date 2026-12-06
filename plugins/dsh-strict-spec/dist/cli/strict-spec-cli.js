@@ -11875,7 +11875,6 @@ mutation_surfaces:
   read-only-skill-guidance:
     path_patterns:
       - skills/strict-spec-ship/SKILL.md
-      - skills/strict-spec-verify/SKILL.md
     mechanism: agent-guidance
     classification: read-only
     operations:
@@ -11887,7 +11886,6 @@ mutation_surfaces:
       - change-delta-state
       - roadmap-state
     evidence:
-      - skills/strict-spec-verify/SKILL.md
       - skills/strict-spec-ship/SKILL.md
   generated-document-guidance:
     path_patterns:
@@ -34623,7 +34621,7 @@ var STRICT_SKILL_NAME_PREFIX_EXPECTATION = STRICT_SKILL_NAME_PREFIXES.map((prefi
 function hasStrictSkillNamePrefix(name) {
   return STRICT_SKILL_NAME_PREFIXES.some((prefix) => name.startsWith(prefix));
 }
-var AUTO_GATE_STEP_ANCHORS = ["Verify", "Review", "Archive"];
+var AUTO_GATE_STEP_ANCHORS = ["Review", "Archive"];
 var REQUIREMENT_INTERROGATION_SKILLS = [
   "strict-spec-brainstorm",
   "strict-spec-propose",
@@ -34684,6 +34682,10 @@ var DELEGABLE_OBLIGATIONS = {
   "delta-artifact-authoring": {
     element: "the incremental delta-spec and delta-tech authoring procedure",
     anchor: "Generate strict YAML delta specs only when specs change"
+  },
+  "review-readiness-gate": {
+    element: "the strict verify readiness gate that opens review",
+    anchor: "Pass the readiness gate"
   },
   "review-independence": {
     element: "the review-independence contract",
@@ -34760,13 +34762,6 @@ var CORE_STRICT_SKILL_EXPECTATIONS = {
       modify: `${COMMAND_PREFIX} modify [change-name|archive-dir]`,
       apply: `${COMMAND_PREFIX} apply <change-name>`,
       "scene-status": SCENE_STATUS_COMMAND,
-      verify: `${COMMAND_PREFIX} verify <change-name>`
-    },
-    requiredHeadings: ["## Steps", "## Rules"]
-  },
-  "strict-spec-verify": {
-    requiredCommands: {
-      modify: `${COMMAND_PREFIX} modify [change-name|archive-dir]`,
       verify: `${COMMAND_PREFIX} verify <change-name>`
     },
     requiredHeadings: ["## Steps", "## Rules"]

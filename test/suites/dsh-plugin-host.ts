@@ -303,7 +303,16 @@ export async function runDshPluginHostSuite(context: TestContext): Promise<void>
   context.section("dsh plugin host: repository skill sources");
 
   const skillNames = listBundledSkillNames();
-  context.assert(skillNames.length >= 25, "the repository ships a full skill family", `count: ${skillNames.length}`);
+  // The full family is the marketplace's skill list rather than a fixed count, so retiring or adding
+  // a skill moves both together instead of tripping a stale lower bound.
+  const marketplaceSkillNames = (JSON.parse(readFileSync(path.join(REPO_SKILLS_DIR, "marketplace.json"), "utf8")) as {
+    skills: Array<{ name: string }>;
+  }).skills.map((entry) => entry.name).sort();
+  context.assert(
+    skillNames.length > 0 && JSON.stringify([...skillNames].sort()) === JSON.stringify(marketplaceSkillNames),
+    "the repository ships a full skill family",
+    `count: ${skillNames.length}; marketplace: ${marketplaceSkillNames.length}`,
+  );
   const bodies = readBundledSkillBodies();
   context.assert(
     JSON.stringify(skillNames) === JSON.stringify([...bodies.keys()]),

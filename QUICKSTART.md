@@ -160,15 +160,15 @@ You can also check task status from the CLI:
 node dist/strict-spec-cli.js apply my-first-change
 ```
 
-### 3. Verify the change
+### 3. Review the change
 
-Once all tasks are complete, run verification:
+Once all tasks are complete, run the review:
 
 ```
-/strict-spec-verify my-first-change
+/strict-spec-review my-first-change
 ```
 
-Verification checks:
+The review opens with a readiness gate that runs `strict-spec-cli verify` and fixes safe structural issues until it passes. Verification checks:
 - All tasks have `status: complete`
 - No open questions remain in `questions.yaml`
 - All planning artifacts pass strict YAML schema validation
@@ -176,9 +176,11 @@ Verification checks:
 - Every flow step of a scene the change touches names a covering requirement or an explicit no-coverage reason; the diagnostic names the runnable command that records it
 - No two active changes target the same requirement ID with conflicting modifications
 
+An unfinished task or open question stops the review and sends you back to `/strict-spec-apply` or to answering the question. Once verification passes, the review reconstructs the requirement from the planning artifacts before reading any changed file, records a verdict for every acceptance item, and requires the configured complete regression command to pass.
+
 ### 4. Archive the change
 
-After verification passes, archive the change to merge its delta specs into the main strict specs:
+After the review is clean, archive the change to merge its delta specs into the main strict specs:
 
 ```
 /strict-spec-archive my-first-change
@@ -202,7 +204,7 @@ The ship skill reads the archived change summary, constructs a commit message, a
 
 ## Automated End-to-End Lifecycle
 
-For changes where the scope is already clear, `/strict-spec-auto` runs the full lifecycle — propose, apply, verify, review, archive — automatically:
+For changes where the scope is already clear, `/strict-spec-auto` runs the full lifecycle — propose, apply, review (opening with verification), archive — automatically:
 
 ```
 /strict-spec-auto

@@ -26741,7 +26741,6 @@ mutation_surfaces:
   read-only-skill-guidance:
     path_patterns:
       - skills/strict-spec-ship/SKILL.md
-      - skills/strict-spec-verify/SKILL.md
     mechanism: agent-guidance
     classification: read-only
     operations:
@@ -26753,7 +26752,6 @@ mutation_surfaces:
       - change-delta-state
       - roadmap-state
     evidence:
-      - skills/strict-spec-verify/SKILL.md
       - skills/strict-spec-ship/SKILL.md
   generated-document-guidance:
     path_patterns:

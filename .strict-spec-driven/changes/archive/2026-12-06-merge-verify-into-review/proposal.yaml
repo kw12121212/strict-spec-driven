@@ -1,0 +1,38 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: merge-verify-into-review
+  status: proposed
+summary:
+  what:
+    - Fold the strict-spec-verify skill's duties into strict-spec-review and retire strict-spec-verify, so the manual lifecycle runs apply, review, archive instead of apply, verify, review, archive.
+    - Make strict-spec-review's readiness step run strict verification and fix safe structural blockers until it passes, carrying over the scene coverage gap guidance, while an unfinished task or a non-empty questions.yaml.open stops review and routes back to strict-spec-apply or the human.
+    - Add a review checklist item that a delta spec disagreeing with what was built is a MUST FIX finding, resolved by fixing the code when the implementation is wrong, updating the delta spec when it is stale and the change stays in scope, and stopping for strict-spec-modify when scope would change.
+    - Fold strict-spec-auto's Verify step into its Review step, so auto's blocking gate steps are labelled Review and Archive.
+  why:
+    - 'Every check strict-spec-verify performs is already performed by strict-spec-review or by the strict verify command review runs first: task completion and open questions by the CLI, unchanged_behavior by the review checklist, the coverage contract by review''s regression step, and safe fixes by review''s fix step.'
+    - Running both skills back to back costs an extra slash-command hop and repeats the same checks twice, while review's per-item verdicts from an independent stance are strictly stronger evidence than verify's task-evidence pass.
+scope:
+  in:
+    - 'Rewrite skills/strict-spec-review/SKILL.md: readiness step runs and fixes verify, scene-gap guidance, delta-spec drift checklist item, frontmatter description.'
+    - 'Rewrite skills/strict-spec-auto/SKILL.md: merge the Verify step into Review, update the archive-order rule and frontmatter description.'
+    - Change skills/strict-spec-apply/SKILL.md so its finish step hands off to strict-spec-review.
+    - Update src/skills/model.ts (drop the strict-spec-verify expectation, set AUTO_GATE_STEP_ANCHORS to Review and Archive), inventory/yaml-mutation-surfaces.yaml and its embedded copy in src/embedded-templates.ts.
+    - Update README, QUICKSTART, and ROADMAP_QUICKSTART in English and Chinese so they name only skills that exist, and rebuild the dsh plugin dist copy of the skills.
+    - Delta specs for contracts/yaml-artifacts, cli/foundation, and testing/coverage-gate carrying the requirement changes.
+    - Delete skills/strict-spec-verify/, add strict-spec-verify to retired-skills.json, and remove it from skills/marketplace.json, taking the bundled skill count from 25 to 24.
+    - Relocate the assertions naming strict-spec-verify in test/suites/entrypoint-and-skills.ts, test/suites/coverage-gate.ts, and test/suites/foundation-and-fixtures.ts, let the retired-list cross-check count uncommitted working-tree skill deletions, and replace the fixed skill-count floor in test/suites/dsh-plugin-host.ts with marketplace parity.
+    - Register a review-readiness-gate delegable obligation in src/skills/model.ts so strict-spec-auto delegates the verify readiness gate to strict-spec-review instead of restating it.
+  out:
+    - Any change to the strict-spec-cli verify command, its arguments, diagnostics, or exit codes.
+    - An alias or redirect skill preserving the /strict-spec-verify slash command.
+    - Changes to the ready or archive command gates, the coverage threshold, or the review independence stances.
+    - A delta scene; this is skill-guidance work with no new actor flow.
+unchanged_behavior:
+  - strict-spec-cli verify keeps every check and diagnostic it reports today, and ready and archive still require it to pass.
+  - strict-spec-review still reconstructs the requirement before reading any implementation file, records a verdict per acceptance item, and offers the fresh-context reviewer.
+  - The complete project regression command remains blocking review evidence with the coverage threshold of 78.
+  - The live workflow scene roadmap-backed-change-reaches-archive keeps its verify step covered by the strict verify command requirements.
+  - strict-spec-auto still stops only at requirement interrogation and open questions, declares no more than eight steps, and keeps Review and Archive as separate labelled steps.

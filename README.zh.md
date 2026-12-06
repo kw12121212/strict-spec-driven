@@ -4,7 +4,7 @@
 
 **文档：** [快速入门](QUICKSTART.zh.md) · [架构文档](ARCHITECTURE.md) · [架构文档快速入门](ARCHITECTURE_QUICKSTART.zh.md) · [UI 设计系统快速入门](DESIGN_QUICKSTART.zh.md) · [路线图快速入门](ROADMAP_QUICKSTART.zh.md) · [路线图指南](ROADMAP_GUIDE.zh.md) · [AGENTS](AGENTS.md)
 
-`strict-spec-driven` 是一个 YAML 优先的规范驱动开发工作流。它提供规范驱动生命周期（提议 → 执行 → 验证 → Skill 驱动代码审查 → 归档）和 Agent Skills 集成，将工作流制品——规范、变更、路线图、任务、问题——转换为严格 YAML 模式，由确定性脚本强制执行。
+`strict-spec-driven` 是一个 YAML 优先的规范驱动开发工作流。它提供规范驱动生命周期（提议 → 执行 → 以验证开始的 Skill 驱动代码审查 → 归档）和 Agent Skills 集成，将工作流制品——规范、变更、路线图、任务、问题——转换为严格 YAML 模式，由确定性脚本强制执行。
 
 `SKILL.md` 文件保留为 Markdown，因为这是 Agent Skills 打包格式的要求。变化的是这些 Skills 生成和消费的制品格式。
 
@@ -130,8 +130,7 @@ Skills 是通过 `install.sh` 安装的 Agent Skills 包。在 Claude Code 中�
 | `/strict-spec-init` | 在项目中初始化严格工作流 |
 | `/strict-spec-propose` | 提议新变更，可独立提出，也可限定到指名的路线图里程碑 |
 | `/strict-spec-apply` | 实现变更中的任务 |
-| `/strict-spec-verify` | 验证变更是否完成 |
-| `/strict-spec-review` | 基于证据对变更进行代码质量审查 |
+| `/strict-spec-review` | 先验证变更是否完成，再基于证据审查代码质量 |
 | `/strict-spec-archive` | 归档已完成的变更 |
 | `/strict-spec-auto` | 端到端自动化变更生命周期 |
 | `/strict-spec-ship` | 通过 git 提交发布已归档的变更 |

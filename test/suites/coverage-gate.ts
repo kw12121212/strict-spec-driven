@@ -304,12 +304,10 @@ export async function runCoverageGateSuite(context: TestContext): Promise<void> 
   }
 
   const reviewSkillText = readFileSync(path.join(ROOT, "skills", "strict-spec-review", "SKILL.md"), "utf8");
-  const verifySkillText = readFileSync(path.join(ROOT, "skills", "strict-spec-verify", "SKILL.md"), "utf8");
   const autoSkillText = readFileSync(path.join(ROOT, "skills", "strict-spec-auto", "SKILL.md"), "utf8");
   const initSkillText = readFileSync(path.join(ROOT, "skills", "strict-spec-init", "SKILL.md"), "utf8");
   for (const [skillName, text] of [
     ["strict-spec-review", reviewSkillText],
-    ["strict-spec-verify", verifySkillText],
     ["strict-spec-auto", autoSkillText],
   ] as const) {
     context.assert(

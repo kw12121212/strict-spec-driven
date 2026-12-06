@@ -1,0 +1,63 @@
+schema: strict-spec-driven/task-list/v2
+schema_version: 2
+artifact_type: task_list
+schema_file: templates/strict-spec-driven/schemas/task-list.yaml
+change: merge-verify-into-review
+sections:
+  Implementation:
+    rewrite-review-skill:
+      text: 'Rewrite skills/strict-spec-review/SKILL.md: the readiness step runs strict verify and fixes safe structural and scene-coverage diagnostics until it passes, stops and routes to strict-spec-apply or the human on an unfinished task or non-empty questions.yaml.open, adds the delta-spec drift MUST FIX checklist item with its per-side resolution, and updates the frontmatter description to name the verify gate.'
+      status: complete
+    rewrite-auto-skill:
+      text: 'Rewrite skills/strict-spec-auto/SKILL.md: merge the Verify step into the Review step as its readiness gate, renumber the steps, keep Review and Archive labelled, update the archive-order rule, and update the frontmatter description.'
+      status: complete
+    repoint-apply-handoff:
+      text: Change the finish step of skills/strict-spec-apply/SKILL.md to suggest strict-spec-review after the gitignore-hygiene step.
+      status: complete
+    retire-verify-skill:
+      text: Delete skills/strict-spec-verify/, add strict-spec-verify to retired-skills.json, and remove its entry from skills/marketplace.json.
+      status: complete
+    update-skill-model:
+      text: In src/skills/model.ts drop the strict-spec-verify expectation, set AUTO_GATE_STEP_ANCHORS to Review and Archive, and register the review-readiness-gate delegable obligation anchored on strict-spec-review's 'Pass the readiness gate' step so strict-spec-auto delegates it, keeping every other expectation unchanged.
+      status: complete
+    update-mutation-inventory:
+      text: Remove skills/strict-spec-verify/SKILL.md from the read-only-skill-guidance entry's path_patterns and evidence in inventory/yaml-mutation-surfaces.yaml, and regenerate src/embedded-templates.ts.
+      status: complete
+    relocate-test-assertions:
+      text: 'Relocate assertions naming strict-spec-verify in test/suites/entrypoint-and-skills.ts, test/suites/coverage-gate.ts, and test/suites/foundation-and-fixtures.ts to strict-spec-review or the new expectations, adding assertions that strict-spec-verify is absent from skills/ and marketplace.json and present in retired-skills.json, and that auto''s gate anchors are Review and Archive, without weakening any assertion to make it pass. Discovered during regression: the retired-list cross-check also counts skill deletions the working tree carries against HEAD so an uncommitted retirement is checked, and test/suites/dsh-plugin-host.ts compares the bundled skill family with the marketplace list instead of a fixed lower bound of 25.'
+      status: complete
+    update-docs:
+      text: Update README, QUICKSTART, and ROADMAP_QUICKSTART in English and Chinese so the lifecycle reads apply, review, archive and no document names strict-spec-verify.
+      status: complete
+    rebuild-plugin-dist:
+      text: Run bun run build at the root and inside plugins/dsh-strict-spec so the packaged dist drops strict-spec-verify and carries the rewritten skills, and review the regenerated plugin dist.
+      status: complete
+  Testing:
+    lint:
+      text: Type-check the sources.
+      status: complete
+      command: bun run lint
+    build-and-validate-skills:
+      text: Build and validate the bundled skills; expect skillCount 24 and zero diagnostics.
+      status: complete
+      command: bun run validate-skills
+    yaml-inventory:
+      text: Check the YAML mutation inventory against the repository.
+      status: complete
+      command: bun run check:yaml-inventory
+    full-regression:
+      text: Run the complete project regression with the coverage gate.
+      status: complete
+      command: bun scripts/coverage-gate.ts --threshold 78
+  Verification:
+    no-stale-verify-skill-references:
+      text: 'Inspect every remaining strict-spec-verify match: each must be retired-skills.json, a historical roadmap or archived change record, this change''s own artifacts, a temporary-directory prefix in tests of the strict verify command, or an absence assertion; any live reference to the retired skill is a defect.'
+      status: complete
+      command: git grep -n strict-spec-verify -- ':!retired-skills.json' ':!.strict-spec-driven/changes/archive' ':!.strict-spec-driven/roadmap/archive'
+    verify-change:
+      text: Run strict verification for the change.
+      status: complete
+      command: strict-spec-cli verify merge-verify-into-review
+testing_gates:
+  validation_task: build-and-validate-skills
+  unit_test_task: full-regression

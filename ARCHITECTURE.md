@@ -412,7 +412,7 @@ Projected from `.strict-spec-driven/specs/INDEX.yaml` and the main specs it refe
 | --- | --- | --- |
 | [Architecture Document Domain Behavior](.strict-spec-driven/specs/architecture/domain-behavior.yaml) | `architecture-domain-behavior` | 7 |
 | [CLI Foundation](.strict-spec-driven/specs/cli/foundation.yaml) | `cli-foundation` | 230 |
-| [Strict YAML Artifact Schemas](.strict-spec-driven/specs/contracts/yaml-artifacts.yaml) | `contracts-yaml-artifacts` | 125 |
+| [Strict YAML Artifact Schemas](.strict-spec-driven/specs/contracts/yaml-artifacts.yaml) | `contracts-yaml-artifacts` | 126 |
 | [Design System Document Domain Behavior](.strict-spec-driven/specs/design/domain-behavior.yaml) | `design-domain-behavior` | 8 |
 | [DSH Strict Plugin Built-in Tooling Behavior](.strict-spec-driven/specs/dsh-plugin-tooling/behavior.yaml) | `dsh-plugin-tooling-behavior` | 5 |
 | [DSH Strict Document Viewer Behavior](.strict-spec-driven/specs/dsh-viewer/behavior.yaml) | `dsh-viewer-behavior` | 33 |
@@ -504,6 +504,8 @@ Projected from `.strict-spec-driven/tech/`. MUST rules are binding; SHOULD rules
 - **MUST** `blocking-gate-commands-run-as-recorded` — A command recorded as a blocking workflow gate — in the workflow config, in a technical standard, or in repository agent instructions — MUST succeed when run exactly as recorded on an ordinary developer machine, with no environment variable, flag, or resource override the recorded form omits. When the command needs a runtime resource beyond a default, the command or its script MUST supply it rather than relying on the caller to discover it.
 - **MUST** `manual-checks-record-observed-evidence` — A change whose acceptance needs a manual check against an external host must record each leg's observed evidence — what ran, what was observed, and which legs did not run with the reason — inside the change's own artifacts, so review verifies recorded evidence rather than trusting task completion status.
 - **MUST** `workflow-job-if-uses-available-contexts` — A change that ships a GitHub Actions workflow MUST keep every job-level if condition within the contexts GitHub offers there — github, needs, vars, and inputs — reading env and secrets only inside step-level env or through a gate job's needs outputs, and MUST check this statically because a YAML parse proves syntax only: an unavailable context in a job-level if makes GitHub reject the whole workflow file at push time, which no local run observes.
+- **SHOULD** `history-cross-checks-include-working-tree` — A test that cross-checks a hand-maintained list against git history SHOULD also count the changes the working tree carries against HEAD, so the change that edits the list is checked before it is committed rather than only after.
+- **SHOULD** `skill-family-size-pinned-once` — The bundled skill count SHOULD be pinned in exactly one deliberate assertion; every other suite derives the expected skill family from skills/marketplace.json instead of carrying its own fixed count or lower bound.
 
 ### [Workflow Scope Discipline](.strict-spec-driven/tech/workflow-scope-discipline.yaml) (`workflow-scope-discipline`) — architecture
 
