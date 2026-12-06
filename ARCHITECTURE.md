@@ -412,7 +412,7 @@ Projected from `.strict-spec-driven/specs/INDEX.yaml` and the main specs it refe
 | --- | --- | --- |
 | [Architecture Document Domain Behavior](.strict-spec-driven/specs/architecture/domain-behavior.yaml) | `architecture-domain-behavior` | 7 |
 | [CLI Foundation](.strict-spec-driven/specs/cli/foundation.yaml) | `cli-foundation` | 230 |
-| [Strict YAML Artifact Schemas](.strict-spec-driven/specs/contracts/yaml-artifacts.yaml) | `contracts-yaml-artifacts` | 126 |
+| [Strict YAML Artifact Schemas](.strict-spec-driven/specs/contracts/yaml-artifacts.yaml) | `contracts-yaml-artifacts` | 127 |
 | [Design System Document Domain Behavior](.strict-spec-driven/specs/design/domain-behavior.yaml) | `design-domain-behavior` | 8 |
 | [DSH Strict Plugin Built-in Tooling Behavior](.strict-spec-driven/specs/dsh-plugin-tooling/behavior.yaml) | `dsh-plugin-tooling-behavior` | 5 |
 | [DSH Strict Document Viewer Behavior](.strict-spec-driven/specs/dsh-viewer/behavior.yaml) | `dsh-viewer-behavior` | 33 |
@@ -483,6 +483,7 @@ Projected from `.strict-spec-driven/tech/`. MUST rules are binding; SHOULD rules
 - **MUST** `skill-validation-is-structural` — validate-skills expectations MUST check skills through structure only — command mappings, section headings, delegation anchors, identifiers, and command strings — and MUST NOT require or forbid a prose phrase.
 - **SHOULD** `skill-procedure-is-stated-once` — A procedure shared by several bundled skills SHOULD be stated in the skill that owns it and reached from the others through a declared delegation, rather than copied.
 - **SHOULD** `skill-line-budget` — Each bundled SKILL.md SHOULD stay within 250 lines; a skill that exceeds it records the judgment guidance that justifies the excess in the change that grows it.
+- **SHOULD** `archive-handoff-routes-through-review` — A bundled skill that hands a completed change to archive SHOULD reach it through strict-spec-review, or a declared review-independence delegation, and then strict-spec-archive, rather than through raw verify and archive command mappings.
 
 ### [TypeScript ESM Baseline](.strict-spec-driven/tech/typescript-esm-baseline.yaml) (`typescript-esm-baseline`) — coding
 
@@ -517,6 +518,7 @@ Projected from `.strict-spec-driven/tech/`. MUST rules are binding; SHOULD rules
 - **SHOULD** `active-change-gates-resolve-against-post-archive-state` — A ready, verify, or archive gate that resolves ids or references during an active change SHOULD resolve them against the state archive will produce — the recorded main artifacts overlaid with that change's own delta artifacts, with added and modified entries present and removed entries absent — rather than against the recorded main artifacts alone.
 - **SHOULD** `delta-scene-coverage-retarget-retires-and-readds` — A change that retargets a scene step's covering requirements SHOULD retire the step (a REMOVED operation with its reason) and re-add its replacement under a new step id, rather than restating the step with a different covered_by list, because delta-scene coverage merges as a set union on archive: a MODIFIED step keeps every previously recorded covering reference, so the old reference survives the restatement and dangles once the requirement it names is retired.
 - **MUST** `delta-tech-modified-restates-the-complete-rule` — A delta-tech MODIFIED operation MUST restate the complete target rule — strength, statement, rationale, and the full enforcement block including detail, together with examples and exceptions when the live rule carries them — because archive replaces the rule wholesale while the main-tech schema makes detail and examples optional, so a partial restatement silently drops every unmentioned field.
+- **SHOULD** `live-artifacts-name-only-shipped-skills` — A change that retires or renames a skill package SHOULD carry a delta for every live main spec requirement, technical-standard rule, and scene step that names it, searching for both the full package name and its short name without the family prefix, so no live artifact still requires a package absent from skills/.
 
 ### [YAML-First Artifact Authoring](.strict-spec-driven/tech/yaml-first-artifacts.yaml) (`yaml-first-artifacts`) — architecture
 

@@ -190,7 +190,7 @@ maintenance:
 
 `--check` 和 `generated-doc-check` 比较的是 `DESIGN.md` 与 `design-system.yaml`。两者都无法发现**制品本身**已经落后于界面代码 —— 比如某个组件被删除，或者色板被重新调整。`design-status` 只能发现已不存在的映射路径。
 
-这种情况请使用 `/strict-spec-design-sync`：它扫描样式表、主题文件与 UI 源码，报告代码与已记录识别体系之间的每一处分歧，在你逐条确认后同步制品，并重新渲染文档。
+这种情况请让 `/strict-spec-design` 以同步模式对照代码：它扫描样式表、主题文件与 UI 源码，报告代码与已记录识别体系之间的每一处分歧，在你逐条确认后同步制品，并重新渲染文档。
 
 ---
 
@@ -210,5 +210,4 @@ maintenance:
 
 | 技能 | 用途 |
 | :--- | :--- |
-| `/strict-spec-design` | 编写或刷新设计系统制品，并渲染 `DESIGN.md` |
-| `/strict-spec-design-sync` | 将制品与已变更的 UI 代码对账同步 |
+| `/strict-spec-design` | 编写或刷新设计系统制品，或与已变更的 UI 代码对账同步，并渲染 `DESIGN.md` |

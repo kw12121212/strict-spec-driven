@@ -1,0 +1,72 @@
+schema: strict-spec-driven/delta-spec/v1
+schema_version: 1
+artifact_type: delta_spec
+schema_file: templates/strict-spec-driven/schemas/delta-spec.yaml
+target_spec: contracts-yaml-artifacts
+operations:
+  ADDED:
+    strict-archive-skill-commit-step:
+      strength: MUST
+      statement: The strict-spec-archive skill MUST map the strict ship command and, after a successful archive, carry a commit step that builds a focused conventional commit message from the structured ship output, stages only files attributable to the archived change, skips the commit with a report when unrelated work in progress makes attribution ambiguous, and presents git push to the operator for explicit confirmation without running it unconfirmed; strict-spec-auto MUST delegate that commit step, commit the archived change, and never push.
+      scenarios:
+        archive-commits-only-the-archived-change:
+          - GIVEN: a change has just been archived and the working tree holds only files attributable to it
+          - WHEN: strict-spec-archive reaches its commit step
+          - THEN: it runs the ship command, commits only those files with a conventional title built from the ship output, and shows git push for confirmation
+        archive-skips-commit-on-ambiguous-attribution:
+          - GIVEN: a change has just been archived and unrelated work in progress makes it ambiguous which files belong to the change
+          - WHEN: strict-spec-archive reaches its commit step
+          - THEN: the archive stands, no commit is made, and the report names the files that blocked the commit
+        auto-commits-without-pushing:
+          - GIVEN: strict-spec-auto has archived a change
+          - WHEN: it follows the delegated archive commit step
+          - THEN: it commits the archived change and reports the git push command without running it
+    strict-artifact-skills-cover-edit-and-sync:
+      strength: MUST
+      statement: The bundled skill set MUST give each live artifact family one skill that covers both intent editing and repository drift synchronization — strict-spec-specs for main specs, strict-spec-tech for technical standards, and strict-spec-design for the design-system artifact — selecting the mode from the request, and MUST NOT ship the retired packages strict-spec-spec-edit, strict-spec-sync-specs, strict-tech-edit, strict-tech-sync, strict-spec-design-sync, or strict-spec-ship, or alias packages for them, while listing each in retired-skills.json.
+      scenarios:
+        merged-skills-replace-retired-pairs:
+          - GIVEN: the bundled skills directory and marketplace metadata are inspected
+          - WHEN: validate-skills runs
+          - THEN: strict-spec-specs, strict-spec-tech, and strict-spec-design exist, none of the six retired names has a package or marketplace entry, and each retired name appears in retired-skills.json
+        merged-skill-selects-mode-from-request:
+          - GIVEN: an operator asks strict-spec-specs to record a stated requirement, or to find drift in a named area
+          - WHEN: the skill chooses its mode
+          - THEN: a stated edit runs edit mode, a drift request runs sync mode, and both still write nothing until the operator approves the exact edit
+  MODIFIED:
+    strict-planning-skill-guidance-contract:
+      strength: MUST
+      statement: The system MUST ensure strict planning and documentation skill packages describe strict YAML workflow artifacts, preserve ownership between brainstorming and live main-spec maintenance, which covers both intent editing and repository synchronization, and route each repository-owned YAML mutation through the applicable artifact-aware CLI operation rather than direct document editing.
+      scenarios:
+        planning-skills-reference-strict-workflow-artifacts:
+          - GIVEN: A strict planning or documentation skill file is reviewed
+          - WHEN: Its prerequisites and workflow instructions are inspected
+          - THEN: The skill describes .strict-spec-driven YAML workflow artifacts rather than legacy or packaging-only placeholder state
+        planning-skills-preserve-semantic-ownership-and-cli-mechanics:
+          - GIVEN: The strict planning and documentation skill prompts are reviewed
+          - WHEN: Their workflow guidance is inspected
+          - THEN: Main-spec intent editing and repository drift synchronization are both owned by strict-spec-specs
+          - THEN: Each skill supplies semantic facts to artifact-aware CLI operations and does not edit YAML document shape directly
+        no-skill-instructs-mapping-upkeep:
+          - GIVEN: any packaged strict skill prompt is reviewed
+          - WHEN: its steps and rules are inspected for file-mapping instructions
+          - THEN: no step instructs an agent to author, repair, audit, or keep in sync a spec or technical-standard file mapping
+    strict-planning-skill-command-contract:
+      strength: MUST
+      statement: The system MUST provide strict planning and documentation skill packages for `brainstorm` and `specs` with explicit command mappings that reference the strict bundled CLI subcommands those skills depend on, and MUST NOT package a `resync-code-mapping` skill, because the spec and technical-standard file mapping fields and their audit commands have been removed and there is no mapping left to repair.
+      scenarios:
+        planning-skills-expose-concrete-strict-commands:
+          - GIVEN: a strict planning or documentation `SKILL.md` file is reviewed
+          - WHEN: its `## This Skill's Commands` section is inspected
+          - THEN: the command mapping identifies the specific strict bundled CLI command entry or entries the skill uses
+          - THEN: the command mapping is not limited to a generic placeholder command
+        no-planning-skill-declares-a-removed-mapping-command:
+          - GIVEN: the packaged strict skill inventory is inspected
+          - WHEN: the planning and documentation skill packages are enumerated and their command mappings are read
+          - THEN: no package named strict-spec-resync-code-mapping is present in the repository, the marketplace manifest, or the skill content expectations
+          - THEN: no skill command mapping declares verify-spec-mappings or verify-tech-mappings
+  REMOVED:
+    strict-ship-skill-guidance-contract:
+      reason: strict-spec-ship is retired; its commit and push hand-off is now the commit step of strict-spec-archive, specified by strict-archive-skill-commit-step.
+    strict-ship-skill-command-contract:
+      reason: strict-spec-ship is retired; strict-spec-archive maps the ship command instead, specified by strict-archive-skill-commit-step.

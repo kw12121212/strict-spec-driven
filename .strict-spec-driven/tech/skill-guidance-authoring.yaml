@@ -52,3 +52,15 @@ rules:
     enforcement:
       method: review
       detail: Review the line count of every SKILL.md a change touches.
+  archive-handoff-routes-through-review:
+    strength: SHOULD
+    statement: A bundled skill that hands a completed change to archive SHOULD reach it through strict-spec-review, or a declared review-independence delegation, and then strict-spec-archive, rather than through raw verify and archive command mappings.
+    rationale: Since merge-verify-into-review, a passing verify no longer means a change was reviewed; strict-spec-maintenance kept a verify-then-archive step and silently archived seeded changes with no direct review.
+    enforcement:
+      method: review
+      detail: Review checks that any skill whose steps lead to archive names strict-spec-review or declares review-independence delegated before the archive handoff.
+    examples:
+      good:
+        - 4. **Review and archive** — follow strict-spec-review, then strict-spec-archive.
+      bad:
+        - 4. **Verify and archive** — run verify until it passes, then archive.

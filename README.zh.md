@@ -62,6 +62,17 @@
 底层 CLI 命令没有变化：`roadmap-pause`、`roadmap-sync` 等仍然保持原有名称和参数，
 改变的只是技能打包方式。
 
+每类制品的编辑与同步技能已合并为一个以制品命名的技能，ship 技能则成为归档的最后一步。这六个退役包同样没有别名：
+
+| 退役的斜杠命令 | 替代 |
+|---|---|
+| `/strict-spec-spec-edit`、`/strict-spec-sync-specs` | `/strict-spec-specs`（编辑或同步模式） |
+| `/strict-tech-edit`、`/strict-tech-sync` | `/strict-spec-tech`（编辑、独立同步或活动变更同步模式） |
+| `/strict-spec-design-sync` | `/strict-spec-design`（同步模式） |
+| `/strict-spec-ship` | `/strict-spec-archive`：归档后提交该变更，并把 `git push` 交给你确认；`/strict-spec-auto` 通过它提交，但从不推送 |
+
+`spec-edit`、`tech-edit`、`design-edit` 和 `ship` 这些 CLI 命令保持不变。
+
 harness 能力已被整体移除，因为声明、启动、停止项目服务并查看其日志不属于规格驱动工作流工具的职责。
 `harness-edit`、`harness-infer`、`harness-doctor`、`harness-plan`、`harness-start`、
 `harness-stop`、`harness-status`、`harness-logs`、`harness-scripts` 和 `harness-session`
@@ -131,15 +142,13 @@ Skills 是通过 `install.sh` 安装的 Agent Skills 包。在 Claude Code 中�
 | `/strict-spec-propose` | 提议新变更，可独立提出，也可限定到指名的路线图里程碑 |
 | `/strict-spec-apply` | 实现变更中的任务 |
 | `/strict-spec-review` | 先验证变更是否完成，再基于证据审查代码质量 |
-| `/strict-spec-archive` | 归档已完成的变更 |
-| `/strict-spec-auto` | 端到端自动化变更生命周期 |
-| `/strict-spec-ship` | 通过 git 提交发布已归档的变更 |
+| `/strict-spec-archive` | 归档已完成的变更并提交；`git push` 需你确认 |
+| `/strict-spec-auto` | 端到端自动化变更生命周期，最后提交但从不推送 |
 | `/strict-spec-brainstorm` | 在提议前对变更想法进行头脑风暴 |
 | `/strict-spec-modify` | 修改现有变更的制品 |
-| `/strict-spec-spec-edit` | 直接编辑主规范文件 |
-| `/strict-spec-sync-specs` | 与代码漂移同步规范 |
-| `/strict-spec-design` | 编写或刷新设计系统制品并渲染 `DESIGN.md` |
-| `/strict-spec-design-sync` | 将设计系统制品与 UI 代码漂移对账同步 |
+| `/strict-spec-specs` | 直接编辑主规范，或与代码漂移同步 |
+| `/strict-spec-tech` | 编辑技术标准，或与仓库约定、活动变更同步 |
+| `/strict-spec-design` | 编写、刷新设计系统制品或与 UI 代码漂移对账，并渲染 `DESIGN.md` |
 | `/strict-spec-maintenance` | 运行仓库维护工作流 |
 
 **严格路线图 Skills**（`strict-roadmap-*`）：

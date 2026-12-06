@@ -1,0 +1,33 @@
+schema: strict-spec-driven/task-list/v2
+schema_version: 2
+artifact_type: task_list
+schema_file: templates/strict-spec-driven/schemas/task-list.yaml
+change: fix-maintenance-skips-review
+sections:
+  Implementation:
+    route-maintenance-through-review:
+      text: Rewrite step 4 of skills/strict-spec-maintenance/SKILL.md to follow strict-spec-review, which opens with the verify readiness gate, and then strict-spec-archive.
+      status: complete
+    rebuild-plugin-copy:
+      text: Rebuild the dsh plugin so its packaged copy of the maintenance skill matches, and confirm no stale skill directory remains.
+      status: complete
+  Testing:
+    add-failing-maintenance-assertion:
+      text: Add a regression assertion in test/suites/entrypoint-and-skills.ts that the maintenance skill routes the completed seeded change through strict-spec-review before strict-spec-archive and carries no 'Verify and archive' step; confirm it fails before the fix.
+      status: complete
+      command: bun test/run.ts > /tmp/suite.log 2>&1; echo EXIT=$?
+    run-full-regression:
+      text: Run the complete project regression and skill validation; the new assertion passes and nothing else fails.
+      status: complete
+      command: bun test/run.ts > /tmp/suite.log 2>&1; echo EXIT=$?
+    run-coverage-gate:
+      text: Run the coverage gate at the configured threshold.
+      status: complete
+      command: bun scripts/coverage-gate.ts --threshold 78 > /tmp/coverage.log 2>&1; echo EXIT=$?
+  Verification:
+    verify-change:
+      text: Run strict verify for the change and direct review, then archive.
+      status: complete
+testing_gates:
+  validation_task: run-full-regression
+  unit_test_task: add-failing-maintenance-assertion

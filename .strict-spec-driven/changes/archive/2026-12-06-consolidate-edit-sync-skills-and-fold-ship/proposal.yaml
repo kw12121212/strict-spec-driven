@@ -1,0 +1,31 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: consolidate-edit-sync-skills-and-fold-ship
+  status: proposed
+summary:
+  what:
+    - 'Merge each artifact family''s intent-edit and drift-sync skills into one skill named after the artifact: strict-spec-spec-edit and strict-spec-sync-specs become strict-spec-specs, strict-tech-edit and strict-tech-sync become strict-spec-tech, and strict-spec-design absorbs strict-spec-design-sync.'
+    - Fold strict-spec-ship into strict-spec-archive as a final commit step that commits only the archived change and hands git push to the operator; strict-spec-auto now commits through that step and never pushes.
+    - Retire strict-spec-spec-edit, strict-spec-sync-specs, strict-tech-edit, strict-tech-sync, strict-spec-design-sync, and strict-spec-ship outright with no alias packages, cutting the bundled skill set from 24 to 20.
+  why:
+    - Each edit/sync pair reads the same records, writes through the same CLI command, and confirms the same way; they differ only in where the facts come from, so two entry points per artifact duplicate guidance and force the operator to pick the right one. strict-spec-architecture already covers authoring and refreshing in one skill without trouble.
+    - strict-spec-ship always runs right after archive and repeats nothing but a commit; keeping it separate adds a step to every change, the same motivation that folded verify into review.
+scope:
+  in:
+    - New skills/strict-spec-specs and skills/strict-spec-tech packages, a strict-spec-design package that also covers drift sync, and a commit step in strict-spec-archive; deletion of the six retired packages.
+    - strict-spec-auto delegates the archive commit step, commits the archived change, and never pushes; its ship recommendation is replaced by a push hand-off.
+    - References swept across skills, src/skills/model.ts expectations and delegable obligations, tests, marketplace.json, retired-skills.json, the yaml-mutation-surfaces inventory and its embedded copy, the workflow config rule, README, QUICKSTART, and DESIGN_QUICKSTART in both languages, and the packaged dsh plugin copy.
+    - Spec and technical-standard deltas for every requirement and rule that names a retired skill.
+    - A delta scene rewording the live workflow scene's ship step, now performed by archive's commit step, and adding strict-archive-skill-commit-step to its coverage.
+  out:
+    - strict-roadmap-reorder stays a separate skill; it was split out of strict-roadmap-transition deliberately on 2026-08-18 and the operator kept that decision.
+    - 'Any CLI command change: spec-edit, tech-edit, design-edit, ship, archive, and commit-and-push keep their names, arguments, and output.'
+    - strict-spec-bugfix's direct use of the raw archive command, found in the fix-maintenance-skips-review review; a separate follow-up.
+    - Archived changes, lessons, and archived roadmap history that mention the retired names stay as historical record.
+unchanged_behavior:
+  - 'The behavior each merged skill performs: spec and standard writes still require explicit operator approval in standalone use, active-change tech sync still writes only delta tech, and the archive pre-archive tech sync still applies its recommendation without pausing.'
+  - git push still runs only after explicit operator confirmation, from archive and from auto alike.
+  - strict-spec-archive's tech sync, readiness, and archive steps and their anchors keep their labels, so existing delegations to them still resolve.

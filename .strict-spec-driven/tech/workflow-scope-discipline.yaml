@@ -104,4 +104,16 @@ rules:
     rationale: The scene side merges covering references by set union and already has a rule about what that forbids; the tech side replaces the whole rule, and only author discipline guards the unmentioned fields — this change's own partial restatement of the packed-tarball-allowlist rule would have silently dropped its enforcement detail and examples, caught only in fresh-context review.
     enforcement:
       method: review
-      detail: Review of any delta-tech MODIFIED operation compares the replacement's field set against the live rule and treats a live-rule field the replacement omits as a defect; the intended long-term enforcement is a verify-time field-set comparison in the CLI's delta-tech validation, which strict-tech-sync may propose.
+      detail: Review of any delta-tech MODIFIED operation compares the replacement's field set against the live rule and treats a live-rule field the replacement omits as a defect; the intended long-term enforcement is a verify-time field-set comparison in the CLI's delta-tech validation, which strict-spec-tech may propose.
+  live-artifacts-name-only-shipped-skills:
+    strength: SHOULD
+    statement: A change that retires or renames a skill package SHOULD carry a delta for every live main spec requirement, technical-standard rule, and scene step that names it, searching for both the full package name and its short name without the family prefix, so no live artifact still requires a package absent from skills/.
+    rationale: consolidate-edit-sync-skills-and-fold-ship searched live specs for the full names of the six retired skills and missed strict-planning-skill-command-contract, which named them as spec-edit and sync-specs; archiving would have merged a MUST requiring packages that a new MUST forbids. Only fresh-context review caught it.
+    enforcement:
+      method: review
+      detail: Review of a change that deletes a skills/ package greps .strict-spec-driven/specs, tech, and scenes for both the full and the prefix-stripped package name and confirms each hit is replaced by a delta; extending the shipped skill-reference scan to live artifacts would make this structural.
+    examples:
+      good:
+        - Retiring strict-spec-sync-specs, grep for 'strict-spec-sync-specs' and for 'sync-specs', and modify every requirement either search finds.
+      bad:
+        - Grep only for 'strict-spec-sync-specs' and archive while a requirement still says skill packages for `spec-edit` and `sync-specs`.

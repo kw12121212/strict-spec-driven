@@ -1,0 +1,54 @@
+schema: strict-spec-driven/task-list/v2
+schema_version: 2
+artifact_type: task_list
+schema_file: templates/strict-spec-driven/schemas/task-list.yaml
+change: consolidate-edit-sync-skills-and-fold-ship
+sections:
+  Implementation:
+    author-strict-spec-specs:
+      text: Create skills/strict-spec-specs/SKILL.md covering intent edit and drift sync of live main specs, mode chosen from the request, and delete skills/strict-spec-spec-edit and skills/strict-spec-sync-specs.
+      status: complete
+    author-strict-spec-tech:
+      text: Create skills/strict-spec-tech/SKILL.md covering standalone edit, standalone sync, and active-change sync of technical standards, and delete skills/strict-tech-edit and skills/strict-tech-sync.
+      status: complete
+    absorb-design-sync:
+      text: Extend skills/strict-spec-design/SKILL.md with the drift-sync mode from strict-spec-design-sync and delete skills/strict-spec-design-sync.
+      status: complete
+    fold-ship-into-archive:
+      text: Add a 'Commit the change' step to skills/strict-spec-archive/SKILL.md that maps and runs the ship command, commits only attributable files, skips on ambiguous attribution, and hands git push to the operator; delete skills/strict-spec-ship.
+      status: complete
+    auto-commits-without-push:
+      text: Make skills/strict-spec-auto/SKILL.md delegate archive-commit to strict-spec-archive, commit the archived change, never push, and replace the ship recommendation with a push hand-off.
+      status: complete
+    update-model-and-registries:
+      text: Update src/skills/model.ts expectations and add the archive-commit delegable obligation; update skills/marketplace.json, retired-skills.json, inventory/yaml-mutation-surfaces.yaml through inventory-edit with src/embedded-templates.ts, and the workflow config rule naming /strict-tech-edit through config-edit.
+      status: complete
+    sweep-references:
+      text: Rewrite every remaining reference to the six retired names in surviving skills and in README, QUICKSTART, and DESIGN_QUICKSTART in both languages to the new owners.
+      status: complete
+    update-tests:
+      text: Update test/suites/entrypoint-and-skills.ts, foundation-and-fixtures.ts, and roadmap-and-migration.ts for the merged skills, the archive commit step, auto committing without push, the 20-skill count, and the retirement list.
+      status: complete
+    rebuild-outputs:
+      text: Rebuild the CLI bundle and the dsh plugin, bump nothing, and remove stale retired skill directories from plugins/dsh-strict-spec/dist/skills by hand.
+      status: complete
+  Testing:
+    run-validate-skills:
+      text: Run strict skill validation; it reports 20 skills, 20 marketplace entries, and zero diagnostics.
+      status: complete
+      command: strict-spec-cli validate-skills > /tmp/validate-skills.log 2>&1; echo EXIT=$?
+    run-full-regression:
+      text: Run the complete project regression.
+      status: complete
+      command: bun test/run.ts > /tmp/suite.log 2>&1; echo EXIT=$?
+    run-coverage-gate:
+      text: Run the coverage gate at the configured threshold.
+      status: complete
+      command: bun scripts/coverage-gate.ts --threshold 78 > /tmp/coverage.log 2>&1; echo EXIT=$?
+  Verification:
+    review-and-archive:
+      text: Pass the review readiness gate, run direct review, then archive and commit.
+      status: complete
+testing_gates:
+  validation_task: run-full-regression
+  unit_test_task: run-full-regression

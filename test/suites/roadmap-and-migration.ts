@@ -4624,7 +4624,7 @@ try {
 
 const invalidPlanningSkillRoot = mkdtempSync(path.join(os.tmpdir(), "strict-planning-skill-invalid-"));
 try {
-  const invalidPlanningSkillDir = path.join(invalidPlanningSkillRoot, "skills", "strict-spec-sync-specs");
+  const invalidPlanningSkillDir = path.join(invalidPlanningSkillRoot, "skills", "strict-spec-specs");
   mkdirSync(path.join(invalidPlanningSkillRoot, "dist", "scripts"), { recursive: true });
   mkdirSync(path.join(invalidPlanningSkillRoot, "dist", "templates"), { recursive: true });
   mkdirSync(invalidPlanningSkillDir, { recursive: true });
@@ -4636,10 +4636,10 @@ try {
     path.join(invalidPlanningSkillDir, "SKILL.md"),
     [
       "---",
-      "name: strict-spec-sync-specs",
+      "name: strict-spec-specs",
       "description: stub",
       "metadata:",
-      "  skill_id: strict_spec_sync_specs",
+      "  skill_id: strict_spec_specs",
       "  author: strict-spec-driven",
       "  type: agent_skill",
       "  version: 1.0.0",
@@ -4666,7 +4666,7 @@ try {
       {
         schema: "strict-spec-driven/skill-marketplace/v1",
         namespace: "strict-spec-driven",
-        skills: [{ name: "strict-spec-sync-specs", family: "strict-spec" }],
+        skills: [{ name: "strict-spec-specs", family: "strict-spec" }],
       },
       null,
       2,

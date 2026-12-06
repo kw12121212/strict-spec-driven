@@ -1,0 +1,42 @@
+schema: strict-spec-driven/question-list/v1
+schema_version: 1
+artifact_type: question_list
+schema_file: templates/strict-spec-driven/schemas/question-list.yaml
+change: consolidate-edit-sync-skills-and-fold-ship
+open: []
+resolved:
+  - id: requirement-problem
+    question: What is concretely going wrong today, and for whom?
+    context: 'Why this is asked: the change is planned against a need, and the need lives only with the requester. A "problem" here means what someone does or suffers today — not a feature that is missing. If the answer names a button, a field, a page, or an endpoint, it is a solution, and the underlying problem is still unstated. What a sufficient answer contains: who is affected, what they do today instead, and how often. Worked example: "every Monday one person spends forty minutes copying order rows into a spreadsheet to send the weekly report". What it changes: this becomes the proposal''s why, and it decides whether the change is worth making.'
+    answer: Operators pick between two skills per artifact family (spec-edit vs sync-specs, tech-edit vs tech-sync, design vs design-sync) that do the same reads, confirmation, and CLI write, and run a separate ship skill after every archive just to commit; the operator asked to merge these following the verify-into-review simplification.
+    status: resolved
+    kind: requirement
+    answered_by: human
+  - id: requirement-outcome
+    question: What observable difference proves the problem is solved?
+    context: 'Why this is asked: without a success condition, nobody can tell afterwards whether the change worked. "Observable" means someone outside the system can check it without reading the code. What a sufficient answer contains: what a person will see, or no longer have to do, once this is done. Worked example: "the report is in the manager''s inbox on Monday morning without anyone assembling it". What it changes: this becomes the delta spec''s scenarios and the acceptance evidence at review time.'
+    answer: 'The bundled skill set has 20 skills: strict-spec-specs, strict-spec-tech, and strict-spec-design each cover edit and sync, strict-spec-archive ends with a commit step, auto commits without pushing, and the six old names are gone and listed in retired-skills.json.'
+    status: resolved
+    kind: requirement
+    answered_by: human
+  - id: requirement-trigger
+    question: Why now — what forced this?
+    context: 'Why this is asked: work that nothing forced is the work most often thrown away later. This question catches a request that sounds reasonable but has no real driver behind it. What a sufficient answer contains: the concrete event, deadline, incident, or cost that made this surface now, or an honest statement that nothing did. Worked example: "the report was missed last month and it was raised with the team". What it changes: a change with no trigger is a candidate for deferral, and the answer is weighed at review before archive.'
+    answer: After releasing merge-verify-into-review (0.7.0) the operator asked for further simplification; a survey proposed these merges and the operator approved them.
+    status: resolved
+    kind: requirement
+    answered_by: human
+  - id: requirement-interpretation
+    question: Which reading of the request is intended, where more than one is possible?
+    context: 'Why this is asked: a short request usually admits several readings, and building the wrong one is indistinguishable from building nothing. What a sufficient answer contains: the reading that is meant, stated plainly enough to rule the others out — or a statement that only one reading exists and what it is. Worked example: "export means the version sent to the manager, not the one I read myself". What it changes: this fixes the scope boundary before any code is written, and settles disputes about what was asked for.'
+    answer: 'Operator choices: name merged skills by artifact (strict-spec-specs, strict-spec-tech, strict-spec-design); ship folds into archive and auto also commits but never pushes; strict-roadmap-reorder is not merged.'
+    status: resolved
+    kind: requirement
+    answered_by: human
+  - id: requirement-non-goals
+    question: What must explicitly not change?
+    context: Seeded requirement-intake question; the requester names the behavior that must survive.
+    answer: 'Operator-stated: strict-roadmap-reorder stays separate (the 2026-08-18 split decision is kept), and git push never runs without explicit confirmation, from archive or auto. The remaining unchanged_behavior items in proposal.yaml (CLI commands unchanged, approval gates preserved) are agent-derived from the merge scope.'
+    status: resolved
+    kind: requirement
+    answered_by: human

@@ -67,6 +67,20 @@ reorder, which has its own skill again:
 The underlying CLI commands are unchanged: `roadmap-pause`, `roadmap-sync`, and
 the rest keep their names and arguments. Only the skill packaging changed.
 
+Each artifact family's edit and sync skills were merged into one skill named
+after the artifact, and the ship skill became the last step of archive. The six
+retired packages have no alias either:
+
+| Retired slash command | Replacement |
+|---|---|
+| `/strict-spec-spec-edit`, `/strict-spec-sync-specs` | `/strict-spec-specs` (edit or sync mode) |
+| `/strict-tech-edit`, `/strict-tech-sync` | `/strict-spec-tech` (edit, standalone sync, or active-change sync mode) |
+| `/strict-spec-design-sync` | `/strict-spec-design` (sync mode) |
+| `/strict-spec-ship` | `/strict-spec-archive`, which now commits the archived change and hands `git push` to you; `/strict-spec-auto` commits through it and never pushes |
+
+The `spec-edit`, `tech-edit`, `design-edit`, and `ship` CLI commands are
+unchanged.
+
 The harness capability was removed entirely, because declaring, starting,
 stopping, and logging project services lies outside a spec-driven workflow tool.
 The `harness-edit`, `harness-infer`, `harness-doctor`, `harness-plan`,
@@ -140,15 +154,13 @@ Skills are Agent Skills packages installed via `install.sh`. Invoke them in Clau
 | `/strict-spec-propose` | Propose a new change, standalone or scoped to a named roadmap milestone |
 | `/strict-spec-apply` | Implement tasks in a change |
 | `/strict-spec-review` | Verify a change is complete, then review its code quality from evidence |
-| `/strict-spec-archive` | Archive a completed change |
-| `/strict-spec-auto` | End-to-end automated change lifecycle |
-| `/strict-spec-ship` | Ship an archived change via git commit |
+| `/strict-spec-archive` | Archive a completed change and commit it; `git push` waits for your confirmation |
+| `/strict-spec-auto` | End-to-end automated change lifecycle, ending in a commit; never pushes |
 | `/strict-spec-brainstorm` | Brainstorm a change idea before proposing |
 | `/strict-spec-modify` | Modify an existing change's artifacts |
-| `/strict-spec-spec-edit` | Edit main spec files directly |
-| `/strict-spec-sync-specs` | Synchronize specs with code drift |
-| `/strict-spec-design` | Author or refresh the design system artifact and render `DESIGN.md` |
-| `/strict-spec-design-sync` | Reconcile the design system artifact with UI code drift |
+| `/strict-spec-specs` | Edit main specs directly, or synchronize them with code drift |
+| `/strict-spec-tech` | Edit technical standards, or synchronize them with the repository's conventions or an active change |
+| `/strict-spec-design` | Author, refresh, or reconcile the design system artifact with UI code drift, and render `DESIGN.md` |
 | `/strict-spec-maintenance` | Run repository maintenance workflow |
 
 **Strict roadmap skills** (`strict-roadmap-*`):

@@ -1,0 +1,23 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: fix-maintenance-skips-review
+  status: proposed
+summary:
+  what:
+    - Route a completed seeded maintenance change through strict-spec-review, which opens with the strict verify readiness gate, before strict-spec-archive.
+  why:
+    - Since merge-verify-into-review retired the standalone verify step, strict-spec-maintenance step 4 'Verify and archive' still runs verify and then archive directly, so a seeded maintenance change reaches archive without the direct code review every other change receives.
+scope:
+  in:
+    - Rewrite strict-spec-maintenance step 4 to hand the completed change to strict-spec-review and then strict-spec-archive.
+    - Add a contracts requirement that the maintenance skill reaches archive only through review, with a regression assertion over the skill text.
+    - Rebuild the packaged dsh plugin skill copy.
+  out:
+    - Merging or retiring other skills; the edit/sync, ship, and roadmap-reorder consolidations are separate changes.
+    - Changing the maintenance CLI command or its seeding behavior.
+unchanged_behavior:
+  - strict-spec-maintenance steps 1 to 3 and its rules, including the per-finding judgment guidance.
+  - The strict-spec-cli maintenance command, its checks, and its seeding limits.

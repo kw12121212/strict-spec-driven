@@ -1,0 +1,17 @@
+schema: strict-spec-driven/delta-spec/v1
+schema_version: 1
+artifact_type: delta_spec
+schema_file: templates/strict-spec-driven/schemas/delta-spec.yaml
+target_spec: contracts-yaml-artifacts
+operations:
+  ADDED:
+    strict-maintenance-skill-archives-through-review:
+      strength: MUST
+      statement: The strict-spec-maintenance skill MUST hand a seeded maintenance change whose tasks are complete to strict-spec-review, which opens with the strict verify readiness gate, and only then to strict-spec-archive, and MUST NOT carry a step that runs verify and then archive without review.
+      scenarios:
+        completed-seeded-change-goes-to-review:
+          - GIVEN: a seeded maintenance change whose tasks are all complete
+          - WHEN: strict-spec-maintenance reaches its final step
+          - THEN: the skill routes the change through strict-spec-review before strict-spec-archive, and no verify-then-archive step bypasses review
+  MODIFIED: {}
+  REMOVED: {}

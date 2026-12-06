@@ -382,6 +382,16 @@ categories:
       status: active
       occurrences: 1
       path: .strict-spec-driven/lessons/tooling/rebuilding-the-dsh-plugin-never-removes-a-delete-1acf7c.yaml
+    retiring-a-workflow-step-leaves-skills-that-ran-bc6b04:
+      title: Retiring a workflow step leaves skills that ran its command directly as silent bypasses
+      status: active
+      occurrences: 1
+      path: .strict-spec-driven/lessons/tooling/retiring-a-workflow-step-leaves-skills-that-ran-bc6b04.yaml
+    a-prefixed-name-sweep-misses-live-requirements-t-f7d506:
+      title: A prefixed-name sweep misses live requirements that name a skill by its short name
+      status: active
+      occurrences: 1
+      path: .strict-spec-driven/lessons/tooling/a-prefixed-name-sweep-misses-live-requirements-t-f7d506.yaml
   ui:
     a-shared-dsh-ui-package-drags-its-dependency-clo-81fa91:
       title: A shared dsh UI package drags its dependency closure into the plugin
