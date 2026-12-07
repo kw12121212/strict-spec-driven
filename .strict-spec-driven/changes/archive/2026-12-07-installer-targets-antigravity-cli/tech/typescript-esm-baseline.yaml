@@ -1,0 +1,23 @@
+schema: strict-spec-driven/delta-tech/v1
+schema_version: 1
+artifact_type: delta_tech
+schema_file: templates/strict-spec-driven/schemas/delta-tech.yaml
+target_standard: typescript-esm-baseline
+operations:
+  ADDED:
+    installer-decisions-live-in-typescript:
+      strength: SHOULD
+      statement: A decision both repository installers (install.sh and install.ps1) must make identically — which skill names to add or remove, which agents to target — SHOULD be implemented once in a src/ TypeScript module and exposed to the installers through a thin scripts/ entry point that prints its answer one item per line, rather than reimplemented in bash and PowerShell.
+      rationale: The two installers must stay at parity and duplicated shell logic drifts; a src module is type checked, inside the measured coverage scope, and unit testable while a shell fragment is not. The installer-prunes-retired-skills and installer-targets-antigravity-cli changes both chose this shape (scripts/skill-package-names.ts, scripts/skill-install-agents.ts).
+      enforcement:
+        method: review
+        detail: Review checks that new installer branching on names, agents, or paths calls a scripts/ entry point backed by a src/ module, and that the module has unit tests and the entry point a subprocess test.
+      examples:
+        good:
+          - AGENTS="$(bun scripts/skill-install-agents.ts)" in install.sh and & bun scripts/skill-install-agents.ts in install.ps1, both backed by src/skills/install-agents.ts.
+        bad:
+          - if [ -d "$HOME/.gemini/antigravity-cli" ] in install.sh paired with a separate Test-Path probe in install.ps1.
+      exceptions:
+        - Platform-specific mechanics with no counterpart on the other installer, such as Windows user PATH editing or staging-directory junction repair.
+  MODIFIED: {}
+  REMOVED: {}

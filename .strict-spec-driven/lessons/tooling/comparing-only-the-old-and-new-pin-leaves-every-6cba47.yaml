@@ -1,0 +1,19 @@
+schema: strict-spec-driven/lesson/v1
+schema_version: 1
+artifact_type: lesson
+schema_file: templates/strict-spec-driven/schemas/lesson.yaml
+lesson:
+  id: comparing-only-the-old-and-new-pin-leaves-every-6cba47
+  title: Comparing only the old and new pin leaves every claim about the releases between them unverified
+category: tooling
+status: active
+created_at: '2026-12-07T08:01:42.328Z'
+updated_at: '2026-12-07T08:01:42.328Z'
+context: Upgrading the installers' pinned skills tool from 1.5.14 to 1.10.1 so Antigravity CLI receives the strict skills, with comments, README text, and a design risk explaining why the new pin was needed.
+observation: 'Only the 1.5.14 and 1.10.1 tarballs were inspected, yet the installer comments and both READMEs called 1.10.1 the first release targeting ~/.gemini/config/skills and the design said its host-agent targeting was narrower than 1.5.14. The fresh-context review unpacked the intermediate releases: 1.8.0 already targeted that directory, and 1.5.14 had identical host-agent logic.'
+takeaway: A pin rationale may state only what was verified on the pinned release and on the release it replaces; a 'first release', 'since', or 'changed in' claim needs the intermediate releases checked, or must be reworded to compare just the two versions inspected.
+applies_when: Writing a comment, README sentence, or design rationale that justifies pinning or upgrading an external tool or package version.
+occurrences:
+  - origin: installer-targets-antigravity-cli
+    date: '2026-12-07'
+    evidence: Review finding SF1 against install.sh, install.ps1, README.md, README.zh.md; npm pack skills@1.8.0/1.9.1/1.10.1 dist/_chunks/list-state.mjs antigravity-cli globalSkillsDir.

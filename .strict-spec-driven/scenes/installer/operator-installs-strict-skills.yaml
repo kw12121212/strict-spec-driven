@@ -1,0 +1,48 @@
+schema: strict-spec-driven/scene/v1
+schema_version: 1
+artifact_type: scene
+schema_file: templates/strict-spec-driven/schemas/scene.yaml
+scene:
+  id: operator-installs-strict-skills
+  title: An operator installs the strict skills and CLI from a repository checkout
+area: installer
+status: draft
+actors:
+  - name: operator
+    role: Runs install.sh or install.ps1 from a checkout of this repository and then uses the strict skills from their agents.
+  - name: installer
+    role: Builds and installs strict-spec-cli and registers the packaged skills with each targeted agent through the pinned skills tool.
+preconditions:
+  - A checkout of this repository is present on the machine.
+  - bun is on PATH or the installer is able to install it.
+main_flow:
+  run-installer:
+    action: The operator runs install.sh on a Unix-like host or install.ps1 on Windows without the uninstall option.
+    no_coverage_reason: Operator action that starts the flow; the installer behavior it triggers is covered by the following steps.
+  install-cli:
+    action: The installer builds the CLI bundle and installs strict-spec-cli through npm global or the native executable fallback.
+    covered_by:
+      - spec_id: cli-foundation
+        requirement_id: cli-installer-compiles-native-executable
+  add-skills-default:
+    action: The installer adds every packaged skill through the skills tool to the agents the tool targets by default.
+    no_coverage_reason: Default target selection belongs to the pinned skills tool and no requirement constrains which agents it picks.
+  add-skills-antigravity:
+    action: Because Antigravity is detected, the installer runs an explicit Antigravity CLI pass that installs every packaged skill into the Antigravity CLI global skills directory and reports that pass.
+    covered_by:
+      - spec_id: cli-foundation
+        requirement_id: cli-installer-installs-into-antigravity
+  remove-retired:
+    action: The installer removes the retired skills recorded in retired-skills.json and reports their names.
+    covered_by:
+      - spec_id: cli-foundation
+        requirement_id: cli-installer-removes-retired-skills
+exception_flows:
+  antigravity-absent:
+    trigger: Neither ~/.gemini/antigravity-cli nor ~/.gemini/antigravity exists when the installer reaches the Antigravity CLI pass.
+    steps:
+      skip-antigravity-pass:
+        action: The installer runs no Antigravity CLI pass, creates no Antigravity skills directory, and continues with retired-skill removal.
+        covered_by:
+          - spec_id: cli-foundation
+            requirement_id: cli-installer-installs-into-antigravity

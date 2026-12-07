@@ -52,10 +52,13 @@ done
 DEFAULT_BIN_DIR="${XDG_BIN_HOME:-${HOME:-}/.local/bin}"
 BIN_DIR="${STRICT_SPEC_BIN_DIR:-$DEFAULT_BIN_DIR}"
 
-# The global `skills` package. PromptScript emits a non-fatal "does not support
-# global skill installation" warning per skill (exit code stays 0) and does not
-# block installation, so it is safe to ignore.
-SKILLS_PKG="skills@1.5.14"
+# The global `skills` package. In the pinned release the Antigravity agents
+# install globally into Antigravity's own directory (~/.gemini/config/skills);
+# the 1.5 line this pin replaced sent them to ~/.agents/skills, which Antigravity
+# does not read as its global skill set. Agents without a global skills
+# directory, such as PromptScript, are reported as skipped and do not fail the
+# install.
+SKILLS_PKG="skills@1.10.1"
 
 # Pick a runtime that can execute the pinned skills package. bunx is preferred
 # and, unlike npx, runs the package's bin directly instead of a colliding
@@ -192,6 +195,18 @@ else
   echo "Installing strict skills from: $SCRIPT_DIR"
   SKILLS_CMD="$(resolve_skills_cmd)" # bun is guaranteed present here -> bunx
   $SKILLS_CMD add "$SCRIPT_DIR" -g -y
+  # The pass above targets whatever the skills CLI detects, and run from inside one agent's
+  # session it targets that agent and ~/.agents/skills only. Antigravity reads its global skills
+  # from ~/.gemini/config/skills instead, so when it is installed it gets its own named pass and
+  # the result no longer depends on where this script was launched from.
+  if ! EXPLICIT_AGENTS="$( cd "$SCRIPT_DIR" && bun scripts/skill-install-agents.ts )"; then
+    printf 'Could not resolve the agents that need an explicit skills pass.\n' >&2
+    exit 1
+  fi
+  for agent in $EXPLICIT_AGENTS; do
+    echo "Installing strict skills for agent: $agent"
+    $SKILLS_CMD add "$SCRIPT_DIR" -g -y --agent "$agent"
+  done
   # Adding never removes. Without this an upgrade over an older checkout leaves every skill this
   # repository has since retired installed on the machine, still offering a slash command that no
   # longer resolves. Names already absent are reported as not found and cost nothing, so the whole

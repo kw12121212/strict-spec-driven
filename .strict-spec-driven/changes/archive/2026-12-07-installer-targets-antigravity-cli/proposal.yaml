@@ -1,0 +1,30 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: installer-targets-antigravity-cli
+  status: proposed
+summary:
+  what:
+    - Make install.sh and install.ps1 install the strict skill packages into Antigravity CLI whenever Antigravity is detected on the machine.
+    - Upgrade the pinned skills tool both installers run from skills@1.5.14 to skills@1.10.1, whose Antigravity CLI global target is ~/.gemini/config/skills.
+  why:
+    - skills@1.5.14 classifies Antigravity and Antigravity CLI as universal agents and, for a global install, writes only to ~/.agents/skills, so the installer reports Installing to Antigravity CLI yet never writes the directory Antigravity CLI reads; the requester's agy install has no strict skills after running the installer.
+    - skills@1.10.1 targets ~/.gemini/config/skills for Antigravity but, when run inside another agent session, installs only for that host agent, so the installer needs its own explicit Antigravity CLI pass to make the result independent of where it was launched.
+scope:
+  in:
+    - A source module and a thin scripts entry point that decide, from the home directory, whether the installer must add an explicit Antigravity CLI pass.
+    - Both installers run skills add with --agent antigravity-cli after the default add pass when that decision says Antigravity is present, and report the extra pass.
+    - The pinned skills tool version in both installers moves to skills@1.10.1, with installer comments updated to describe its behavior.
+    - README.md and README.zh.md describe the Antigravity CLI install and its detection rule.
+    - A cli-foundation delta requirement, unit tests for the detection module, and installer content assertions.
+  out:
+    - Removing or rewriting the hand-made strict symlinks in ~/.gemini/antigravity-cli/skills and ~/.gemini/antigravity/skills; the requester cleans those by hand.
+    - Installing into Antigravity when neither ~/.gemini/antigravity-cli nor ~/.gemini/antigravity exists.
+    - Changing how the skills tool chooses its default target agents for the non-Antigravity pass.
+unchanged_behavior:
+  - 'The strict-spec-cli install channel: npm install -g . preferred, native executable fallback, stale native executable cleanup, and Windows PATH handling.'
+  - The install path still removes the retired skills recorded in retired-skills.json and reports their names.
+  - The uninstall path still names every packaged and retired skill it removes and never invokes the skills tool removal without names.
+  - The set of skill packages installed is the packaged set reported by scripts/skill-package-names.ts packaged.

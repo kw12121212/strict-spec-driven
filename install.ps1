@@ -200,9 +200,11 @@ function Remove-UserPathEntry {
 # unlike npx, is immune to a colliding `npm run skills` script. npm exec / npx
 # remain as uninstall fallbacks for when bun is already removed.
 #
-# PromptScript emits a non-fatal "does not support global skill installation"
-# warning per skill (exit code stays 0) and does not block installation, so it
-# is safe to ignore.
+# In the pinned release the Antigravity agents install globally into
+# Antigravity's own directory (~/.gemini/config/skills); the 1.5 line this pin
+# replaced sent them to ~/.agents/skills, which Antigravity does not read as its
+# global skill set. Agents without a global skills directory, such as PromptScript, are
+# reported as skipped and do not fail the install.
 #
 # The trailing `--` is needed for npm exec / npx to separate their own flags
 # from the package's args, but bun passes `--` through to the skills CLI, which
@@ -217,11 +219,11 @@ function Invoke-Skills {
     param([Parameter(Mandatory = $true)][string[]]$CommandArgs)
 
     if (Get-Command bun -ErrorAction SilentlyContinue) {
-        $prefix = @('bun', 'x', 'skills@1.5.14')
+        $prefix = @('bun', 'x', 'skills@1.10.1')
     } elseif (Get-Command npm -ErrorAction SilentlyContinue) {
-        $prefix = @('npm', 'exec', 'skills@1.5.14', '--')
+        $prefix = @('npm', 'exec', 'skills@1.10.1', '--')
     } elseif (Get-Command npx -ErrorAction SilentlyContinue) {
-        $prefix = @('npx', 'skills@1.5.14', '--')
+        $prefix = @('npx', 'skills@1.10.1', '--')
     } else {
         throw 'No runtime available to run the skills CLI (need bun, npm, or npx).'
     }
@@ -246,6 +248,21 @@ function Get-SkillNames {
         Pop-Location
     }
     return @($names | Where-Object { $_ -and $_.Trim().Length -gt 0 })
+}
+
+# The agents the install path must name with its own 'skills add --agent' pass. The default add
+# targets whatever the skills CLI detects, and run from inside one agent's session it targets that
+# agent and ~/.agents/skills only; Antigravity reads its global skills from ~/.gemini/config/skills
+# instead. The probe is shared with install.sh so the two installers decide identically.
+function Get-ExplicitInstallAgents {
+    Push-Location $ScriptDir
+    try {
+        $agents = & bun scripts/skill-install-agents.ts
+        if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the agents that need an explicit skills pass.' }
+    } finally {
+        Pop-Location
+    }
+    return @($agents | Where-Object { $_ -and $_.Trim().Length -gt 0 })
 }
 
 # Install bun from the official Windows installer when it is not already on PATH.
@@ -402,6 +419,11 @@ if ($Uninstall) {
         Write-Host "Installing strict skills from: $ScriptDir"
         Invoke-Skills -CommandArgs @('add', $stageDir, '-g', '-y')
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        foreach ($agent in (Get-ExplicitInstallAgents)) {
+            Write-Host "Installing strict skills for agent: $agent"
+            Invoke-Skills -CommandArgs @('add', $stageDir, '-g', '-y', '--agent', $agent)
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        }
         # Adding never removes. Without this an upgrade over an older checkout leaves every skill
         # this repository has since retired installed on the machine, still offering a slash command
         # that no longer resolves. Names already absent are reported as not found and cost nothing,

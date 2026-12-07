@@ -5402,6 +5402,68 @@ type PackageNamesModule = {
 };
 const packageNames = (await loadDistModule("skills/package-names.js")) as PackageNamesModule;
 
+// Which agents the installers name with an explicit --agent pass. Each case builds its own home
+// directory, so the answer is never read from the machine running the suite.
+{
+  type InstallAgentsModule = { resolveExplicitInstallAgents: (homeDir: string) => string[] };
+  const installAgents = (await loadDistModule("skills/install-agents.js")) as InstallAgentsModule;
+  const homeWith = (entries: Array<{ relative: string; kind: "dir" | "file" }>): string => {
+    const home = mkdtempSync(path.join(os.tmpdir(), "strict-install-agents-"));
+    for (const entry of entries) {
+      const target = path.join(home, entry.relative);
+      if (entry.kind === "dir") {
+        mkdirSync(target, { recursive: true });
+      } else {
+        mkdirSync(path.dirname(target), { recursive: true });
+        writeFileSync(target, "", "utf8");
+      }
+    }
+    return home;
+  };
+  const cases: Array<{ label: string; entries: Array<{ relative: string; kind: "dir" | "file" }>; expected: string[] }> = [
+    {
+      label: "a home carrying ~/.gemini/antigravity-cli is given the explicit antigravity-cli pass",
+      entries: [{ relative: ".gemini/antigravity-cli", kind: "dir" }],
+      expected: ["antigravity-cli"],
+    },
+    {
+      label: "a home carrying only the Antigravity IDE directory ~/.gemini/antigravity is still given the antigravity-cli pass",
+      entries: [{ relative: ".gemini/antigravity", kind: "dir" }],
+      expected: ["antigravity-cli"],
+    },
+    {
+      label: "a home carrying both Antigravity directories is given the antigravity-cli pass exactly once",
+      entries: [
+        { relative: ".gemini/antigravity-cli", kind: "dir" },
+        { relative: ".gemini/antigravity", kind: "dir" },
+      ],
+      expected: ["antigravity-cli"],
+    },
+    {
+      label: "a home with no Antigravity directory is given no explicit pass, even when ~/.gemini exists",
+      entries: [{ relative: ".gemini/config", kind: "dir" }],
+      expected: [],
+    },
+    {
+      label: "a probe path that is a file rather than a directory does not count as an installed Antigravity",
+      entries: [
+        { relative: ".gemini/antigravity-cli", kind: "file" },
+        { relative: ".gemini/antigravity", kind: "file" },
+      ],
+      expected: [],
+    },
+  ];
+  for (const testCase of cases) {
+    const home = homeWith(testCase.entries);
+    try {
+      const actual = installAgents.resolveExplicitInstallAgents(home);
+      context.assert(JSON.stringify(actual) === JSON.stringify(testCase.expected), testCase.label, JSON.stringify(actual));
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  }
+}
+
 const writeRetiredListRoot = (retired: unknown, packaged: string[]): string => {
   const root = mkdtempSync(path.join(os.tmpdir(), "strict-retired-list-"));
   mkdirSync(path.join(root, "inventory"), { recursive: true });

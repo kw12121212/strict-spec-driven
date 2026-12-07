@@ -130,6 +130,8 @@ bun run install-strict-skills
 
 两个安装器还会删除本仓库已退役的技能。安装过程只做添加，因此在旧检出之上升级曾会把所有已删除的技能永久留在机器上，继续提供一个已经无法解析的斜杠命令。退役名单记录在 `retired-skills.json` 中——它无法从名字前缀推导，因为部分退役包早于当前的命名家族——每次安装都会把该名单交给 `skills` CLI，由它从其管理的所有 agent 目录中移除。卸载同样会显式列出打包的和已退役的技能，原因相同：不给名字时 `skills` CLI 会打开交互式选择菜单，而非交互式会话对它不会作出任何选择。
 
+只要机器上装有 Antigravity——即 `~/.gemini/antigravity-cli` 或 `~/.gemini/antigravity` 存在——两个安装器还会把技能安装到 Antigravity CLI。`skills` CLI 按检测结果选择默认目标；在其他 agent 的会话中运行时，它只为该 agent 和共享的 `~/.agents/skills` 目录安装。而 Antigravity 从 `~/.gemini/config/skills` 读取全局技能，因此每个安装器在默认安装之后会再执行一次 `skills add --agent antigravity-cli`，并在输出中报告这一步。Antigravity 与 Antigravity CLI 共用该目录，这一步同时覆盖两者。两个目录都不存在时跳过这一步。卸载会从该目录以及其他所有 agent 目录中移除这些技能。安装器固定使用 `skills@1.10.1`，它会把 Antigravity 全局安装到 `~/.gemini/config/skills`；此前固定的 `skills@1.5.14` 则把 Antigravity 装到 `~/.agents/skills`。
+
 ### Skills：`strict-spec-*`、`strict-roadmap-*` 和 `strict-scene-*`
 
 Skills 是通过 `install.sh` 安装的 Agent Skills 包。在 Claude Code 中使用斜杠命令名称调用它们：

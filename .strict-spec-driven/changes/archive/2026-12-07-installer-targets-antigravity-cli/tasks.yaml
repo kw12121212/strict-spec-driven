@@ -1,0 +1,59 @@
+schema: strict-spec-driven/task-list/v2
+schema_version: 2
+artifact_type: task_list
+schema_file: templates/strict-spec-driven/schemas/task-list.yaml
+change: installer-targets-antigravity-cli
+sections:
+  Implementation:
+    add-install-agents-module:
+      text: 'Add src/skills/install-agents.ts exporting a function that, given a home directory, returns the agents the installer must target explicitly after its default add pass: antigravity-cli when <home>/.gemini/antigravity-cli or <home>/.gemini/antigravity is a directory, and an empty list otherwise.'
+      status: complete
+    add-install-agents-script:
+      text: Add scripts/skill-install-agents.ts as the thin entry point both installers call, printing the explicit agents one per line for the current home directory or a --home override.
+      status: complete
+    upgrade-skills-pin:
+      text: Change the pinned skills tool in install.sh and install.ps1 from skills@1.5.14 to skills@1.10.1 and update the surrounding comments to describe the 1.10.1 behavior the installers rely on.
+      status: complete
+    antigravity-pass-unix:
+      text: Change install.sh so the install path, after the default skills add pass, runs skills add with -g -y --agent <agent> for every agent scripts/skill-install-agents.ts prints and reports each explicit pass.
+      status: complete
+    antigravity-pass-windows:
+      text: Make the same install-path change in install.ps1 using the staged skill directory the Windows flow already builds, keeping both installers at parity.
+      status: complete
+    document-antigravity-install:
+      text: Document the Antigravity CLI installation, its detection rule, and its target directory in README.md and README.zh.md next to the existing installer behavior description.
+      status: complete
+    rebuild-compiled-output:
+      text: Rebuild dist/ from the edited TypeScript sources so the dist-based suite observes the new module.
+      status: complete
+      command: bun run build
+  Testing:
+    lint-typescript:
+      text: Run the TypeScript lint check over the new module and script so no type error reaches the suite.
+      status: complete
+      command: bun run lint
+    unit-test-install-agents:
+      text: Add unit tests for the install-agents module covering a home with ~/.gemini/antigravity-cli, a home with only ~/.gemini/antigravity, a home with neither, and a home where the probe path is a file rather than a directory.
+      status: complete
+    pin-installer-content-assertions:
+      text: Extend the installer assertions in test/suites/foundation-and-fixtures.ts so both installers are pinned to skills@1.10.1, to calling scripts/skill-install-agents.ts, and to running the explicit add pass with --agent, and prove each new matcher fires on the pre-change installer text.
+      status: complete
+    validate-skill-packaging:
+      text: Run strict skill packaging and content validation and confirm zero diagnostics.
+      status: complete
+      command: strict-spec-cli validate-skills
+    run-project-regression:
+      text: Run the configured complete project regression command with subprocess coverage collection, redirecting output to a file and reading the command own exit status.
+      status: complete
+      command: bun scripts/coverage-gate.ts --threshold 78 > /tmp/coverage.log 2>&1; echo EXIT=$?
+  Verification:
+    sandbox-install-reaches-antigravity:
+      text: In a throwaway HOME containing ~/.gemini/antigravity-cli, run the explicit pass the installer issues and confirm every packaged skill lands in ~/.gemini/config/skills, then run the installer's named removal and confirm the directory holds no strict skill.
+      status: complete
+    verify-change:
+      text: Run strict verification for this change and confirm no artifact, task, or open-question blockers remain.
+      status: complete
+      command: strict-spec-cli verify installer-targets-antigravity-cli
+testing_gates:
+  validation_task: validate-skill-packaging
+  unit_test_task: run-project-regression

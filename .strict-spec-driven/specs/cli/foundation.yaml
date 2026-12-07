@@ -3334,3 +3334,27 @@ requirements:
         - GIVEN: a strict-spec-auto skill whose Review step is merged into another step's prose and no longer carries its label
         - WHEN: validate-skills runs
         - THEN: the command exits non-zero with a skill.core.required_step.missing diagnostic naming the skill path and Review
+  cli-installer-installs-into-antigravity:
+    strength: MUST
+    statement: When Antigravity is present on the machine, meaning ~/.gemini/antigravity-cli or ~/.gemini/antigravity exists as a directory, the installer install path MUST install every packaged skill into the Antigravity CLI global skills directory (~/.gemini/config/skills) on both the Unix and Windows flows, whichever agent session the installer was launched from, and MUST report that Antigravity CLI installation; when neither directory exists the install path MUST skip the Antigravity CLI installation. The uninstall path MUST leave no packaged or retired skill from this repository in the Antigravity CLI global skills directory.
+    scenarios:
+      unix-install-reaches-antigravity-cli:
+        - GIVEN: ~/.gemini/antigravity-cli exists on a Unix-like host
+        - WHEN: the Unix installer runs its install path
+        - THEN: every packaged skill is present in ~/.gemini/config/skills and the installer output reports the Antigravity CLI installation
+      windows-install-reaches-antigravity-cli:
+        - GIVEN: ~/.gemini/antigravity-cli or ~/.gemini/antigravity exists on a Windows host
+        - WHEN: the Windows PowerShell installer runs its install path
+        - THEN: every packaged skill is present in ~/.gemini/config/skills and the installer output reports the Antigravity CLI installation
+      install-from-another-agent-session-still-reaches-antigravity-cli:
+        - GIVEN: Antigravity is present and the installer is launched from inside a different agent's session
+        - WHEN: the install path completes
+        - THEN: every packaged skill is still present in ~/.gemini/config/skills
+      install-skips-antigravity-cli-when-absent:
+        - GIVEN: neither ~/.gemini/antigravity-cli nor ~/.gemini/antigravity exists
+        - WHEN: the install path runs
+        - THEN: the installer performs no Antigravity CLI installation and does not report one
+      uninstall-clears-antigravity-cli:
+        - GIVEN: a prior install placed the packaged skills in ~/.gemini/config/skills
+        - WHEN: the uninstall path completes with a success exit status
+        - THEN: no packaged or retired skill from this repository remains in ~/.gemini/config/skills
