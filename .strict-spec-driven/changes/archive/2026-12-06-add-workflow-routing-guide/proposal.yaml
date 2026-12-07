@@ -1,0 +1,22 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: add-workflow-routing-guide
+  status: proposed
+summary:
+  what:
+    - 'Add WORKFLOW_GUIDE.md and WORKFLOW_GUIDE.zh.md: a concise guide telling an AI agent when to use the roadmap, a spec change, or a bugfix, which skill starts each, and how they hand off to one another.'
+  why:
+    - The routing between roadmap planning, ordinary changes, and narrow bugfixes is spread across skill descriptions, ROADMAP_GUIDE, and QUICKSTART; the operator asked for one short document an AI can follow to choose and connect them.
+scope:
+  in:
+    - WORKFLOW_GUIDE.md and WORKFLOW_GUIDE.zh.md at the repository root.
+    - One link line to the guide in README.md and README.zh.md.
+    - Register both guide files in the operator-documentation-guidance surface of inventory/yaml-mutation-surfaces.yaml (with its embedded copy), as every root guide is; the inventory coverage check requires it.
+  out:
+    - Any skill, CLI, spec, or standard change.
+    - Repeating ROADMAP_GUIDE or QUICKSTART detail; the guide links to them.
+unchanged_behavior:
+  - Existing documentation content other than the added README link line.

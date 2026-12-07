@@ -1,0 +1,42 @@
+schema: strict-spec-driven/question-list/v1
+schema_version: 1
+artifact_type: question_list
+schema_file: templates/strict-spec-driven/schemas/question-list.yaml
+change: installer-targets-antigravity-cli
+open: []
+resolved:
+  - id: requirement-problem
+    question: What is concretely going wrong today, and for whom?
+    context: 'The interrogation gate needs the failing behavior rather than the requested fix. A sufficient answer names what a person observes on their own machine. Impact: it decides which agent directory the installer has to reach.'
+    answer: Running install.sh or install.ps1 does not install the strict skills into Antigravity CLI by default. The requester stated that the installer should install into Antigravity CLI and that today it does not install into Antigravity at all. On the requester's machine the Antigravity CLI global skills directory ~/.gemini/config/skills does not exist after an install; the only strict entries under ~/.gemini are hand-made symlinks from an earlier date that miss the two newest skills.
+    status: resolved
+    kind: requirement
+    answered_by: human
+  - id: requirement-outcome
+    question: What observable difference proves it is solved?
+    context: 'A sufficient answer is something a person can check after running the installer, not a description of the mechanism. Impact: it decides what the spec scenario asserts.'
+    answer: After running the installer on a machine where Antigravity is present, the Antigravity CLI global skills directory holds every skill package this repository ships, and running the uninstall path removes them from that directory again. The requester confirmed this reading of done.
+    status: resolved
+    kind: requirement
+    answered_by: human
+  - id: requirement-trigger
+    question: Why now, what forced this?
+    context: 'This tests whether the need is real rather than anticipated. A sufficient answer describes the last concrete occurrence. Impact: a one-off would justify a smaller fix than a defect that recurs on every install.'
+    answer: The requester uses Antigravity CLI (agy) and found that the most recent install left it without the strict skills, so every install on this machine misses that agent unless skills are linked by hand.
+    status: resolved
+    kind: requirement
+    answered_by: human
+  - id: requirement-non-goals
+    question: What must explicitly not change?
+    context: 'Naming the untouched surface keeps the change from widening. A sufficient answer names behavior that must survive, not files. Impact: it fixes the proposal out-of-scope and unchanged-behavior entries.'
+    answer: 'The legacy directories ~/.gemini/antigravity-cli/skills and ~/.gemini/antigravity/skills that hold hand-made strict symlinks are out of scope: the installer does not touch them and the requester cleans them by hand. A machine without Antigravity must not gain an Antigravity skills directory from the explicit pass. The CLI install channel, retired-skill pruning, and uninstall naming stay as they are.'
+    status: resolved
+    kind: requirement
+    answered_by: human
+  - id: requirement-interpretation
+    question: Which reading of install into Antigravity CLI by default is intended?
+    context: 'The phrase carries more than one reading: always write the Antigravity directory, or write it only where Antigravity is present; and reach it by upgrading the skills tool or by copying files directly. A sufficient answer picks one of each. Impact: it decides the detection rule and the installer mechanism.'
+    answer: Install into Antigravity CLI only when Antigravity is detected on the machine, meaning ~/.gemini/antigravity-cli or ~/.gemini/antigravity exists. Reach it by upgrading the pinned skills tool from 1.5.14 to 1.10.1, whose Antigravity CLI target is ~/.gemini/config/skills, and adding an explicit Antigravity CLI install pass, rather than copying skill files from the installer itself. The requester chose both options as recommended.
+    status: resolved
+    kind: requirement
+    answered_by: human

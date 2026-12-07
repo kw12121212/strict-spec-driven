@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-**文档：** [快速入门](QUICKSTART.zh.md) · [架构文档](ARCHITECTURE.md) · [架构文档快速入门](ARCHITECTURE_QUICKSTART.zh.md) · [UI 设计系统快速入门](DESIGN_QUICKSTART.zh.md) · [路线图快速入门](ROADMAP_QUICKSTART.zh.md) · [路线图指南](ROADMAP_GUIDE.zh.md) · [AGENTS](AGENTS.md)
+**文档：** [快速入门](QUICKSTART.zh.md) · [架构文档](ARCHITECTURE.md) · [架构文档快速入门](ARCHITECTURE_QUICKSTART.zh.md) · [UI 设计系统快速入门](DESIGN_QUICKSTART.zh.md) · [路线图快速入门](ROADMAP_QUICKSTART.zh.md) · [路线图指南](ROADMAP_GUIDE.zh.md) · [工作流指南](WORKFLOW_GUIDE.zh.md) · [AGENTS](AGENTS.md)
 
 `strict-spec-driven` 是一个 YAML 优先的规范驱动开发工作流。它提供规范驱动生命周期（提议 → 执行 → 以验证开始的 Skill 驱动代码审查 → 归档）和 Agent Skills 集成，将工作流制品——规范、变更、路线图、任务、问题——转换为严格 YAML 模式，由确定性脚本强制执行。
 
@@ -129,6 +129,8 @@ bun run install-strict-skills
 在 Windows 上，当 npm/Node 可用时，`install.ps1` 通过 `npm install -g .` 安装 `strict-spec-cli`——命令进入 npm 全局 bin 目录（已在 `PATH` 上），因此装完即可在任意终端直接使用，无需改 PATH。当 npm 不可用时，回落到构建原生 `strict-spec-cli` 可执行文件并放入用户级 bin 目录；此情况下默认把该目录加入当前用户的 `PATH`，在安装器会话之外用 `strict-spec-cli` 命令名前请重新打开一个终端。使用 `-NoPathUpdate` 可跳过 PATH 变更，使用 `-KeepPathOnUninstall` 可在卸载时保留 PATH 条目。
 
 两个安装器还会删除本仓库已退役的技能。安装过程只做添加，因此在旧检出之上升级曾会把所有已删除的技能永久留在机器上，继续提供一个已经无法解析的斜杠命令。退役名单记录在 `retired-skills.json` 中——它无法从名字前缀推导，因为部分退役包早于当前的命名家族——每次安装都会把该名单交给 `skills` CLI，由它从其管理的所有 agent 目录中移除。卸载同样会显式列出打包的和已退役的技能，原因相同：不给名字时 `skills` CLI 会打开交互式选择菜单，而非交互式会话对它不会作出任何选择。
+
+只要机器上装有 Antigravity——即 `~/.gemini/antigravity-cli` 或 `~/.gemini/antigravity` 存在——两个安装器还会把技能安装到 Antigravity CLI。`skills` CLI 按检测结果选择默认目标；在其他 agent 的会话中运行时，它只为该 agent 和共享的 `~/.agents/skills` 目录安装。而 Antigravity 从 `~/.gemini/config/skills` 读取全局技能，因此每个安装器在默认安装之后会再执行一次 `skills add --agent antigravity-cli`，并在输出中报告这一步。Antigravity 与 Antigravity CLI 共用该目录，这一步同时覆盖两者。两个目录都不存在时跳过这一步。卸载会从该目录以及其他所有 agent 目录中移除这些技能。安装器固定使用 `skills@1.10.1`，它会把 Antigravity 全局安装到 `~/.gemini/config/skills`；此前固定的 `skills@1.5.14` 则把 Antigravity 装到 `~/.agents/skills`。
 
 ### Skills：`strict-spec-*`、`strict-roadmap-*` 和 `strict-scene-*`
 

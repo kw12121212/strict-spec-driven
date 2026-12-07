@@ -21,6 +21,11 @@ areas:
       title: An operator launches a goal that completes the next roadmap milestone
       status: draft
       path: .strict-spec-driven/scenes/dsh-viewer/operator-launches-milestone-goal.yaml
+  installer:
+    operator-installs-strict-skills:
+      title: An operator installs the strict skills and CLI from a repository checkout
+      status: draft
+      path: .strict-spec-driven/scenes/installer/operator-installs-strict-skills.yaml
   workflow:
     roadmap-backed-change-reaches-archive:
       title: A roadmap-backed change is carried from recommendation to archive

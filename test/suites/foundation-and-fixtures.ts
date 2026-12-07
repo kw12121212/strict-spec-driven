@@ -3817,6 +3817,139 @@ context.assert(
   "neither installer asks the skills CLI to remove skills without naming them",
   `install.sh: ${unnamedShRemovals}; install.ps1: ${unnamedPsRemovals}`,
 );
+// Antigravity reads its global skills from ~/.gemini/config/skills, which only skills@1.10 and later
+// write, and the skills CLI's default pass skips it when launched from another agent's session. The
+// predicates are named so the same check can be proven against the installer text this change
+// replaced, below.
+const pinsAntigravityCapableSkills = (text: string): boolean =>
+  text.includes("skills@1.10.1") && !text.includes("skills@1.5.14");
+const shRunsExplicitAgentPass = (text: string): boolean => {
+  const body = withoutComments(text);
+  const defaultAdd = body.indexOf('$SKILLS_CMD add "$SCRIPT_DIR" -g -y\n');
+  const probe = body.indexOf("bun scripts/skill-install-agents.ts");
+  const explicitAdd = body.indexOf('$SKILLS_CMD add "$SCRIPT_DIR" -g -y --agent "$agent"');
+  const retiredRemoval = body.indexOf("$SKILLS_CMD remove -g -y $RETIRED_SKILLS");
+  return defaultAdd >= 0 && probe > defaultAdd && explicitAdd > probe && retiredRemoval > explicitAdd;
+};
+const psRunsExplicitAgentPass = (text: string): boolean => {
+  const body = withoutComments(text);
+  const defaultAdd = body.indexOf("@('add', $stageDir, '-g', '-y')");
+  const probe = body.indexOf("bun scripts/skill-install-agents.ts");
+  const explicitAdd = body.indexOf("@('add', $stageDir, '-g', '-y', '--agent', $agent)");
+  const loop = body.indexOf("foreach ($agent in (Get-ExplicitInstallAgents))");
+  const retiredRemoval = body.indexOf("@('remove', '-g', '-y') + $retiredSkills");
+  return probe >= 0 && defaultAdd >= 0 && loop > defaultAdd && explicitAdd > loop && retiredRemoval > explicitAdd;
+};
+context.assert(
+  pinsAntigravityCapableSkills(installShContent) && pinsAntigravityCapableSkills(installPsContent),
+  "both installers pin skills@1.10.1, the first skills release that installs Antigravity into ~/.gemini/config/skills",
+);
+context.assert(
+  shRunsExplicitAgentPass(installShContent),
+  "the Unix installer runs an explicit --agent pass for each agent skill-install-agents prints, after the default add and before retired-skill removal",
+);
+context.assert(
+  psRunsExplicitAgentPass(installPsContent),
+  "the Windows installer runs an explicit --agent pass for each agent skill-install-agents prints, after the default add and before retired-skill removal",
+);
+const shReportsExplicitAgentPass = (text: string): boolean =>
+  withoutComments(text).includes('echo "Installing strict skills for agent: $agent"');
+const psReportsExplicitAgentPass = (text: string): boolean =>
+  withoutComments(text).includes('Write-Host "Installing strict skills for agent: $agent"');
+context.assert(
+  shReportsExplicitAgentPass(installShContent) && psReportsExplicitAgentPass(installPsContent),
+  "both installers report each explicit agent pass they run",
+);
+// The predicates must fire on the installer text this change replaced, or a green result above
+// would only show that the matchers no longer match anything.
+{
+  const priorSh = [
+    'SKILLS_PKG="skills@1.5.14"',
+    '  $SKILLS_CMD add "$SCRIPT_DIR" -g -y',
+    '  RETIRED_SKILLS="$(skill_names retired)"',
+    "    $SKILLS_CMD remove -g -y $RETIRED_SKILLS",
+  ].join("\n");
+  const priorPs = [
+    "        $prefix = @('bun', 'x', 'skills@1.5.14')",
+    "        Invoke-Skills -CommandArgs @('add', $stageDir, '-g', '-y')",
+    "            Invoke-Skills -CommandArgs (@('remove', '-g', '-y') + $retiredSkills)",
+  ].join("\n");
+  // A pass placed after the retired removal is still the wrong order, so the order check must fire.
+  const misorderedSh = [
+    '  $SKILLS_CMD add "$SCRIPT_DIR" -g -y',
+    "    $SKILLS_CMD remove -g -y $RETIRED_SKILLS",
+    '  EXPLICIT_AGENTS="$( cd "$SCRIPT_DIR" && bun scripts/skill-install-agents.ts )"',
+    '    $SKILLS_CMD add "$SCRIPT_DIR" -g -y --agent "$agent"',
+  ].join("\n");
+  const misorderedPs = [
+    "        $agents = & bun scripts/skill-install-agents.ts",
+    "        Invoke-Skills -CommandArgs @('add', $stageDir, '-g', '-y')",
+    "            Invoke-Skills -CommandArgs (@('remove', '-g', '-y') + $retiredSkills)",
+    "        foreach ($agent in (Get-ExplicitInstallAgents)) {",
+    "            Invoke-Skills -CommandArgs @('add', $stageDir, '-g', '-y', '--agent', $agent)",
+  ].join("\n");
+  // A report that survives only as a comment is not a report the operator sees.
+  const commentedReportSh = '  # echo "Installing strict skills for agent: $agent"';
+  const commentedReportPs = '            # Write-Host "Installing strict skills for agent: $agent"';
+  context.assert(
+    !pinsAntigravityCapableSkills(priorSh)
+      && !pinsAntigravityCapableSkills(priorPs)
+      && !shRunsExplicitAgentPass(priorSh)
+      && !psRunsExplicitAgentPass(priorPs)
+      && !shRunsExplicitAgentPass(misorderedSh)
+      && !psRunsExplicitAgentPass(misorderedPs)
+      && !shReportsExplicitAgentPass(priorSh)
+      && !psReportsExplicitAgentPass(priorPs)
+      && !shReportsExplicitAgentPass(commentedReportSh)
+      && !psReportsExplicitAgentPass(commentedReportPs),
+    "the Antigravity installer predicates fire on the pre-change installer text, on a misordered explicit pass in either installer, and on a report left only in a comment",
+  );
+}
+// The entry point both installers call, driven as they drive it: a subprocess whose home directory
+// is a throwaway one, so the answer never depends on the machine running the suite.
+{
+  const probeHome = mkdtempSync(path.join(os.tmpdir(), "strict-install-agents-script-"));
+  try {
+    const runProbe = (args: string[]) =>
+      runCommand("bun", ["scripts/skill-install-agents.ts", ...args], {
+        cwd: ROOT,
+        env: { ...process.env, HOME: probeHome, USERPROFILE: probeHome },
+      });
+    const absent = runProbe([]);
+    context.assert(
+      absent.status === 0 && absent.stdout === "",
+      "skill-install-agents prints nothing for a home directory without Antigravity",
+      `status: ${absent.status} stdout: ${JSON.stringify(absent.stdout)} stderr: ${absent.stderr.trim()}`,
+    );
+    mkdirSync(path.join(probeHome, ".gemini", "antigravity"), { recursive: true });
+    const present = runProbe([]);
+    context.assert(
+      present.status === 0 && present.stdout === "antigravity-cli\n",
+      "skill-install-agents prints antigravity-cli, one agent per line, for the current user's home directory carrying Antigravity",
+      `status: ${present.status} stdout: ${JSON.stringify(present.stdout)} stderr: ${present.stderr.trim()}`,
+    );
+    const emptyOverride = mkdtempSync(path.join(os.tmpdir(), "strict-install-agents-override-"));
+    try {
+      const overridden = runProbe(["--home", emptyOverride]);
+      context.assert(
+        overridden.status === 0 && overridden.stdout === "",
+        "skill-install-agents probes the --home directory instead of the current user's home when given one",
+        `status: ${overridden.status} stdout: ${JSON.stringify(overridden.stdout)}`,
+      );
+    } finally {
+      rmSync(emptyOverride, { recursive: true, force: true });
+    }
+    const missingValue = runProbe(["--home"]);
+    const unknown = runProbe(["--bogus"]);
+    context.assert(
+      missingValue.status === 1 && missingValue.stdout === "" && unknown.status === 1 && unknown.stdout === "",
+      "skill-install-agents exits 1 and prints no agent for --home without a value or an unknown argument",
+      `--home: ${missingValue.status}; --bogus: ${unknown.status}`,
+    );
+  } finally {
+    rmSync(probeHome, { recursive: true, force: true });
+  }
+}
 context.assert(
   installShContent.includes("retired-skills.json") && installPsContent.includes("retired-skills.json"),
   "both installers document the retired-skill cleanup and where the list lives",

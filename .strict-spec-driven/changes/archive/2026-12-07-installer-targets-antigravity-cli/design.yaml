@@ -1,0 +1,31 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: installer-targets-antigravity-cli
+approach:
+  - A source module under src/skills decides, from a home directory, which agents the installer must target explicitly after its default skills add pass; today that is antigravity-cli whenever ~/.gemini/antigravity-cli or ~/.gemini/antigravity is a directory. A thin scripts entry point prints that list one agent per line, and both installers call it and run skills add <source> -g -y --agent <agent> for each printed agent, reporting the extra pass. Both installers pin skills@1.10.1, whose Antigravity CLI global directory is ~/.gemini/config/skills and whose named removal clears that directory together with ~/.agents/skills and other agent links, so the uninstall path needs no new step.
+decisions:
+  upgrade-skills-tool-to-1-10-1:
+    decision: Pin skills@1.10.1 in both installers instead of keeping skills@1.5.14.
+    rationale: In skills@1.5.14 Antigravity CLI is a universal agent whose global install resolves to ~/.agents/skills; a sandbox HOME run with ~/.gemini/antigravity-cli present printed Installing to Antigravity CLI and left that agent's directory empty, so no flag of that version reaches Antigravity. In skills@1.10.1 both Antigravity agents declare ~/.gemini/config/skills with globalReadsCanonical false, the directory the local agy 1.5.25 documents as its global skills location, and a sandbox run of add -g -y --agent antigravity-cli wrote all 20 packaged skills there while remove -g -y <names> cleared it. The requester chose the upgrade over installer-side copying.
+  explicit-antigravity-pass:
+    decision: Run a second skills add pass with --agent antigravity-cli after the default add pass, rather than replacing the default pass with an explicit agent list.
+    rationale: 'skills@1.10.1 chooses default targets by detecting a host agent first: a sandbox run under Claude Code installed only for Claude Code plus ~/.agents/skills and skipped a present Antigravity CLI, so detection alone is launch-location dependent. An explicit --agent pass is deterministic, while keeping the default pass leaves every other detected agent''s installation exactly as the skills tool decides it today.'
+  detection-lives-in-one-module:
+    decision: Decide Antigravity presence in a src/skills module exposed through scripts/skill-install-agents.ts, not in bash and PowerShell separately.
+    rationale: 'This follows the set-logic-has-one-implementation decision the installer-prunes-retired-skills change recorded: the two installers must stay at parity, duplicated logic drifts, and a src module is inside the measured coverage scope and unit testable while a shell fragment is not.'
+  detection-matches-skills-tool:
+    decision: Treat Antigravity as present when ~/.gemini/antigravity-cli or ~/.gemini/antigravity is a directory, the same probes skills@1.10.1 uses for its antigravity-cli and antigravity agents.
+    rationale: The requester chose installing only when Antigravity is detected; reusing the skills tool's own probes keeps the explicit pass consistent with what that tool would call an installed Antigravity, and both agents share ~/.gemini/config/skills so one antigravity-cli pass serves the IDE as well.
+  capture-installer-shared-logic-standard:
+    decision: Carry one delta-tech rule, installer-decisions-live-in-typescript (SHOULD), into typescript-esm-baseline.
+    rationale: This change is the second to put logic both installers need into a src module behind a scripts entry point, after installer-prunes-retired-skills recorded it only as a design decision; with two instances it is a reusable convention, so the archive-time tech sync captures it as a standard instead of leaving it in archived design notes.
+alternatives:
+  - option: Keep skills@1.5.14 and have the installers copy or symlink each packaged skill into ~/.gemini/config/skills themselves.
+    reason: It duplicates file mechanics the skills tool already owns in two shell languages and needs a matching hand-written removal path, and the requester chose the upgrade.
+  - option: Pass an explicit --agent list to the single add pass.
+    reason: Any agent missing from the hand-kept list would silently stop receiving skills, which narrows today's detection-based install.
+risks:
+  - When the skills tool detects no agent at all, its default pass installs into every agent it knows, including Antigravity; that is skills tool behavior on a machine with no agent and is not changed here.
+  - skills@1.10.1, like skills@1.5.14 before it, installs the default pass only for the host agent plus ~/.agents/skills when run inside another agent session, so non-universal agents other than the host are not reached by the default pass; the explicit pass covers Antigravity, the agent this change targets.

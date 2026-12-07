@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-**Documentation:** [Quick Start](QUICKSTART.md) · [Architecture](ARCHITECTURE.md) · [Architecture Quickstart](ARCHITECTURE_QUICKSTART.md) · [UI Design Quickstart](DESIGN_QUICKSTART.md) · [Roadmap Quick Start](ROADMAP_QUICKSTART.md) · [Roadmap Guide](ROADMAP_GUIDE.md) · [AGENTS](AGENTS.md)
+**Documentation:** [Quick Start](QUICKSTART.md) · [Architecture](ARCHITECTURE.md) · [Architecture Quickstart](ARCHITECTURE_QUICKSTART.md) · [UI Design Quickstart](DESIGN_QUICKSTART.md) · [Roadmap Quick Start](ROADMAP_QUICKSTART.md) · [Roadmap Guide](ROADMAP_GUIDE.md) · [Workflow Guide](WORKFLOW_GUIDE.md) · [AGENTS](AGENTS.md)
 
 `strict-spec-driven` is a YAML-first spec-driven development workflow. It provides the spec-driven lifecycle (propose → apply → skill-driven code review opening with verification → archive) with Agent Skills integration, converting workflow artifacts — specs, changes, roadmap, tasks, questions — into strict YAML schemas enforced by deterministic scripts.
 
@@ -141,6 +141,8 @@ On Unix-like hosts, `install.sh` installs `strict-spec-cli` via `npm install -g 
 On Windows, `install.ps1` installs `strict-spec-cli` via `npm install -g .` when npm/Node is available — the command lands in npm's global bin directory (already on `PATH`), so it is usable immediately in any terminal with no PATH edits. When npm is unavailable, it falls back to building a native `strict-spec-cli` executable and placing it in a user-level bin directory; in that case it adds the bin directory to the current user's `PATH` by default, so open a new terminal before invoking `strict-spec-cli` by name outside the installer session. Use `-NoPathUpdate` to skip PATH changes, or `-KeepPathOnUninstall` to leave the PATH entry in place when uninstalling.
 
 Both installers also remove the skills this repository has retired. Installing only ever adds packages, so upgrading over an older checkout used to leave every deleted skill on the machine, still offering a slash command that no longer resolves. The retired names are recorded in `retired-skills.json` — they cannot be derived from a name prefix, because some retired packages predate the current naming families — and each install hands that list to the `skills` CLI, which removes them from every agent directory it manages. Uninstalling names both the packaged and the retired skills for the same reason: given no names, the `skills` CLI opens an interactive selection menu, which a non-interactive session answers with nothing at all.
+
+Both installers also install the skills into Antigravity CLI whenever Antigravity is present — that is, when `~/.gemini/antigravity-cli` or `~/.gemini/antigravity` exists. The `skills` CLI picks its default targets by detection, and when it runs inside another agent's session it installs only for that agent and the shared `~/.agents/skills` directory. Antigravity reads its global skills from `~/.gemini/config/skills` instead, so after the default pass each installer runs a second `skills add --agent antigravity-cli` pass and reports it. Antigravity and Antigravity CLI share that directory, so the one pass covers both. When neither directory exists, the pass is skipped. Uninstalling removes the skills from that directory along with every other agent directory. The installers pin `skills@1.10.1`, which installs Antigravity globally into `~/.gemini/config/skills`; the `skills@1.5.14` pin it replaced sent Antigravity to `~/.agents/skills` instead.
 
 ### Skills: `strict-spec-*`, `strict-roadmap-*`, and `strict-scene-*`
 

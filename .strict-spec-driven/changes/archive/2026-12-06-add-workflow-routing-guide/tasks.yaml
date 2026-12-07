@@ -1,0 +1,28 @@
+schema: strict-spec-driven/task-list/v2
+schema_version: 2
+artifact_type: task_list
+schema_file: templates/strict-spec-driven/schemas/task-list.yaml
+change: add-workflow-routing-guide
+sections:
+  Implementation:
+    write-guide:
+      text: Write WORKFLOW_GUIDE.md and WORKFLOW_GUIDE.zh.md, naming only skills that exist in skills/.
+      status: complete
+    link-from-readme:
+      text: Add one link line to the guide in README.md and README.zh.md.
+      status: complete
+    register-guide-in-inventory:
+      text: Register WORKFLOW_GUIDE.md and WORKFLOW_GUIDE.zh.md in the operator-documentation-guidance inventory surface through inventory-edit.
+      status: complete
+  Testing:
+    run-coverage-gate:
+      text: Run the configured complete project regression, which includes the documentation skill-reference scan.
+      status: complete
+      command: bun scripts/coverage-gate.ts --threshold 78 > /tmp/coverage.log 2>&1; echo EXIT=$?
+  Verification:
+    review-and-archive:
+      text: Review the guide against the skills it describes, then archive and commit.
+      status: complete
+testing_gates:
+  validation_task: run-coverage-gate
+  unit_test_task: run-coverage-gate
