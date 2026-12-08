@@ -366,12 +366,11 @@ const IMPLEMENTATION_TIME_DIAGNOSTIC_SOURCES: ReadonlySet<string> = new Set([
 
 export function checkProposalReadiness(rootDir: string, changeName: string): ProposalReadinessResult {
   const verification = verifyChange(rootDir, changeName);
-  // Pending tasks, not-yet-authored task detail, requirement citations, and regression evidence are
-  // expected to be missing at proposal-handoff time, because only implementation can satisfy them;
-  // all are archive-time gates owned by verify, so they do not block ready.
+  // Pending tasks, requirement citations, and regression evidence are expected to be missing at
+  // proposal-handoff time, because only implementation can satisfy them; all are archive-time gates
+  // owned by verify, so they do not block ready.
   const diagnostics = verification.diagnostics.filter(
     (diagnostic) => diagnostic.source !== "task_completion"
-      && diagnostic.source !== "task_completeness"
       && !IMPLEMENTATION_TIME_DIAGNOSTIC_SOURCES.has(diagnostic.source),
   );
   diagnostics.push(...checkDeterministicQuestionGateEvidence(rootDir, changeName));

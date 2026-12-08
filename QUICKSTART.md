@@ -120,7 +120,8 @@ This creates the change container `.strict-spec-driven/changes/my-first-change/`
 ```sh
 node dist/strict-spec-cli.js generate my-first-change proposal --what "..." --why "..."
 node dist/strict-spec-cli.js generate my-first-change design --approach "..."
-node dist/strict-spec-cli.js generate my-first-change tasks --section Implementation --task first-task --text "..."
+# Optional: a task list only for work that spans sessions
+node dist/strict-spec-cli.js generate my-first-change tasks --implementation --task first-task --text "..."
 node dist/strict-spec-cli.js generate my-first-change questions --resolve requirement-problem --answer "..." --answered-by human
 node dist/strict-spec-cli.js generate my-first-change delta-scene --target-scene my-scene --title "..." --area workflow --actor "..." --role "..." --precondition "..." --operation ADDED --step first-step --action "..." --covered-by <spec-id>:<requirement-id>
 ```
@@ -130,18 +131,19 @@ Before drafting a single requirement, the proposal skills ask who acts, what mus
 The artifacts this authors:
 - `proposal.yaml` — what and why
 - `design.yaml` — approach and key decisions
-- `tasks.yaml` — implementation and testing tasks
+- `tasks.yaml` — optional implementation and testing tasks, written only for work that spans sessions
 - `questions.yaml` — seeded requirement questions plus open questions, surfaced and resolved by `/strict-spec-auto` or `/strict-spec-apply` before implementation
 - `scenes/` — delta scene files, when the change touches user-observable behavior; authored before `specs/`, so each requirement is derived from a flow step
 - `specs/` — delta spec files, only when the change has observable spec impact
 
 CLI code owns YAML shape and filesystem mutation for these artifacts: AI workflows describe every change through `generate`'s named arguments and never write the YAML text themselves. Before authoring an unfamiliar artifact, run `strict-spec-cli yaml-authoring-protocol` for the full CLI-only authoring protocol, `<command> --help --json` for the owning command's contract, and `schema-show` / `sample-show` for the artifact's schema and a minimal valid example. An artifact's declared `schema_file` resolves beneath the shared schema cache root `~/.strict-spec-schemas/` (or `STRICT_SPEC_SCHEMA_CACHE_DIR`), and schema `example_ref` paths resolve beneath the cached examples tree — installed skills never assume a source-repository `templates` directory.
 
-### 2. Implement the tasks
+### 2. Implement the change
 
-Work through each pending task in `tasks.yaml`. `/strict-spec-auto` is the
+Implement what the proposal and design describe, working through each pending
+task in `tasks.yaml` when the change carries one. `/strict-spec-auto` is the
 default next step for running the full lifecycle, and `/strict-spec-apply`
-guides you through tasks one at a time when you want manual control:
+guides you through the implementation when you want manual control:
 
 ```
 /strict-spec-auto
@@ -153,23 +155,23 @@ Or:
 /strict-spec-apply my-first-change
 ```
 
-Each task invocation reads the next pending task, implements it, marks it complete, and verifies unchanged behaviors are intact.
+With a task list, each invocation reads the next pending task, implements it, marks it complete, and verifies unchanged behaviors are intact.
 
-You can also check task status from the CLI:
+You can also check the change's next step from the CLI (`apply` marks a task complete, so it is never used to inspect status):
 ```sh
-node dist/strict-spec-cli.js apply my-first-change
+node dist/strict-spec-cli.js next my-first-change
 ```
 
 ### 3. Review the change
 
-Once all tasks are complete, run the review:
+Once the implementation is complete, run the review:
 
 ```
 /strict-spec-review my-first-change
 ```
 
 The review opens with a readiness gate that runs `strict-spec-cli verify` and fixes safe structural issues until it passes. Verification checks:
-- All tasks have `status: complete`
+- Every task in a present `tasks.yaml` has `status: complete` (the task list itself is optional)
 - No open questions remain in `questions.yaml`
 - All planning artifacts pass strict YAML schema validation
 - Delta specs in `specs/` pass delta-spec schema validation

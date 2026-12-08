@@ -99,10 +99,11 @@ run `init` from this skill.
      violated, affected paths, adjacent issues out of scope, and unchanged
      behavior; the design records the minimal fix, why it belongs at that
      layer, and its risk to unchanged behavior.
-   - Tasks follow the delegated task-list-authoring procedure, with the
-     failing-regression task anchored ahead of the production fix; a
-     technical-only fix still covers reproduction evidence, validation
-     commands, `ready`/`verify`, and archive or archive-merge checks.
+   - A task list is optional; when the fix spans sessions it follows the
+     delegated task-list-authoring procedure, with the failing-regression task
+     anchored ahead of the production fix. Either way a technical-only fix
+     still covers reproduction evidence, validation commands, `ready`/`verify`,
+     and archive or archive-merge checks.
    - The seeded requirement questions go through the delegated
      requirement-interrogation procedure; `open` empties only once
      reproduction, scope, expected behavior, and regression validation are
@@ -127,8 +128,9 @@ run `init` from this skill.
    behavior, every `unchanged_behavior` item holds, and no adjacent refactor,
    rename, reformat, or fix rides along unless the target fix requires it.
 
-9. **Run regression evidence** — run every Testing task's command: the targeted
-   regression fails before the fix and passes after it, or the blocker is
+9. **Run regression evidence** — run the targeted regression test, and every
+   Testing task's command when a task list exists: the targeted regression
+   fails before the fix and passes after it, or the blocker is
    recorded and the bug is not claimed fixed. Then run the configured complete
    project regression command from `.strict-spec-driven/config.yaml`. That
    evidence survives step 11: a write the configured regression command neither

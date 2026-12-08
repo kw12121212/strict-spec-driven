@@ -76,9 +76,10 @@ run `init` from this skill.
    implementation files, tests, dependencies, or technical standards unknown,
    the delegated change-intake-gate records a `questions.yaml.open` entry.
 
-4. **Populate the change** — proposal, design, and questions, then tasks and
-   delta artifacts through the delegated task-list-authoring,
-   spec-artifact-routing, and delta-artifact-authoring procedures; link the
+4. **Populate the change** — proposal, design, and questions, then delta
+   artifacts and, for work spanning sessions, an optional task list through the
+   delegated task-list-authoring, spec-artifact-routing, and
+   delta-artifact-authoring procedures; link the
    proposal with `--milestone` and `--planned-change`. Summarize the milestone,
    path, why it is next, and expected spec impact, without waiting.
 
@@ -87,7 +88,7 @@ run `init` from this skill.
    unchanged behavior, design decisions, task coverage, question impact, and
    delta spec and delta tech use or justified absence; fix safe in-scope gaps
    and record real ambiguity as a question. `ready <change-name>` is the
-   handoff gate; open questions and pending tasks are expected here.
+   handoff gate; open questions and any pending tasks are expected here.
 
 6. **Continue automatically** — hand off to `strict-spec-auto` and follow its
    guidance, however the running harness loads it, for `<change-name>`; it

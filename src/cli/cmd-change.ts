@@ -22,7 +22,8 @@ export function printChangeArtifacts(rootDir: string, name: string, changeDir: s
   for (const artifact of ["proposal.yaml", "design.yaml", "tasks.yaml", "questions.yaml"]) {
     const artifactPath = path.join(changeDir, artifact);
     const displayPath = normalizeRepoRelativePath(rootDir, artifactPath);
-    writeOut(`  ${displayPath}${existsSync(artifactPath) ? "" : " (missing)"}\n`);
+    const absentNote = artifact === "tasks.yaml" ? " (optional; not authored)" : " (missing)";
+    writeOut(`  ${displayPath}${existsSync(artifactPath) ? "" : absentNote}\n`);
   }
 
   const specsDir = path.join(changeDir, "specs");

@@ -111,7 +111,7 @@ Subcommands available after `bun run build` (or via installed `node dist/strict-
 | `init` | Scaffold `.strict-spec-driven/` in a project |
 | `propose <name>` | Create a new strict change scaffold |
 | `apply <name>` | Complete the next pending task in a change |
-| `verify <name>` | Validate a change's artifacts and task completion |
+| `verify <name>` | Validate a change's artifacts and, when it carries a task list, task completion |
 | `citation-status [--spec <id>]` | Report requirement citation coverage and dangling citations; never gates |
 | `evidence-run <name>` | Run the configured regression command and record CLI-executed evidence for a change |
 | `archive <name>` | Merge delta specs and move change to archive |
@@ -156,7 +156,7 @@ Skills are Agent Skills packages installed via `install.sh`. Invoke them in Clau
 |---|---|
 | `/strict-spec-init` | Initialize strict workflow in a project |
 | `/strict-spec-propose` | Propose a new change, standalone or scoped to a named roadmap milestone |
-| `/strict-spec-apply` | Implement tasks in a change |
+| `/strict-spec-apply` | Implement a change, task by task when it carries a task list |
 | `/strict-spec-review` | Verify a change is complete, then review its code quality from evidence |
 | `/strict-spec-archive` | Archive a completed change and commit it; `git push` waits for your confirmation |
 | `/strict-spec-auto` | End-to-end automated change lifecycle, ending in a commit; never pushes |
@@ -304,6 +304,17 @@ excludes `.strict-spec-driven/`, so marking tasks, recording lessons, and
 archiving keep evidence fresh, while any other edit after the run requires a
 rerun. A project that does not opt in sees no new diagnostic, and `ready` never
 checks evidence.
+
+## Optional Task List
+
+`tasks.yaml` is optional. `verify`, `ready`, and `archive` accept a change that
+has none, and `apply` reports that such a change has no task list. Write one with
+`generate <change-name> tasks` only for work that spans sessions or needs a
+durable checklist; a present task list is still schema-validated, and any
+pending task in it still blocks `verify` and `archive`. Its sections may be
+partial, and the `testing_gates` block is an optional legacy reference: the
+configured regression command, recorded by `evidence-run` where the project opts
+in, is the proof that tests ran.
 
 ## Requirement Citations
 

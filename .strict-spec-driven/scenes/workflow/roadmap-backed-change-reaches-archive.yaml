@@ -27,7 +27,7 @@ main_flow:
       - spec_id: cli-foundation
         requirement_id: cli-roadmap-recommend-command
   scaffold:
-    action: The agent asks the recommendation command to create the change container, which names it exactly after the recommended planned change id, and then authors its proposal, design, tasks, and questions through named CLI arguments, with the roadmap milestone and planned change recorded on the proposal.
+    action: The agent asks the recommendation command to create the change container, which names it exactly after the recommended planned change id, and then authors its proposal, design, and questions through named CLI arguments, adding a task list only when the work spans sessions, with the roadmap milestone and planned change recorded on the proposal.
     covered_by:
       - spec_id: cli-foundation
         requirement_id: cli-propose-populates-artifacts-from-structured-input
@@ -41,6 +41,8 @@ main_flow:
         requirement_id: cli-generate-proposal-infers-roadmap-link
       - spec_id: cli-foundation
         requirement_id: cli-roadmap-backed-guidance-creates-change-through-recommend
+      - spec_id: cli-foundation
+        requirement_id: cli-change-task-list-is-optional
   record-delta:
     action: The agent records the change's spec impact as a delta artifact whose operations address requirements by stable id.
     covered_by:
@@ -54,12 +56,14 @@ main_flow:
       - spec_id: cli-foundation
         requirement_id: cli-verify-checks-open-questions
   implement:
-    action: The agent completes the pending tasks in list order, marking each complete through the CLI as it finishes.
+    action: The agent implements the change; when the change carries a task list, it completes the pending tasks in list order, marking each complete through the CLI as it finishes.
     covered_by:
       - spec_id: cli-foundation
         requirement_id: cli-apply-completes-next-pending-task
       - spec_id: cli-foundation
         requirement_id: cli-apply-emits-task-status-json
+      - spec_id: cli-foundation
+        requirement_id: cli-apply-reads-tasks-yaml
   run-regression:
     action: The agent runs the configured complete project regression and the coverage gate, which exits non-zero when measured coverage falls below the declared threshold.
     covered_by:
@@ -133,7 +137,7 @@ exception_flows:
           - spec_id: testing-coverage-gate
             requirement_id: self-hosted-coverage-contract
   verification-refuses-archive:
-    trigger: Verification reports a pending task, an invalid artifact, an unset testing gate, or a delta target another active change already claims.
+    trigger: Verification reports a pending task of a present task list, an invalid artifact, a set testing gate naming a missing Testing task, or a delta target another active change already claims.
     steps:
       refuse-and-name-blockers:
         action: Archive is refused and the deterministic diagnostics name each blocker, so the change returns to implementation rather than merging partially.

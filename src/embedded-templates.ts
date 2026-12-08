@@ -3427,7 +3427,7 @@ artifact_name: task-list
 description: Strict YAML task list artifact (v2 keyed-map format).
 example_ref: ../../../examples/strict-spec-driven/task-list.yaml
 json_schema:
-  $schema: "http://json-schema.org/draft-07/schema#"
+  $schema: http://json-schema.org/draft-07/schema#
   type: object
   additionalProperties: false
   required:
@@ -3437,7 +3437,6 @@ json_schema:
     - schema_file
     - change
     - sections
-    - testing_gates
   properties:
     schema:
       type: string

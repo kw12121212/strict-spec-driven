@@ -223,11 +223,10 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
       "  strict-spec-cli generate <change-name> delta-tech --target-standard <id> [--tech-path <path>] [--title <text> --category <cat>] [--operation <ADDED|MODIFIED|REMOVED> --rule <id> --strength <MUST|SHOULD|MAY> --statement <text> --rationale <text> --method <lint|ci|test|review|manual> [--detail <text>] [--example-good <text>] [--example-bad <text>] [--exception <text>] | --rule <id> --reason <text>]...",
       "  strict-spec-cli generate <change-name> delta-scene --target-scene <id> [--title <text> --area <area> (--actor <name> --role <text>)... (--precondition <text>)...] [--operation <ADDED|MODIFIED|REMOVED> [--exception-flow <flow-id> --trigger <text>] (--step <id> | --exception-step <flow-id>:<step-id>) (--action <text> (--covered-by <spec-id>:<requirement-id> | --no-coverage-reason <text>) | --reason <text>)]... [--remove-step <step-id|flow-id:step-id>]...",
       "",
-      "Task examples (run in order in a project with strict workflow state; recorded --command values are not executed by generate):",
+      "Task examples (a task list is optional and written only for work that spans sessions; run in order in a project with strict workflow state; recorded --command values are not executed by generate):",
       '  strict-spec-cli generate example-change tasks --implementation --task implement-work --text "Implement the scoped behavior."',
       '  strict-spec-cli generate example-change tasks --testing --task run-tests --text "Run the project tests." --command "bun test/run.ts"',
       '  strict-spec-cli generate example-change tasks --verification --task verify-scope --text "Verify the scope."',
-      "  strict-spec-cli generate example-change tasks --validation-task run-tests --unit-test-task run-tests",
       '  strict-spec-cli generate example-change tasks --implementation --task prerequisite --text "Prepare the prerequisite." --before implement-work --implementation --task follow-up --text "Finish the implementation." --after implement-work',
       '  strict-spec-cli generate example-change tasks --implementation --task implement-work --text "Implement the revised scope."',
       '  strict-spec-cli generate example-change tasks --remove follow-up --verification --task follow-up --text "Review the final result."',
@@ -604,13 +603,13 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
         name: "--validation-task",
         arity: "value",
         valueLabel: "<id>",
-        description: "Set the validation testing gate; must name a task id in the Testing section.",
+        description: "Optional legacy gate: set the validation testing gate, which must name a task id in the Testing section. Gates are never required; CLI-recorded regression evidence (evidence-run) is the proof that tests ran Pass an empty value (--validation-task=) to clear it, for example after removing the Testing task it named.",
       },
       {
         name: "--unit-test-task",
         arity: "value",
         valueLabel: "<id>",
-        description: "Set the unit-test testing gate; must name a task id in the Testing section.",
+        description: "Optional legacy gate: set the unit-test testing gate, which must name a task id in the Testing section. Gates are never required; CLI-recorded regression evidence (evidence-run) is the proof that tests ran Pass an empty value (--unit-test-task=) to clear it, for example after removing the Testing task it named.",
       },
       {
         name: "--target-spec",
@@ -921,7 +920,10 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
       description: "A JSON result naming the task that was marked complete.",
     },
     exitCodes: SUCCESS_EXIT_CODES,
-    notes: ["This command mutates tasks.yaml; never run it merely to inspect status — use next instead."],
+    notes: [
+      "This command mutates tasks.yaml; never run it merely to inspect status — use next instead.",
+      "A task list is optional: for a change without tasks.yaml it exits 1 stating that the change has no task list, and writes nothing.",
+    ],
   },
 
   verify: {

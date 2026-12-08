@@ -1,6 +1,6 @@
 ---
 name: strict-spec-propose
-description: Propose a new strict change from a user request, standalone or scoped to a named roadmap milestone. Use to scaffold proposal.yaml, design.yaml, tasks.yaml, questions.yaml, and optional delta artifacts under .strict-spec-driven/changes/<name>/, sourcing the planned change from roadmap-recommend when the request names a milestone and stopping at proposal validation either way.
+description: Propose a new strict change from a user request, standalone or scoped to a named roadmap milestone. Use to scaffold proposal.yaml, design.yaml, questions.yaml, an optional tasks.yaml, and optional delta artifacts under .strict-spec-driven/changes/<name>/, sourcing the planned change from roadmap-recommend when the request names a milestone and stopping at proposal validation either way.
 metadata:
   skill_id: strict_spec_propose
   author: strict-spec-driven
@@ -126,9 +126,10 @@ satisfy artifact shape.
   absent. Live standards are never edited during a change.
 - UI work splits: observable behavior is spec, engineering and design rules a
   `ui`-category standard, pixel fidelity visual-regression snapshots.
-- A technical-only change still carries complete tasks: the script, tooling,
+- A technical-only change still plans complete coverage — the script, tooling,
   asset, or skill edits, focused tests, validation commands, `ready`/`verify`,
-  and archive or archive-merge checks when archive consumes what it changes.
+  and archive or archive-merge checks when archive consumes what it changes —
+  in its design and, when it carries one, its task list.
 
 ## Roadmap-Backed Milestone Mode
 
@@ -193,15 +194,20 @@ run `init` from this skill.
    deviation as a decision, and raising a would-be MUST violation as an open
    question. Questions carry intake gaps open and given answers resolved.
 
-5. **Generate `tasks.yaml` with one CLI invocation per task** — read
-   `strict-spec-cli generate --help --json` first; it owns the argument
-   semantics. Each task is one `generate <change-name> tasks` invocation opened
+5. **Generate `tasks.yaml` with one CLI invocation per task** — only when the
+   work spans sessions or needs a durable checklist; otherwise skip this step.
+   `verify` and `archive` never require a task list, and the configured
+   regression command — recorded by `evidence-run` where the project opts in —
+   is the proof that tests ran. Read `strict-spec-cli generate --help --json`
+   first; it owns the argument semantics. Each task is one
+   `generate <change-name> tasks` invocation opened
    by a valueless section selector — `--implementation`, `--testing`, or
    `--verification` — owning the fields after it. Restating a task merges only
    the fields passed. Task order is the order `apply` walks: a task that must
    run before existing pending work is placed with `--before` or `--after`,
-   never appended. Testing tasks carry a runnable command and both testing
-   gates name one; `valid` without `ready` is a successful, incomplete write.
+   never appended. Testing tasks carry a runnable command; testing gates are
+   optional legacy references. `valid` without `ready` is a successful,
+   incomplete write.
    Done when every scoped edit, test, and validation command has a task.
 
 6. **Author the delta scene** — for user-observable behavior, as the scene
@@ -229,7 +235,7 @@ run `init` from this skill.
    diagnostics are expected at proposal time.
 
 10. **Hand off** — summarize scope, key decisions, checkpoint refinements, task
-    count, unchanged behavior, and open questions, and recommend
+    count when a task list exists, unchanged behavior, and open questions, and recommend
     `strict-spec-auto` without invoking it; open questions are resolved through
     `strict-spec-auto` or `strict-spec-apply` before coding starts.
 

@@ -9943,7 +9943,7 @@ artifact_name: task-list
 description: Strict YAML task list artifact (v2 keyed-map format).
 example_ref: ../../../examples/strict-spec-driven/task-list.yaml
 json_schema:
-  $schema: "http://json-schema.org/draft-07/schema#"
+  $schema: http://json-schema.org/draft-07/schema#
   type: object
   additionalProperties: false
   required:
@@ -9953,7 +9953,6 @@ json_schema:
     - schema_file
     - change
     - sections
-    - testing_gates
   properties:
     schema:
       type: string
@@ -16323,7 +16322,7 @@ function normalizeTaskRecord(task, fieldPath) {
 }
 function buildTaskListArtifact(changeName, input) {
   const sectionsInput = asRecord2(input.sections, "$.sections");
-  const gatesInput = asRecord2(input.testing_gates, "$.testing_gates");
+  const gatesInput = input.testing_gates === undefined ? {} : asRecord2(input.testing_gates, "$.testing_gates");
   const sections = {};
   for (const sectionName of TASK_SECTION_NAMES) {
     const sectionInput = sectionsInput[sectionName];
@@ -16343,6 +16342,8 @@ function buildTaskListArtifact(changeName, input) {
   if (unknownSections.length > 0) {
     throw new Error(`input field '$.sections' has unknown section(s): ${unknownSections.join(", ")}`);
   }
+  const validationTask = asGateReference(gatesInput.validation_task, "$.testing_gates.validation_task");
+  const unitTestTask = asGateReference(gatesInput.unit_test_task, "$.testing_gates.unit_test_task");
   return {
     schema: "strict-spec-driven/task-list/v2",
     schema_version: 2,
@@ -16350,13 +16351,12 @@ function buildTaskListArtifact(changeName, input) {
     schema_file: "templates/strict-spec-driven/schemas/task-list.yaml",
     change: changeName,
     sections,
-    testing_gates: {
-      validation_task: asGateReference(gatesInput.validation_task, "$.testing_gates.validation_task"),
-      unit_test_task: asGateReference(gatesInput.unit_test_task, "$.testing_gates.unit_test_task")
-    }
+    ...validationTask !== "" || unitTestTask !== "" ? { testing_gates: { validation_task: validationTask, unit_test_task: unitTestTask } } : {}
   };
 }
 function asGateReference(value, fieldPath) {
+  if (value === undefined)
+    return "";
   if (typeof value !== "string") {
     throw new Error(`input field '${fieldPath}' must be a string`);
   }
@@ -16367,27 +16367,10 @@ function computeTaskListReadiness(artifact, artifactPath) {
   const sections = shape.sections ?? {};
   const testingTaskIds = Object.keys(sections.Testing ?? {});
   const diagnostics = [];
-  for (const sectionName of TASK_SECTION_NAMES) {
-    if (Object.keys(sections[sectionName] ?? {}).length === 0) {
-      diagnostics.push({
-        source: "reference",
-        artifactPath,
-        fieldPath: `$.sections.${sectionName}`,
-        message: `task list has no ${sectionName} task yet; add at least one before verify`
-      });
-    }
-  }
   for (const gate of ["validation_task", "unit_test_task"]) {
     const reference = shape.testing_gates?.[gate];
-    if (typeof reference !== "string" || reference.length === 0) {
-      diagnostics.push({
-        source: "reference",
-        artifactPath,
-        fieldPath: `$.testing_gates.${gate}`,
-        message: `testing gate '${gate}' is not set yet; set it with --${gate.replaceAll("_", "-")}`
-      });
+    if (typeof reference !== "string" || reference.length === 0)
       continue;
-    }
     if (!testingTaskIds.includes(reference)) {
       diagnostics.push({
         source: "reference",
@@ -16932,11 +16915,10 @@ var COMMAND_METADATA_ENTRIES = {
       "  strict-spec-cli generate <change-name> delta-tech --target-standard <id> [--tech-path <path>] [--title <text> --category <cat>] [--operation <ADDED|MODIFIED|REMOVED> --rule <id> --strength <MUST|SHOULD|MAY> --statement <text> --rationale <text> --method <lint|ci|test|review|manual> [--detail <text>] [--example-good <text>] [--example-bad <text>] [--exception <text>] | --rule <id> --reason <text>]...",
       "  strict-spec-cli generate <change-name> delta-scene --target-scene <id> [--title <text> --area <area> (--actor <name> --role <text>)... (--precondition <text>)...] [--operation <ADDED|MODIFIED|REMOVED> [--exception-flow <flow-id> --trigger <text>] (--step <id> | --exception-step <flow-id>:<step-id>) (--action <text> (--covered-by <spec-id>:<requirement-id> | --no-coverage-reason <text>) | --reason <text>)]... [--remove-step <step-id|flow-id:step-id>]...",
       "",
-      "Task examples (run in order in a project with strict workflow state; recorded --command values are not executed by generate):",
+      "Task examples (a task list is optional and written only for work that spans sessions; run in order in a project with strict workflow state; recorded --command values are not executed by generate):",
       '  strict-spec-cli generate example-change tasks --implementation --task implement-work --text "Implement the scoped behavior."',
       '  strict-spec-cli generate example-change tasks --testing --task run-tests --text "Run the project tests." --command "bun test/run.ts"',
       '  strict-spec-cli generate example-change tasks --verification --task verify-scope --text "Verify the scope."',
-      "  strict-spec-cli generate example-change tasks --validation-task run-tests --unit-test-task run-tests",
       '  strict-spec-cli generate example-change tasks --implementation --task prerequisite --text "Prepare the prerequisite." --before implement-work --implementation --task follow-up --text "Finish the implementation." --after implement-work',
       '  strict-spec-cli generate example-change tasks --implementation --task implement-work --text "Implement the revised scope."',
       '  strict-spec-cli generate example-change tasks --remove follow-up --verification --task follow-up --text "Review the final result."'
@@ -17301,13 +17283,13 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--validation-task",
         arity: "value",
         valueLabel: "<id>",
-        description: "Set the validation testing gate; must name a task id in the Testing section."
+        description: "Optional legacy gate: set the validation testing gate, which must name a task id in the Testing section. Gates are never required; CLI-recorded regression evidence (evidence-run) is the proof that tests ran Pass an empty value (--validation-task=) to clear it, for example after removing the Testing task it named."
       },
       {
         name: "--unit-test-task",
         arity: "value",
         valueLabel: "<id>",
-        description: "Set the unit-test testing gate; must name a task id in the Testing section."
+        description: "Optional legacy gate: set the unit-test testing gate, which must name a task id in the Testing section. Gates are never required; CLI-recorded regression evidence (evidence-run) is the proof that tests ran Pass an empty value (--unit-test-task=) to clear it, for example after removing the Testing task it named."
       },
       {
         name: "--target-spec",
@@ -17590,7 +17572,10 @@ var COMMAND_METADATA_ENTRIES = {
       description: "A JSON result naming the task that was marked complete."
     },
     exitCodes: SUCCESS_EXIT_CODES,
-    notes: ["This command mutates tasks.yaml; never run it merely to inspect status — use next instead."]
+    notes: [
+      "This command mutates tasks.yaml; never run it merely to inspect status — use next instead.",
+      "A task list is optional: for a change without tasks.yaml it exits 1 stating that the change has no task list, and writes nothing."
+    ]
   },
   verify: {
     name: "verify",
@@ -23404,9 +23389,13 @@ function applyTask(tasksYamlContent) {
   };
 }
 function readChangeTasks(rootDir, changeName) {
-  const tasksPath = path16.join(rootDir, ".strict-spec-driven", "changes", changeName, "tasks.yaml");
-  if (!existsSync15(tasksPath)) {
+  const changePath = path16.join(rootDir, ".strict-spec-driven", "changes", changeName);
+  const tasksPath = path16.join(changePath, "tasks.yaml");
+  if (!existsSync15(changePath)) {
     throw new Error(`change '${changeName}' not found`);
+  }
+  if (!existsSync15(tasksPath)) {
+    throw new Error(`change '${changeName}' has no task list, so there is no task to mark complete; a task list is optional ` + `and is created only for work that spans sessions, with 'strict-spec-cli generate ${changeName} tasks --<named-args>'`);
   }
   return readFileSync14(tasksPath, "utf8");
 }
@@ -26059,7 +26048,7 @@ function checkTestingGates(artifact, artifactPath) {
     ["unit_test_task", gates.unit_test_task]
   ];
   for (const [gateName, taskId] of gateRefs) {
-    if (taskId !== undefined && !testingTaskIds.has(taskId)) {
+    if (taskId !== undefined && taskId !== "" && !testingTaskIds.has(taskId)) {
       diagnostics.push({
         source: "testing_gates",
         artifactPath,
@@ -26067,23 +26056,6 @@ function checkTestingGates(artifact, artifactPath) {
         message: `testing gate '${gateName}' references task '${taskId}' which does not exist in the Testing section`,
         expected: "existing Testing section task ID",
         actual: taskId
-      });
-    }
-  }
-  return diagnostics;
-}
-function checkTaskListCompleteness(artifact, artifactPath) {
-  const diagnostics = [];
-  const sections = artifact.sections ?? {};
-  for (const sectionName of TASK_SECTION_NAMES) {
-    if (Object.keys(sections[sectionName] ?? {}).length === 0) {
-      diagnostics.push({
-        source: "task_completeness",
-        artifactPath,
-        fieldPath: `$.sections.${sectionName}`,
-        message: `task list section '${sectionName}' has no tasks; add at least one before archiving`,
-        expected: "at least one task",
-        actual: "no tasks"
       });
     }
   }
@@ -26697,14 +26669,16 @@ function verifyChange(rootDir, changeName) {
     }
   }
   const artifactConfigs = [
-    ["change_proposal", "proposal.yaml", "proposal"],
-    ["change_design", "design.yaml", "design"],
-    ["task_list", "tasks.yaml", "tasks"],
-    ["question_list", "questions.yaml", "questions"]
+    ["change_proposal", "proposal.yaml", "proposal", true],
+    ["change_design", "design.yaml", "design", true],
+    ["task_list", "tasks.yaml", "tasks", false],
+    ["question_list", "questions.yaml", "questions", true]
   ];
-  for (const [artifactType, fileName, generateArtifactName] of artifactConfigs) {
+  for (const [artifactType, fileName, generateArtifactName, required] of artifactConfigs) {
     const filePath = path23.join(changeDir, fileName);
     const artifactPath = `.strict-spec-driven/changes/${changeName}/${fileName}`;
+    if (!existsSync22(filePath) && !required)
+      continue;
     if (!existsSync22(filePath)) {
       allDiagnostics.push({
         source: "missing_artifact",
@@ -26732,7 +26706,6 @@ function verifyChange(rootDir, changeName) {
       totalTasks = taskResult.totalTasks;
       completeTasks = taskResult.completeTasks;
       allDiagnostics.push(...checkTestingGates(taskArtifact, artifactPath));
-      allDiagnostics.push(...checkTaskListCompleteness(taskArtifact, artifactPath));
     }
     if (artifactType === "question_list") {
       const questionArtifact = artifact;
@@ -27207,7 +27180,7 @@ function archiveChange(rootDir, changeName) {
   if (!verifyResult.valid) {
     throw new Error(formatVerificationFailure(verifyResult));
   }
-  const requiredArtifacts = ["proposal.yaml", "design.yaml", "tasks.yaml", "questions.yaml"];
+  const requiredArtifacts = ["proposal.yaml", "design.yaml", "questions.yaml"];
   for (const artifactName of requiredArtifacts) {
     const artifactPath = path24.join(changeDir, artifactName);
     if (!existsSync23(artifactPath)) {
@@ -27462,7 +27435,8 @@ function printChangeArtifacts(rootDir, name, changeDir) {
   for (const artifact of ["proposal.yaml", "design.yaml", "tasks.yaml", "questions.yaml"]) {
     const artifactPath = path26.join(changeDir, artifact);
     const displayPath = normalizeRepoRelativePath2(rootDir, artifactPath);
-    writeOut(`  ${displayPath}${existsSync25(artifactPath) ? "" : " (missing)"}
+    const absentNote = artifact === "tasks.yaml" ? " (optional; not authored)" : " (missing)";
+    writeOut(`  ${displayPath}${existsSync25(artifactPath) ? "" : absentNote}
 `);
   }
   const specsDir = path26.join(changeDir, "specs");
@@ -28099,7 +28073,7 @@ var IMPLEMENTATION_TIME_DIAGNOSTIC_SOURCES = new Set([
 ]);
 function checkProposalReadiness(rootDir, changeName) {
   const verification = verifyChange(rootDir, changeName);
-  const diagnostics = verification.diagnostics.filter((diagnostic) => diagnostic.source !== "task_completion" && diagnostic.source !== "task_completeness" && !IMPLEMENTATION_TIME_DIAGNOSTIC_SOURCES.has(diagnostic.source));
+  const diagnostics = verification.diagnostics.filter((diagnostic) => diagnostic.source !== "task_completion" && !IMPLEMENTATION_TIME_DIAGNOSTIC_SOURCES.has(diagnostic.source));
   diagnostics.push(...checkDeterministicQuestionGateEvidence(rootDir, changeName));
   diagnostics.push(...checkRequirementIntakeEvidence(rootDir, changeName));
   const hasMissingDeltaSpecDiagnostic = listDeltaSpecFiles(rootDir, changeName).length === 0 && !hasExplicitEmptySpecDecision(rootDir, changeName);

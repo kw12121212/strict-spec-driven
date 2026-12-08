@@ -1,0 +1,19 @@
+schema: strict-spec-driven/lesson/v1
+schema_version: 1
+artifact_type: lesson
+schema_file: templates/strict-spec-driven/schemas/lesson.yaml
+lesson:
+  id: bundled-asset-edits-re-serialize-the-whole-file-55809b
+  title: Bundled asset edits re-serialize the whole file and drop YAML comments
+category: tooling
+status: active
+created_at: '2026-12-08T17:31:00.385Z'
+updated_at: '2026-12-08T17:31:00.385Z'
+context: Rewording two rules in templates/strict-spec-driven/scaffold/config.yaml through template-edit during make-change-task-list-optional.
+observation: template-edit succeeded and validated, but the write re-serialized the asset through js-yaml, dropping every guidance comment (the regression-command and coverage-contract examples, the maintenance-check block) and unfolding folded scalars; it also regenerated src/embedded-templates.ts in the same transaction, so restoring the asset alone left the bundle stale until the next build. Its help names keys like scaffold/config.yaml, which resolve to a doubled path; the bare key config.yaml is what works.
+takeaway: After any schema-edit, template-edit, sample-edit, or fixture-edit, read git diff of the asset before continuing; a diff larger than the addressed fields means the edit was lossy, and reverting requires restoring the asset and rebuilding the embedded bundle.
+applies_when: Editing a bundled YAML asset that carries comments or folded text, especially an init scaffold whose comments are user-facing guidance.
+occurrences:
+  - origin: change make-change-task-list-optional
+    date: '2026-12-08'
+    evidence: The scaffold config diff removed 31 comment and folded-text lines for a two-rule edit; the rule rewording was deferred to reduce-cli-authoring-overhead.

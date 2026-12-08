@@ -73,8 +73,8 @@ export const MCP_PROMPT_DEFINITIONS: McpPromptDefinition[] = [
   }),
   prompt("strict_apply_change", changeSchema, (args) => [
     `Use strict-spec-apply for change ${String(args.change)}.`,
-    "Read proposal.yaml, design.yaml, tasks.yaml, questions.yaml, delta specs, relevant main specs, and technical standards before editing.",
-    "Implement only the next pending task, then run apply to mark that task complete after the work is actually done.",
+    "Read proposal.yaml, design.yaml, questions.yaml, tasks.yaml when the change has one, delta specs, relevant main specs, and technical standards before editing.",
+    "With a task list, implement only the next pending task, then run apply to mark that task complete after the work is actually done; without one, implement the scope proposal.yaml and design.yaml describe and never run apply, which exits 1 for a change that has no task list.",
     "Run each task command before marking testing tasks complete and preserve unchanged_behavior.",
   ].join("\n")),
   prompt("strict_review_change", changeSchema, (args) => [

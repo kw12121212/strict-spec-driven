@@ -731,7 +731,8 @@ export function archiveChange(rootDir: string, changeName: string): ArchiveResul
     throw new Error(formatVerificationFailure(verifyResult));
   }
 
-  const requiredArtifacts = ["proposal.yaml", "design.yaml", "tasks.yaml", "questions.yaml"];
+  // tasks.yaml is optional; verifyChange above already validated it when present.
+  const requiredArtifacts = ["proposal.yaml", "design.yaml", "questions.yaml"];
   for (const artifactName of requiredArtifacts) {
     const artifactPath = path.join(changeDir, artifactName);
     if (!existsSync(artifactPath)) {

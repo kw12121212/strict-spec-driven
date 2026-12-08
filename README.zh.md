@@ -99,7 +99,7 @@ bun run install-strict-skills
 | `init` | 在项目中创建 `.strict-spec-driven/` 脚手架 |
 | `propose <name>` | 创建新的严格变更脚手架 |
 | `apply <name>` | 完成变更中的下一个待处理任务 |
-| `verify <name>` | 验证变更的制品和任务完成情况 |
+| `verify <name>` | 验证变更的制品，以及（变更带任务列表时）任务完成情况 |
 | `citation-status [--spec <id>]` | 报告需求引用覆盖率和悬空引用；从不拦截 |
 | `evidence-run <name>` | 运行配置的回归命令，并为变更记录由 CLI 执行的证据 |
 | `archive <name>` | 合并增量规范并将变更移入归档 |
@@ -144,7 +144,7 @@ Skills 是通过 `install.sh` 安装的 Agent Skills 包。在 Claude Code 中�
 |---|---|
 | `/strict-spec-init` | 在项目中初始化严格工作流 |
 | `/strict-spec-propose` | 提议新变更，可独立提出，也可限定到指名的路线图里程碑 |
-| `/strict-spec-apply` | 实现变更中的任务 |
+| `/strict-spec-apply` | 实现变更；变更带任务列表时按任务逐个推进 |
 | `/strict-spec-review` | 先验证变更是否完成，再基于证据审查代码质量 |
 | `/strict-spec-archive` | 归档已完成的变更并提交；`git push` 需你确认 |
 | `/strict-spec-auto` | 端到端自动化变更生命周期，最后提交但从不推送 |
@@ -249,6 +249,10 @@ strict-spec-cli evidence-run <change-name>
 ```
 
 `evidence-run` 在仓库根目录运行 `review_evidence.project_regression.command`，把输出写到 `.strict-spec-driven/.runtime/evidence/<change-name>.log`（`.runtime` 目录会忽略自身），并在变更的 `evidence.yaml` 中记录退出码和工作区指纹。项目启用后，如果证据缺失、运行失败，或者记录时的工作区与当前不同，`verify` 和 `archive` 都会拒绝该变更，并给出 `evidence-run` 作为修复命令。指纹不包含 `.strict-spec-driven/`，因此标记任务、记录 lesson、归档都不会让证据过期，而运行之后的任何其他修改都需要重跑。未启用的项目不会看到新诊断，`ready` 也从不检查证据。
+
+## 可选的任务列表
+
+`tasks.yaml` 是可选的。没有任务列表的变更同样可以通过 `verify`、`ready` 和 `archive`，对这样的变更运行 `apply` 会明确提示它没有任务列表。只有当工作跨多个会话、或需要一份持久的清单时，才用 `generate <change-name> tasks` 写任务列表；一旦存在，它仍会被按 schema 校验，其中任何未完成的任务仍会阻止 `verify` 和 `archive`。任务分组可以不齐全，`testing_gates` 只是可选的旧式引用：证明测试跑过的是配置好的回归命令——在启用的项目中由 `evidence-run` 记录。
 
 ## 需求引用
 

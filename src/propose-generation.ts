@@ -381,7 +381,7 @@ function normalizeTaskRecord(task: unknown, fieldPath: string): GenerationInputR
 
 function buildTaskListArtifact(changeName: string, input: GenerationInputRecord): unknown {
   const sectionsInput = asRecord(input.sections, "$.sections");
-  const gatesInput = asRecord(input.testing_gates, "$.testing_gates");
+  const gatesInput = input.testing_gates === undefined ? {} : asRecord(input.testing_gates, "$.testing_gates");
 
   const sections: GenerationInputRecord = {};
   for (const sectionName of TASK_SECTION_NAMES) {
@@ -404,6 +404,8 @@ function buildTaskListArtifact(changeName: string, input: GenerationInputRecord)
     throw new Error(`input field '$.sections' has unknown section(s): ${unknownSections.join(", ")}`);
   }
 
+  const validationTask = asGateReference(gatesInput.validation_task, "$.testing_gates.validation_task");
+  const unitTestTask = asGateReference(gatesInput.unit_test_task, "$.testing_gates.unit_test_task");
   return {
     schema: "strict-spec-driven/task-list/v2",
     schema_version: 2,
@@ -411,16 +413,16 @@ function buildTaskListArtifact(changeName: string, input: GenerationInputRecord)
     schema_file: "templates/strict-spec-driven/schemas/task-list.yaml",
     change: changeName,
     sections,
-    testing_gates: {
-      // Gates may be empty while a task list is still being built one task at a time; the empty
-      // string is schema-valid and surfaces as a non-fatal readiness diagnostic.
-      validation_task: asGateReference(gatesInput.validation_task, "$.testing_gates.validation_task"),
-      unit_test_task: asGateReference(gatesInput.unit_test_task, "$.testing_gates.unit_test_task"),
-    },
+    // Testing gates are optional legacy references; regression evidence is the proof that tests
+    // ran. The block is written only when a gate is set, keeping both keys for schema shape.
+    ...(validationTask !== "" || unitTestTask !== ""
+      ? { testing_gates: { validation_task: validationTask, unit_test_task: unitTestTask } }
+      : {}),
   };
 }
 
 function asGateReference(value: unknown, fieldPath: string): string {
+  if (value === undefined) return "";
   if (typeof value !== "string") {
     throw new Error(`input field '${fieldPath}' must be a string`);
   }
@@ -438,28 +440,11 @@ export function computeTaskListReadiness(artifact: unknown, artifactPath: string
   const testingTaskIds = Object.keys(sections.Testing ?? {});
   const diagnostics: ValidationDiagnostic[] = [];
 
-  for (const sectionName of TASK_SECTION_NAMES) {
-    if (Object.keys(sections[sectionName] ?? {}).length === 0) {
-      diagnostics.push({
-        source: "reference",
-        artifactPath,
-        fieldPath: `$.sections.${sectionName}`,
-        message: `task list has no ${sectionName} task yet; add at least one before verify`,
-      });
-    }
-  }
-
+  // Sections and gates are both optional, so only a set gate naming a missing Testing task is
+  // reported; an unset gate or an absent section is not a readiness gap.
   for (const gate of ["validation_task", "unit_test_task"] as const) {
     const reference = shape.testing_gates?.[gate];
-    if (typeof reference !== "string" || reference.length === 0) {
-      diagnostics.push({
-        source: "reference",
-        artifactPath,
-        fieldPath: `$.testing_gates.${gate}`,
-        message: `testing gate '${gate}' is not set yet; set it with --${gate.replaceAll("_", "-")}`,
-      });
-      continue;
-    }
+    if (typeof reference !== "string" || reference.length === 0) continue;
     if (!testingTaskIds.includes(reference)) {
       diagnostics.push({
         source: "reference",

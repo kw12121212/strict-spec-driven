@@ -24809,7 +24809,7 @@ artifact_name: task-list
 description: Strict YAML task list artifact (v2 keyed-map format).
 example_ref: ../../../examples/strict-spec-driven/task-list.yaml
 json_schema:
-  $schema: "http://json-schema.org/draft-07/schema#"
+  $schema: http://json-schema.org/draft-07/schema#
   type: object
   additionalProperties: false
   required:
@@ -24819,7 +24819,6 @@ json_schema:
     - schema_file
     - change
     - sections
-    - testing_gates
   properties:
     schema:
       type: string
@@ -30387,11 +30386,10 @@ var COMMAND_METADATA_ENTRIES = {
       "  strict-spec-cli generate <change-name> delta-tech --target-standard <id> [--tech-path <path>] [--title <text> --category <cat>] [--operation <ADDED|MODIFIED|REMOVED> --rule <id> --strength <MUST|SHOULD|MAY> --statement <text> --rationale <text> --method <lint|ci|test|review|manual> [--detail <text>] [--example-good <text>] [--example-bad <text>] [--exception <text>] | --rule <id> --reason <text>]...",
       "  strict-spec-cli generate <change-name> delta-scene --target-scene <id> [--title <text> --area <area> (--actor <name> --role <text>)... (--precondition <text>)...] [--operation <ADDED|MODIFIED|REMOVED> [--exception-flow <flow-id> --trigger <text>] (--step <id> | --exception-step <flow-id>:<step-id>) (--action <text> (--covered-by <spec-id>:<requirement-id> | --no-coverage-reason <text>) | --reason <text>)]... [--remove-step <step-id|flow-id:step-id>]...",
       "",
-      "Task examples (run in order in a project with strict workflow state; recorded --command values are not executed by generate):",
+      "Task examples (a task list is optional and written only for work that spans sessions; run in order in a project with strict workflow state; recorded --command values are not executed by generate):",
       '  strict-spec-cli generate example-change tasks --implementation --task implement-work --text "Implement the scoped behavior."',
       '  strict-spec-cli generate example-change tasks --testing --task run-tests --text "Run the project tests." --command "bun test/run.ts"',
       '  strict-spec-cli generate example-change tasks --verification --task verify-scope --text "Verify the scope."',
-      "  strict-spec-cli generate example-change tasks --validation-task run-tests --unit-test-task run-tests",
       '  strict-spec-cli generate example-change tasks --implementation --task prerequisite --text "Prepare the prerequisite." --before implement-work --implementation --task follow-up --text "Finish the implementation." --after implement-work',
       '  strict-spec-cli generate example-change tasks --implementation --task implement-work --text "Implement the revised scope."',
       '  strict-spec-cli generate example-change tasks --remove follow-up --verification --task follow-up --text "Review the final result."'
@@ -30756,13 +30754,13 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--validation-task",
         arity: "value",
         valueLabel: "<id>",
-        description: "Set the validation testing gate; must name a task id in the Testing section."
+        description: "Optional legacy gate: set the validation testing gate, which must name a task id in the Testing section. Gates are never required; CLI-recorded regression evidence (evidence-run) is the proof that tests ran Pass an empty value (--validation-task=) to clear it, for example after removing the Testing task it named."
       },
       {
         name: "--unit-test-task",
         arity: "value",
         valueLabel: "<id>",
-        description: "Set the unit-test testing gate; must name a task id in the Testing section."
+        description: "Optional legacy gate: set the unit-test testing gate, which must name a task id in the Testing section. Gates are never required; CLI-recorded regression evidence (evidence-run) is the proof that tests ran Pass an empty value (--unit-test-task=) to clear it, for example after removing the Testing task it named."
       },
       {
         name: "--target-spec",
@@ -31045,7 +31043,10 @@ var COMMAND_METADATA_ENTRIES = {
       description: "A JSON result naming the task that was marked complete."
     },
     exitCodes: SUCCESS_EXIT_CODES,
-    notes: ["This command mutates tasks.yaml; never run it merely to inspect status — use next instead."]
+    notes: [
+      "This command mutates tasks.yaml; never run it merely to inspect status — use next instead.",
+      "A task list is optional: for a change without tasks.yaml it exits 1 stating that the change has no task list, and writes nothing."
+    ]
   },
   verify: {
     name: "verify",
@@ -33165,8 +33166,8 @@ var MCP_PROMPT_DEFINITIONS = [
   }),
   prompt("strict_apply_change", changeSchema, (args) => [
     `Use strict-spec-apply for change ${String(args.change)}.`,
-    "Read proposal.yaml, design.yaml, tasks.yaml, questions.yaml, delta specs, relevant main specs, and technical standards before editing.",
-    "Implement only the next pending task, then run apply to mark that task complete after the work is actually done.",
+    "Read proposal.yaml, design.yaml, questions.yaml, tasks.yaml when the change has one, delta specs, relevant main specs, and technical standards before editing.",
+    "With a task list, implement only the next pending task, then run apply to mark that task complete after the work is actually done; without one, implement the scope proposal.yaml and design.yaml describe and never run apply, which exits 1 for a change that has no task list.",
     "Run each task command before marking testing tasks complete and preserve unchanged_behavior."
   ].join(`
 `)),
@@ -33256,9 +33257,10 @@ function enumerateTemplateIds(projectRoot, resourceName) {
   switch (resourceName) {
     case "change_proposal":
     case "change_design":
-    case "change_tasks":
     case "change_questions":
       return listDirs(strictPath(projectRoot, "changes")).filter((entry) => entry !== "archive");
+    case "change_tasks":
+      return listDirs(strictPath(projectRoot, "changes")).filter((entry) => entry !== "archive" && existsSync5(strictPath(projectRoot, `changes/${entry}/tasks.yaml`)));
     case "spec":
       return listSpecIds(projectRoot);
     case "roadmap_milestone":
@@ -33345,7 +33347,10 @@ function readChangeArtifact(projectRoot, change, artifact) {
   const activePath = strictPath(projectRoot, `changes/${change}/${artifact}.yaml`);
   if (existsSync5(activePath))
     return readAndValidateYaml(activePath);
-  const archived = listDirs(strictPath(projectRoot, "changes/archive")).filter((entry) => entry === change || entry.endsWith(`-${change}`)).sort();
+  if (existsSync5(strictPath(projectRoot, `changes/${change}`))) {
+    throw new Error(`strict change artifact not found: ${change}/${artifact}`);
+  }
+  const archived = listDirs(strictPath(projectRoot, "changes/archive")).filter((entry) => entry === change || new RegExp(`^\\d{4}-\\d{2}-\\d{2}-${change}$`).test(entry)).sort();
   if (archived.length > 0) {
     return readAndValidateYaml(strictPath(projectRoot, `changes/archive/${archived.at(-1)}/${artifact}.yaml`));
   }

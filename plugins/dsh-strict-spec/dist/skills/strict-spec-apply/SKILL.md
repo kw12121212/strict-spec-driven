@@ -1,6 +1,6 @@
 ---
 name: strict-spec-apply
-description: Implement the tasks in a strict YAML change. Read the current change artifacts, work through tasks in order, and use the strict apply command only to mark the next pending task complete.
+description: Implement a strict YAML change. Read the current change artifacts, work through its tasks in order when it carries a task list, and use the strict apply command only to mark the next pending task complete.
 metadata:
   skill_id: strict_spec_apply
   author: strict-spec-driven
@@ -61,7 +61,9 @@ run `init` from this skill.
    tradeoffs, then stop until every entry is resolved by an explicit answer.
 
 4. **Implement tasks in order** — take pending tasks top to bottom, reading the
-   relevant code before editing it.
+   relevant code before editing it. A change without `tasks.yaml` is
+   implemented from its proposal, design, and delta artifacts; `apply` exits 1
+   for it, so the task bullets below apply only when a task list exists.
    - Preserve every `proposal.yaml.unchanged_behavior` item.
    - Never break a MUST rule of an applicable standard, and follow each SHOULD
      rule unless `design.yaml` justifies a deviation. When a task can only be
@@ -92,13 +94,14 @@ run `init` from this skill.
    coverage. A step needing a requirement nobody wrote is a finding to raise,
    never a waiver to invent.
 
-6. **Gitignore hygiene** — once every task is complete, run `git status --short`
+6. **Gitignore hygiene** — once the implementation is complete, run `git status --short`
    and add `.gitignore` entries for generated non-source artifacts such as
    build output, dependency and cache directories, and logs; never ignore
    source, configuration, or deliberate project output.
 
-7. **Finish** — done when `tasks.yaml` holds no pending task; suggest
-   `strict-spec-review`.
+7. **Finish** — done when `tasks.yaml` holds no pending task, or, for a change
+   without a task list, when the proposal's scope is implemented and tested;
+   suggest `strict-spec-review`.
 
 ## Rules
 

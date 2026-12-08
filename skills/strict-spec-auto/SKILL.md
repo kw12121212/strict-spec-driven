@@ -93,9 +93,11 @@ run `init` from this skill.
 
 3. **Propose or resume the change** — scaffold a new change with `propose` and
    author it through the delegated scene-first-routing, change-intake-gate,
-   spec-artifact-routing, delta-artifact-authoring, and task-list-authoring
-   procedures, the scene before the delta spec it covers and a dedicated lint
-   Testing task ahead of full test tasks when the project has a lint command.
+   spec-artifact-routing, and delta-artifact-authoring procedures, the scene
+   before the delta spec it covers. A task list is optional: for work spanning
+   sessions, follow the delegated task-list-authoring procedure with a
+   dedicated lint Testing task ahead of full test tasks when the project has a
+   lint command.
    Then run the proposal checkpoint: a semantic self-check of every file in the
    change against the request, main specs, and standards for decision-ready
    detail in scope, unchanged behavior, design decisions, task coverage,

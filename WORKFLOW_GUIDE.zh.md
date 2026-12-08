@@ -33,7 +33,7 @@ propose / brainstorm / bugfix / roadmap-recommend
         → apply → review → archive（并提交）
 ```
 
-- `/strict-spec-apply` 按顺序实现任务。
+- `/strict-spec-apply` 实现变更；变更带有可选的任务列表时按任务顺序推进。
 - `/strict-spec-review` 先过 `verify` 就绪门禁，再基于证据审查代码，并要求完整回归通过。
 - `/strict-spec-archive` 把 delta spec、delta tech、delta scene 合并进现行制品，对账路线图状态，把变更移入 `changes/archive/`，并只提交这一个变更。`git push` 始终等操作者确认。
 - `/strict-spec-auto` 无人值守地跑完以上全部，只在需求问题和开放问题处停下；它会提交，但从不推送。

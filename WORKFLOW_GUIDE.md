@@ -41,7 +41,8 @@ propose / brainstorm / bugfix / roadmap-recommend
         → apply → review → archive (and commit)
 ```
 
-- `/strict-spec-apply` implements tasks in order.
+- `/strict-spec-apply` implements the change, in task order when it carries an
+  optional task list.
 - `/strict-spec-review` opens with the `verify` readiness gate, then reviews the
   code from evidence and requires the full regression to pass.
 - `/strict-spec-archive` merges delta specs, delta tech, and delta scenes into

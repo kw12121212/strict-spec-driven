@@ -366,19 +366,20 @@ requirements:
         - THEN: the skill recommends strict-spec-auto as a next step without invoking it automatically
   yaml-task-testing-gates:
     strength: MUST
-    statement: The system MUST represent validation and unit test task gates in task-list artifacts through structured fields, referencing task keys that exist within the Testing section.
+    statement: The system MUST treat validation and unit test task gates as optional structured fields of a task-list artifact, so a task list without testing_gates is schema-valid, and MUST require every gate that is set to reference a task key that exists within the Testing section.
     scenarios:
       testing-gates-are-machine-readable:
-        - GIVEN: a strict YAML task-list artifact is reviewed
+        - GIVEN: a strict YAML task-list artifact that sets testing gates is reviewed
         - WHEN: testing gates are inspected
-        - THEN: the validation task reference is available as structured YAML data
-        - AND: the unit test task reference is available as structured YAML data
-        - AND: testing tasks expose explicit runnable command fields
+        - THEN: the validation and unit test task references are available as structured YAML data
       testing-gates-reference-existing-task-keys:
-        - GIVEN: a strict YAML task-list artifact with testing_gates is validated
-        - WHEN: each gate reference is checked
+        - GIVEN: a strict YAML task-list artifact with a set testing gate is validated
+        - WHEN: each set gate reference is checked
         - THEN: the referenced task key exists within the Testing section
-        - AND: the referenced task exposes a command field
+      testing-gates-are-optional:
+        - GIVEN: a strict YAML task-list artifact without a testing_gates block
+        - WHEN: it is validated against the task-list schema
+        - THEN: no schema violation is reported
   structured-yaml-semantics:
     strength: MUST
     statement: The system MUST represent workflow artifact meaning through structured YAML fields rather than Markdown headings, frontmatter, list indentation, or free-form prose conventions.

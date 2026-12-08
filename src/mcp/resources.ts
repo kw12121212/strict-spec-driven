@@ -67,9 +67,12 @@ function enumerateTemplateIds(projectRoot: string, resourceName: string): string
   switch (resourceName) {
     case "change_proposal":
     case "change_design":
-    case "change_tasks":
     case "change_questions":
       return listDirs(strictPath(projectRoot, "changes")).filter((entry) => entry !== "archive");
+    case "change_tasks":
+      // The task list is optional, so only changes that carry one are listed.
+      return listDirs(strictPath(projectRoot, "changes"))
+        .filter((entry) => entry !== "archive" && existsSync(strictPath(projectRoot, `changes/${entry}/tasks.yaml`)));
     case "spec":
       return listSpecIds(projectRoot);
     case "roadmap_milestone":
@@ -158,8 +161,14 @@ function readChangeArtifact(projectRoot: string, change: string, artifact: strin
   if (!CHANGE_ARTIFACTS.has(artifact)) throw new Error(`unknown strict change artifact: ${artifact}`);
   const activePath = strictPath(projectRoot, `changes/${change}/${artifact}.yaml`);
   if (existsSync(activePath)) return readAndValidateYaml(activePath);
+  // An active change that lacks an optional artifact (such as tasks.yaml) never falls back to an
+  // archived one, and the archive match is the exact date-prefixed name, so an unrelated archived
+  // change whose name merely ends with this one is never returned.
+  if (existsSync(strictPath(projectRoot, `changes/${change}`))) {
+    throw new Error(`strict change artifact not found: ${change}/${artifact}`);
+  }
   const archived = listDirs(strictPath(projectRoot, "changes/archive"))
-    .filter((entry) => entry === change || entry.endsWith(`-${change}`))
+    .filter((entry) => entry === change || new RegExp(`^\\d{4}-\\d{2}-\\d{2}-${change}$`).test(entry))
     .sort();
   if (archived.length > 0) {
     return readAndValidateYaml(strictPath(projectRoot, `changes/archive/${archived.at(-1)}/${artifact}.yaml`));
