@@ -22,6 +22,7 @@ generate: strict-spec-cli generate <change-name> tasks --<named-args>
 apply: strict-spec-cli apply <change-name>
 scene-status: strict-spec-cli scene-status [--area <area>] [--scene <scene-id>]
 verify: strict-spec-cli verify <change-name>
+evidence-run: strict-spec-cli evidence-run <change-name>
 ```
 
 ## CLI-Only YAML Authoring Protocol
@@ -67,7 +68,9 @@ run `init` from this skill.
      finished by breaking a MUST rule, raise an open question. A standard that
      must itself change is carried as delta tech under `changes/<name>/tech/`
      (`schema-show delta-tech`), never as a live edit.
-   - A Testing task is done only when its `command` has run and passed.
+   - A Testing task is done only when its `command` has run and passed; when
+     the project sets `require_cli_evidence`, run the regression through
+     `evidence-run <change-name>` so the run is recorded, not self-reported.
    - Cite each MUST requirement the change ADDs or MODIFIES from the test that
      demonstrates it (token grammar: `citation-status --help`); `verify` blocks
      an uncited one and names the token.

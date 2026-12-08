@@ -15330,6 +15330,7 @@ var KNOWN_ARTIFACT_TYPES = new Set([
   "change_proposal",
   "change_design",
   "task_list",
+  "change_evidence",
   "question_list",
   "delta_spec",
   "delta_tech",

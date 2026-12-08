@@ -233,6 +233,13 @@ export const MCP_MUTATING_TOOL_INVENTORY: McpCapabilityInventory["tools"] = [
     mutates: true,
   },
   {
+    name: "evidence_run",
+    description: mcpToolDescription("evidence-run"),
+    safety: "write",
+    cliCommand: "evidence-run",
+    mutates: true,
+  },
+  {
     name: "archive_change",
     description: mcpToolDescription("archive"),
     safety: "release",

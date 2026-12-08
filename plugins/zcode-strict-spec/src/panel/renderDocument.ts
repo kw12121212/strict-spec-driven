@@ -7,7 +7,7 @@
  * zero `innerHTML` anywhere.
  */
 import type { DocumentRecord, LocatedParseError, OwnedPlannedChangeEntry, ReadError } from "../model/nodes.ts";
-import { designView, proposalView, questionsView, tasksView } from "../view/changeParts.ts";
+import { designView, evidenceView, proposalView, questionsView, tasksView } from "../view/changeParts.ts";
 import {
   architectureView,
   configView,
@@ -1728,6 +1728,60 @@ function renderDesignSystem(ctx: RenderDocContext, data: unknown): DomLikeElemen
   return root;
 }
 
+function renderEvidence(ctx: RenderDocContext, data: unknown): DomLikeElement {
+  const view = evidenceView(data);
+  const body = view.body;
+  const root = createEl(ctx.doc, "div", { class: "ss-doc-inner", "data-renderer": "change_evidence" });
+  const passed = body.exitStatus === "0" && body.treeChangedDuringRun !== "true";
+  root.appendChild(
+    createEl(
+      ctx.doc,
+      "div",
+      { class: "ss-title-row" },
+      createEl(ctx.doc, "h2", { class: "ss-title" }, t(ctx, "view.evidence.title")),
+      createEl(
+        ctx.doc,
+        "span",
+        { class: passed ? "ss-badge ss-badge-accent" : "ss-badge", "data-evidence-passed": String(passed) },
+        t(ctx, passed ? "view.evidence.passed" : "view.evidence.failed"),
+      ),
+    ),
+  );
+  const facts = renderHeaderFacts(ctx.doc, view.header);
+  if (facts !== null) root.appendChild(facts);
+  if (body.treeChangedDuringRun === "true") {
+    root.appendChild(createEl(ctx.doc, "div", { class: "ss-warn-box" }, t(ctx, "view.evidence.unstable")));
+  }
+  const row = (label: string, value: string | undefined, mono = false): DomLikeElement | null => value === undefined
+    ? null
+    : createEl(
+      ctx.doc,
+      "div",
+      { class: "ss-kv-row" },
+      createEl(ctx.doc, "span", { class: "ss-kv-key" }, `${label}:`),
+      createEl(ctx.doc, "span", mono ? { class: "ss-mono" } : {}, value),
+    );
+  const runRows = [
+    row(t(ctx, "view.evidence.command"), body.command, true),
+    row(t(ctx, "view.evidence.exitStatus"), body.exitStatus, true),
+    row(t(ctx, "view.evidence.started"), body.startedAt),
+    row(t(ctx, "view.evidence.finished"), body.finishedAt),
+    row(t(ctx, "view.evidence.log"), body.logPath, true),
+  ].filter((entry): entry is DomLikeElement => entry !== null);
+  if (runRows.length > 0) root.appendChild(renderSection(ctx.doc, t(ctx, "view.evidence.title"), runRows));
+  if (body.fingerprint !== undefined) {
+    const fingerprintRows: DomLikeElement[] = [
+      row(body.fingerprint.method ?? "", body.fingerprint.digest, true),
+    ].filter((entry): entry is DomLikeElement => entry !== null);
+    if (body.fingerprint.excludes.length > 0) {
+      fingerprintRows.push(row(t(ctx, "view.evidence.excludes"), body.fingerprint.excludes.join(", "), true) as DomLikeElement);
+    }
+    root.appendChild(renderSection(ctx.doc, t(ctx, "view.evidence.fingerprint"), fingerprintRows));
+  }
+  appendAdditional(ctx, root, view.additional);
+  return root;
+}
+
 // ---------------------------------------------------------------------------
 // Public entry points
 
@@ -1745,6 +1799,8 @@ export function renderDedicatedOrGeneric(
       return renderTasks(ctx, data);
     case "question_list":
       return renderQuestions(ctx, data);
+    case "change_evidence":
+      return renderEvidence(ctx, data);
     case "delta_spec":
       return renderDeltaSpec(ctx, data);
     case "delta_scene":

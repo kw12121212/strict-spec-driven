@@ -3418,3 +3418,67 @@ requirements:
         - GIVEN: no main spec with id missing-spec
         - WHEN: citation-status runs with --spec missing-spec
         - THEN: it exits non-zero naming the unknown spec id
+  cli-evidence-run-records-regression-evidence:
+    strength: MUST
+    statement: evidence-run <change-name> MUST run review_evidence.project_regression.command from the repository root through the platform shell, write its combined output to .strict-spec-driven/.runtime/evidence/<change-name>.log inside a self-ignoring .runtime directory, and record in .strict-spec-driven/changes/<change-name>/evidence.yaml the command, exit status, start and finish times, log path, whether the working tree changed while the command ran, and a fingerprint of the working tree computed after the command exits that excludes .strict-spec-driven/ and the generated ARCHITECTURE.md and DESIGN.md; an unreadable file MUST be fingerprinted as a marker rather than aborting the command; it MUST exit 0 only when the command exited 0 and the tree was unchanged during the run, and 1 otherwise while still recording the run, and MUST write nothing and exit non-zero for an unknown change, a missing command, or the scaffold placeholder command, naming the config-edit command that sets one. The command MUST also be exposed as the evidence_run MCP write tool.
+    scenarios:
+      passing-command-recorded:
+        - GIVEN: an active change and a configured regression command that exits 0
+        - WHEN: evidence-run runs for the change
+        - THEN: it exits 0 and evidence.yaml records exit status 0, the command, the log path, and a fingerprint
+      failing-command-recorded:
+        - GIVEN: a configured regression command that exits non-zero
+        - WHEN: evidence-run runs for the change
+        - THEN: it exits 1 and evidence.yaml records the non-zero exit status
+      placeholder-command-refused:
+        - GIVEN: a config whose regression command is the scaffold REPLACE WITH placeholder
+        - WHEN: evidence-run runs for the change
+        - THEN: it exits non-zero naming config-edit --regression-command and writes no evidence
+      tree-changed-during-run-recorded:
+        - GIVEN: a regression command that edits a source file outside .strict-spec-driven/ while it runs
+        - WHEN: evidence-run runs for the change
+        - THEN: it exits 1 and evidence.yaml records tree_changed_during_run true
+  cli-verify-requires-passing-regression-evidence:
+    strength: MUST
+    statement: When review_evidence.project_regression.require_cli_evidence is true, verify and archive MUST report a blocking diagnostic naming evidence-run <change-name> when the change has no evidence.yaml, when it is invalid, when its recorded exit status is non-zero, when the tree changed during the recorded run, when its recorded command differs from the configured regression command, or when its recorded fingerprint differs from the current working tree outside .strict-spec-driven/ and the generated architecture and design documents; a project that does not set require_cli_evidence MUST observe no evidence diagnostic, ready MUST NOT report evidence diagnostics, and next MUST suggest evidence-run while one is reported.
+    scenarios:
+      missing-evidence-blocks:
+        - GIVEN: an opted-in project and a change with no evidence.yaml
+        - WHEN: verify runs for the change
+        - THEN: verify exits non-zero with a diagnostic naming strict-spec-cli evidence-run for the change
+      stale-evidence-blocks:
+        - GIVEN: an opted-in project whose passing evidence was recorded before a source file outside .strict-spec-driven/ changed
+        - WHEN: verify runs for the change
+        - THEN: verify reports a stale-evidence diagnostic naming evidence-run
+      workflow-writes-keep-evidence-fresh:
+        - GIVEN: an opted-in project whose passing evidence was recorded before a task was marked complete
+        - WHEN: verify runs for the change
+        - THEN: no evidence diagnostic is reported
+      not-opted-in-not-gated:
+        - GIVEN: a project that does not set require_cli_evidence and a change with no evidence
+        - WHEN: verify runs for the change
+        - THEN: no evidence diagnostic is reported
+      command-change-staleness:
+        - GIVEN: an opted-in project whose passing evidence was recorded before the configured regression command changed
+        - WHEN: verify runs for the change
+        - THEN: verify reports a stale-evidence diagnostic naming the configured regression command
+      generated-documents-ignored:
+        - GIVEN: an opted-in project whose passing evidence was recorded before ARCHITECTURE.md was re-rendered
+        - WHEN: verify runs for the change
+        - THEN: no evidence diagnostic is reported
+      archive-refuses-stale-evidence:
+        - GIVEN: an opted-in project whose passing evidence was recorded before a source file changed
+        - WHEN: archive runs for the change
+        - THEN: archive exits non-zero reporting the stale-evidence diagnostic
+      command-removal-staleness:
+        - GIVEN: an opted-in project whose passing evidence was recorded before its regression command was removed from config
+        - WHEN: verify runs for the change
+        - THEN: verify reports a stale-evidence diagnostic naming config-edit --regression-command
+  cli-config-edit-records-regression-evidence-requirement:
+    strength: MUST
+    statement: config-edit MUST set review_evidence.project_regression.require_cli_evidence to true through --require-regression-evidence and remove it through --remove-require-regression-evidence, leaving every other config field unchanged.
+    scenarios:
+      opt-in-recorded:
+        - GIVEN: a workflow config without require_cli_evidence
+        - WHEN: config-edit runs with --require-regression-evidence
+        - THEN: review_evidence.project_regression.require_cli_evidence is true and the regression command is unchanged

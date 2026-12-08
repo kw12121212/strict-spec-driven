@@ -170,3 +170,13 @@ exception_flows:
             requirement_id: cli-verify-requires-citations-for-delta-must-requirements
           - spec_id: cli-foundation
             requirement_id: cli-verify-reports-dangling-requirement-citations
+  regression-evidence-not-fresh:
+    trigger: In a project that requires CLI evidence, the change has no recorded regression evidence, its recorded run failed, or files outside the workflow state changed after the run.
+    steps:
+      refuse-without-fresh-evidence:
+        action: Verification and archive refuse the change and name the evidence command that reruns the configured regression and records fresh evidence.
+        covered_by:
+          - spec_id: cli-foundation
+            requirement_id: cli-verify-requires-passing-regression-evidence
+          - spec_id: cli-foundation
+            requirement_id: cli-evidence-run-records-regression-evidence

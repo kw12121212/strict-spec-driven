@@ -43,6 +43,7 @@ function glyphForNode(node: DocumentNode, artifactType?: string): TreeRow["glyph
     case "change_design":
     case "task_list":
     case "question_list":
+    case "change_evidence":
       return "change";
     case "workflow_config":
     case "architecture":

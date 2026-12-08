@@ -1,10 +1,10 @@
 /**
  * Dedicated view-model mappers for change planning artifacts:
- * change_proposal, change_design, task_list, and question_list.
+ * change_proposal, change_design, task_list, question_list, and change_evidence.
  */
 import { taskCompletion } from "../model/taskCompletion.ts";
 import type { TaskCompletion } from "../model/taskCompletion.ts";
-import { partitionDocument, soleValue, stringEntries, stringField } from "./recordFields.ts";
+import { partitionDocument, scalarField, soleValue, stringEntries, stringField } from "./recordFields.ts";
 import type { DedicatedView } from "./recordFields.ts";
 
 export interface ProposalBody {
@@ -220,4 +220,44 @@ export function questionsView(data: unknown): DedicatedView<QuestionsBody> {
     }
   }
   return { ...partitionDocument(data, QUESTIONS_KEYS), body: { open, resolved } };
+}
+
+export interface EvidenceBody {
+  readonly change?: string;
+  readonly command?: string;
+  readonly exitStatus?: string;
+  readonly startedAt?: string;
+  readonly finishedAt?: string;
+  readonly logPath?: string;
+  readonly treeChangedDuringRun?: string;
+  readonly fingerprint?: { readonly method?: string; readonly digest?: string; readonly excludes: readonly string[] };
+}
+
+const EVIDENCE_KEYS: ReadonlySet<string> = new Set([
+  "schema", "schema_version", "artifact_type", "schema_file",
+  "change", "project_regression",
+]);
+
+export function evidenceView(data: unknown): DedicatedView<EvidenceBody> {
+  const regression = soleValue(data, "project_regression");
+  const fingerprint = soleValue(regression, "fingerprint");
+  return {
+    ...partitionDocument(data, EVIDENCE_KEYS),
+    body: {
+      change: stringField(data, "change"),
+      command: stringField(regression, "command"),
+      exitStatus: scalarField(regression, "exit_status"),
+      startedAt: scalarField(regression, "started_at"),
+      finishedAt: scalarField(regression, "finished_at"),
+      logPath: stringField(regression, "log_path"),
+      treeChangedDuringRun: scalarField(regression, "tree_changed_during_run"),
+      fingerprint: fingerprint === undefined
+        ? undefined
+        : {
+          method: stringField(fingerprint, "method"),
+          digest: stringField(fingerprint, "digest"),
+          excludes: stringEntries(soleValue(fingerprint, "excludes")),
+        },
+    },
+  };
 }

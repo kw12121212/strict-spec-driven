@@ -1,6 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { loadBundledSchemaByArtifactType, validateArtifact } from "../validation.js";
+import { runRegressionEvidence } from "../regression-evidence.js";
 import { authorWorkflowConfig, type WorkflowConfigAuthorInput } from "../workflow-config-author.js";
 import { checkProposalReadiness, getWorkflowState } from "../workflow-state.js";
 import { parseYamlFile } from "../yaml.js";
@@ -22,7 +23,7 @@ const CONFIG_VALUE_FLAGS = new Set([
 const CONFIG_BOOLEAN_FLAGS = new Set([
   "remove-preferred-human-language", "remove-context", "remove-regression-method",
   "remove-regression-command", "remove-regression-meaning", "remove-regression-unavailable-behavior",
-  "remove-coverage",
+  "remove-coverage", "require-regression-evidence", "remove-require-regression-evidence",
 ]);
 
 function parseConfigEditArgs(argv: string[]): WorkflowConfigAuthorInput {
@@ -83,7 +84,27 @@ function parseConfigEditArgs(argv: string[]): WorkflowConfigAuthorInput {
     removeRegressionMeaning: flags["remove-regression-meaning"] !== undefined,
     removeRegressionUnavailableBehavior: flags["remove-regression-unavailable-behavior"] !== undefined,
     removeCoverage: flags["remove-coverage"] !== undefined,
+    requireRegressionEvidence: flags["require-regression-evidence"] !== undefined,
+    removeRequireRegressionEvidence: flags["remove-require-regression-evidence"] !== undefined,
   };
+}
+
+export function runEvidenceRun(argv: string[]): number {
+  if (handleHelpRequest("evidence-run", argv)) return 0;
+  const [changeName, ...rest] = argv;
+  if (changeName === undefined || changeName.startsWith("--") || rest.length > 0 || !CHANGE_NAME_PATTERN.test(changeName)) {
+    writeUsage(getCommandUsage("evidence-run"));
+    return 1;
+  }
+  try {
+    const result = runRegressionEvidence(process.cwd(), changeName);
+    writeJson(result);
+    return result.passed ? 0 : 1;
+  } catch (error) {
+    writeError(error instanceof Error ? error.message : String(error));
+    writeUsage(getCommandUsage("evidence-run"));
+    return 1;
+  }
 }
 
 export function runConfigEdit(argv: string[]): number {

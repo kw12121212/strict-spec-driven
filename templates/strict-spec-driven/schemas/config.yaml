@@ -83,6 +83,9 @@ json_schema:
                       items:
                         type: string
                         minLength: 1
+            require_cli_evidence:
+              type: boolean
+              description: When true, verify and archive require regression evidence that evidence-run recorded against the current working tree.
     requirement_citations:
       type: object
       additionalProperties: false

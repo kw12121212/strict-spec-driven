@@ -100,6 +100,8 @@ bun run install-strict-skills
 | `propose <name>` | 创建新的严格变更脚手架 |
 | `apply <name>` | 完成变更中的下一个待处理任务 |
 | `verify <name>` | 验证变更的制品和任务完成情况 |
+| `citation-status [--spec <id>]` | 报告需求引用覆盖率和悬空引用；从不拦截 |
+| `evidence-run <name>` | 运行配置的回归命令，并为变更记录由 CLI 执行的证据 |
 | `archive <name>` | 合并增量规范并将变更移入归档 |
 | `ship <name>` | 读取已归档变更摘要以进行 git 提交交接 |
 | `migrate` | 将 `.spec-driven/` 引导状态转换为 `.strict-spec-driven/` |
@@ -236,6 +238,17 @@ strict-spec-cli generate <change-name> delta-scene --target-scene <scene-id> \
 ```
 
 检查由场景的存在触发，绝不由规范的存在触发。没有记录任何场景的项目不会看到新的诊断，也不会多出必填字段，因此采纳场景是增量的，升级 CLI 不是破坏性变更。场景存放在 `.strict-spec-driven/scenes/<area>/`，在变更之外用 `/strict-scene-edit` 编辑；当变更携带 delta scene 时，`archive` 会把它们合并进该存储。
+
+## 回归证据
+
+把测试任务标记为完成，只是 agent 自己声称测试跑过了。项目可以要求由 CLI 亲自记录的证据：
+
+```bash
+strict-spec-cli config-edit --require-regression-evidence
+strict-spec-cli evidence-run <change-name>
+```
+
+`evidence-run` 在仓库根目录运行 `review_evidence.project_regression.command`，把输出写到 `.strict-spec-driven/.runtime/evidence/<change-name>.log`（`.runtime` 目录会忽略自身），并在变更的 `evidence.yaml` 中记录退出码和工作区指纹。项目启用后，如果证据缺失、运行失败，或者记录时的工作区与当前不同，`verify` 和 `archive` 都会拒绝该变更，并给出 `evidence-run` 作为修复命令。指纹不包含 `.strict-spec-driven/`，因此标记任务、记录 lesson、归档都不会让证据过期，而运行之后的任何其他修改都需要重跑。未启用的项目不会看到新诊断，`ready` 也从不检查证据。
 
 ## 需求引用
 

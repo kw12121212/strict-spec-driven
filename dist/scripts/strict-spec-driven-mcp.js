@@ -21729,6 +21729,88 @@ json_schema:
       items:
         type: string
 `,
+  "strict-spec-driven/schemas/change-evidence.yaml": `schema: strict-spec-driven/schema/v1
+schema_version: 1
+schema_id: strict-spec-driven/change-evidence/v1
+artifact_type: change_evidence
+artifact_name: change-evidence
+description: Strict YAML change evidence artifact recording a CLI-executed run of the configured project regression command.
+example_ref: ../../../examples/strict-spec-driven/change-evidence.yaml
+json_schema:
+  type: object
+  additionalProperties: false
+  properties:
+    schema:
+      type: string
+      const: strict-spec-driven/change-evidence/v1
+    schema_version:
+      type: integer
+      const: 1
+    artifact_type:
+      type: string
+      const: change_evidence
+    schema_file:
+      type: string
+    change:
+      type: string
+      minLength: 1
+    project_regression:
+      type: object
+      additionalProperties: false
+      properties:
+        command:
+          type: string
+          minLength: 1
+        exit_status:
+          type: integer
+        started_at:
+          type: string
+          minLength: 1
+        finished_at:
+          type: string
+          minLength: 1
+        log_path:
+          type: string
+          minLength: 1
+        fingerprint:
+          type: object
+          additionalProperties: false
+          properties:
+            method:
+              type: string
+              enum:
+                - git-worktree
+                - filesystem-walk
+            digest:
+              type: string
+              pattern: ^sha256:[0-9a-f]{64}$
+            excludes:
+              type: array
+              items:
+                type: string
+          required:
+            - method
+            - digest
+            - excludes
+        tree_changed_during_run:
+          type: boolean
+          description: Present and true when the working-tree fingerprint changed while the command ran, so the run never counts as passing evidence.
+      required:
+        - command
+        - exit_status
+        - started_at
+        - finished_at
+        - log_path
+        - fingerprint
+  $schema: http://json-schema.org/draft-07/schema#
+  required:
+    - schema
+    - schema_version
+    - artifact_type
+    - schema_file
+    - change
+    - project_regression
+`,
   "strict-spec-driven/schemas/change-proposal.yaml": `schema: strict-spec-driven/schema/v1
 schema_version: 1
 schema_id: strict-spec-driven/change-proposal/v1
@@ -21909,6 +21991,9 @@ json_schema:
                       items:
                         type: string
                         minLength: 1
+            require_cli_evidence:
+              type: boolean
+              description: When true, verify and archive require regression evidence that evidence-run recorded against the current working tree.
     requirement_citations:
       type: object
       additionalProperties: false
@@ -23581,6 +23666,18 @@ entries:
       supersedes: []
       compatible_with: []
       notes: []
+  - schema_id: strict-spec-driven/change-evidence/v1
+    schema_version: 1
+    artifact_type: change_evidence
+    artifact_name: change-evidence
+    schema_file: change-evidence.yaml
+    primary_example: ../../../examples/strict-spec-driven/change-evidence.yaml
+    compatibility:
+      status: current
+      introduced_in: 1
+      supersedes: []
+      compatible_with: []
+      notes: []
 migration:
   legacy_root: .spec-driven
   strict_root: .strict-spec-driven
@@ -25124,6 +25221,23 @@ alternatives:
     reason: Rejected because strict validation needs structured data, not implicit heading semantics.
 risks: []
 `,
+  "examples/strict-spec-driven/change-evidence.yaml": `schema: strict-spec-driven/change-evidence/v1
+schema_version: 1
+artifact_type: change_evidence
+schema_file: ../../templates/strict-spec-driven/schemas/change-evidence.yaml
+change: example-change
+project_regression:
+  command: npm test
+  exit_status: 0
+  started_at: '2026-01-01T00:00:00.000Z'
+  finished_at: '2026-01-01T00:01:00.000Z'
+  log_path: .strict-spec-driven/.runtime/evidence/example-change.log
+  fingerprint:
+    method: git-worktree
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    excludes:
+      - .strict-spec-driven/
+`,
   "examples/strict-spec-driven/change-proposal.yaml": `schema: strict-spec-driven/change-proposal/v1
 schema_version: 1
 artifact_type: change_proposal
@@ -26053,6 +26167,7 @@ artifact_families:
       - change_design
       - task_list
       - question_list
+      - change_evidence
     path_patterns:
       - .strict-spec-driven/changes/*/proposal.yaml
       - .strict-spec-driven/changes/*/design.yaml
@@ -26066,8 +26181,11 @@ artifact_families:
       - examples/strict-spec-driven/change-design.yaml
       - examples/strict-spec-driven/task-list.yaml
       - examples/strict-spec-driven/question-list*.yaml
+      - .strict-spec-driven/changes/*/evidence.yaml
+      - .strict-spec-driven/changes/archive/*/evidence.yaml
+      - examples/strict-spec-driven/change-evidence.yaml
     ownership: repository-owned
-    validation_owner: templates/strict-spec-driven/schemas/change-proposal.yaml, change-design.yaml, task-list.yaml, and question-list.yaml
+    validation_owner: templates/strict-spec-driven/schemas/change-proposal.yaml, change-design.yaml, task-list.yaml, question-list.yaml, and change-evidence.yaml
     operations:
       create: cli-owned
       update: cli-owned
@@ -26077,12 +26195,14 @@ artifact_families:
       - Task state controls apply, verify, review, and archive gates.
       - Proposal roadmap links reconcile planned-change status during archive.
       - roadmap-recommend --create reserves an empty change container through src/scaffold.ts named after the recommended planned change id; it writes no planning artifact, so it is not an owner of this family.
+      - evidence-run records CLI-executed regression evidence that verify and archive require, when the project sets require_cli_evidence, to match the current working tree.
     cli_owners:
       - propose
       - generate
       - apply
       - cancel
       - archive
+      - evidence-run
     direct_write_paths:
       - src/apply.ts
       - src/archive.ts
@@ -26093,6 +26213,7 @@ artifact_families:
     evidence:
       - src/propose-generation.ts
       - src/cli/cmd-generation.ts
+      - src/regression-evidence.ts
     validation_command: verify <change-name>
   change-delta-state:
     artifact_types:
@@ -26447,6 +26568,7 @@ mutation_surfaces:
     path_patterns:
       - src/yaml-mutation.ts
       - src/spec-tech-author.ts
+      - src/regression-evidence.ts
     mechanism: filesystem-writer
     classification: cli-owned
     operations:
@@ -30163,6 +30285,32 @@ var COMMAND_METADATA_ENTRIES = {
     ],
     notes: ["Run this before any other workflow command; run /strict-spec-init when it reports missing state."]
   },
+  "evidence-run": {
+    name: "evidence-run",
+    group: "change",
+    summary: "Run the configured project regression command for a change and record its outcome as change evidence.",
+    mcpDescription: "Performs the configured project regression command for one change and writes its evidence.yaml through the atomic YAML boundary; the command runs project code and may take minutes.",
+    usage: `Usage: strict-spec-cli evidence-run <change-name>
+`,
+    arguments: [{ name: "change-name", description: "Active change whose evidence.yaml records the run.", required: true }],
+    flags: [],
+    output: {
+      format: "json",
+      keys: ["valid", "changeName", "passed", "exitStatus", "command", "logPath", "evidencePath", "fingerprint", "treeChangedDuringRun", "diagnostics"],
+      description: "The recorded run: whether the command passed, its exit status, the log path, the evidence artifact path, and the working-tree fingerprint taken after the command exited."
+    },
+    exitCodes: [
+      { code: 0, meaning: "The regression command exited 0 and passing evidence was recorded." },
+      { code: 1, meaning: "The regression command failed and the failure was recorded, or the change, the configured command, or the evidence write was invalid and nothing was recorded." }
+    ],
+    notes: [
+      "Runs review_evidence.project_regression.command from the repository root through the platform shell, the same trust level as a package test script, and refuses a missing command or the scaffold REPLACE WITH placeholder.",
+      "Combined output is written to .strict-spec-driven/.runtime/evidence/<change-name>.log; the .runtime directory carries an ignore file so logs are never committed.",
+      "The fingerprint covers git-listed files in a work tree (tracked plus untracked-but-not-ignored), otherwise a walk skipping .git and node_modules, and excludes .strict-spec-driven/ and the documents rendered from it (ARCHITECTURE.md, DESIGN.md), so workflow writes keep evidence fresh while any other edit makes it stale.",
+      "The tree is fingerprinted before and after the run; a run during which it changed is recorded with tree_changed_during_run and never counts as passing, and evidence recorded with a command other than the configured one is stale.",
+      "When review_evidence.project_regression.require_cli_evidence is true, verify and archive require passing evidence whose fingerprint matches the current tree."
+    ]
+  },
   "config-edit": {
     name: "config-edit",
     group: "workflow",
@@ -30183,6 +30331,8 @@ var COMMAND_METADATA_ENTRIES = {
       { name: "--coverage-include", arity: "value", valueLabel: "<glob>", description: "Append one coverage include path without duplicates.", repeatable: true, repeatSemantics: "Repeated values append uniquely." },
       { name: "--coverage-exclude", arity: "value", valueLabel: "<glob>", description: "Append one coverage exclusion without duplicates.", repeatable: true, repeatSemantics: "Repeated values append uniquely." },
       { name: "--maintenance-check", arity: "value", valueLabel: "<type>", description: "Upsert one maintenance check by type.", repeatable: true, repeatSemantics: "Each type creates or preserves one keyed check." },
+      { name: "--require-regression-evidence", arity: "boolean", description: "Set review_evidence.project_regression.require_cli_evidence to true, so verify and archive require evidence that evidence-run recorded against the current working tree." },
+      { name: "--remove-require-regression-evidence", arity: "boolean", description: "Remove review_evidence.project_regression.require_cli_evidence, so verify stops requiring CLI-executed regression evidence." },
       { name: "--citation-test-glob", arity: "value", valueLabel: "<glob>", description: "Append one requirement_citations.test_globs entry naming test sources that verify and citation-status scan for [req:<spec-id>#<requirement-id>] citations; supports *, ** and ?, must be repository-relative without .. segments, and the scan skips node_modules, .git, and dist.", repeatable: true, repeatSemantics: "Repeated values append uniquely." },
       ...["rule", "coverage-include", "coverage-exclude", "maintenance-check", "citation-test-glob"].map((name) => ({ name: `--remove-${name}`, arity: "value", valueLabel: name === "rule" ? "<category>:<text>" : "<value>", description: `Remove only the exact named ${name.replaceAll("-", " ")}.`, repeatable: true, repeatSemantics: "Each occurrence removes one exact entry." })),
       ...["preferred-human-language", "context", "regression-method", "regression-command", "regression-meaning", "regression-unavailable-behavior", "coverage"].map((name) => ({ name: `--remove-${name}`, arity: "boolean", description: `Remove only the ${name.replaceAll("-", " ")} field.` }))
@@ -32866,6 +33016,13 @@ var MCP_MUTATING_TOOL_INVENTORY = [
     mutates: true
   },
   {
+    name: "evidence_run",
+    description: mcpToolDescription("evidence-run"),
+    safety: "write",
+    cliCommand: "evidence-run",
+    mutates: true
+  },
+  {
     name: "archive_change",
     description: mcpToolDescription("archive"),
     safety: "release",
@@ -33356,6 +33513,7 @@ var MUTATING_TOOL_DEFINITIONS = [
       cliArgs.push("--materialize-planned-changes");
     return cliArgs;
   }, roadmapSyncSchema),
+  command(inventoryFor("evidence_run"), (args) => ["evidence-run", String(args.change)], changeConfirmSchema),
   command(inventoryFor("archive_change"), (args) => ["archive", String(args.change)], changeConfirmSchema)
 ];
 var MCP_TOOL_DEFINITIONS = [

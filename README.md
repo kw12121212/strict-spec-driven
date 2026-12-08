@@ -112,6 +112,8 @@ Subcommands available after `bun run build` (or via installed `node dist/strict-
 | `propose <name>` | Create a new strict change scaffold |
 | `apply <name>` | Complete the next pending task in a change |
 | `verify <name>` | Validate a change's artifacts and task completion |
+| `citation-status [--spec <id>]` | Report requirement citation coverage and dangling citations; never gates |
+| `evidence-run <name>` | Run the configured regression command and record CLI-executed evidence for a change |
 | `archive <name>` | Merge delta specs and move change to archive |
 | `ship <name>` | Read archived change summary for git commit handoff |
 | `migrate` | Convert `.spec-driven/` bootstrap state to `.strict-spec-driven/` |
@@ -280,6 +282,28 @@ field, so adopting scenes is incremental and upgrading the CLI is not a breaking
 change. Scenes live under `.strict-spec-driven/scenes/<area>/`, are edited
 outside a change with `/strict-scene-edit`, and are merged into that store by
 `archive` when a change carries delta scenes.
+
+## Regression Evidence
+
+A Testing task marked complete is the agent's own report that tests ran. A
+project can require proof the CLI recorded itself:
+
+```bash
+strict-spec-cli config-edit --require-regression-evidence
+strict-spec-cli evidence-run <change-name>
+```
+
+`evidence-run` runs `review_evidence.project_regression.command` from the
+repository root, writes its output to
+`.strict-spec-driven/.runtime/evidence/<change-name>.log` (the `.runtime`
+directory ignores itself), and records the exit status and a fingerprint of the
+working tree in the change's `evidence.yaml`. Once the project opts in, `verify`
+and `archive` refuse a change whose evidence is missing, failed, or recorded
+against a different tree, and name `evidence-run` as the remedy. The fingerprint
+excludes `.strict-spec-driven/`, so marking tasks, recording lessons, and
+archiving keep evidence fresh, while any other edit after the run requires a
+rerun. A project that does not opt in sees no new diagnostic, and `ready` never
+checks evidence.
 
 ## Requirement Citations
 

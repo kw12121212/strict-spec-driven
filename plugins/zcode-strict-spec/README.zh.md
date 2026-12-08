@@ -8,7 +8,7 @@
 
 - **10 类制品可折叠文档树**：按固定顺序展示当前工作区存在的全部制品族——`config`、`architecture`、`roadmap`、`changes`、`scenes`、`specs`、`tech`、`lessons`、`sops`、`design-system`；不存在的族自动省略，归档分组默认折叠且按需加载，里程碑与计划变更显示声明状态徽标，活跃变更显示任务完成度（已完成/总数），支持目录截断提示与完整键盘/鼠标导航。
 - **24 类严格制品专属只读视图**：
-  - 变更与 Delta：`change_proposal`、`change_design`、`task_list`、`question_list`、`delta_spec`、`delta_scene`、`delta_tech`（同时支持活跃与归档变更）。
+  - 变更与 Delta：`change_proposal`、`change_design`、`task_list`、`question_list`、`change_evidence`、`delta_spec`、`delta_scene`、`delta_tech`（同时支持活跃与归档变更）。
   - 路线图：`roadmap_index`（按里程碑声明 `order` 排序）、`roadmap_milestone`（含可点击的所属计划变更列表，归档里程碑按需解析归档计划变更）与 `planned_change`（含可点击的 `depends_on` 跳转及未解析标记）。
   - 规范与场景：`main_spec`（高亮 `MUST`/`SHOULD`/`MAY` 强度、场景步骤与稳定需求锚点）、`spec_index`、`scene`（参与者、前置条件、有序主流程、异常流程、步骤覆盖链接直达规范需求锚点、免覆盖原因、未覆盖告警、未解析标记）与 `scenes_index`。
   - 项目上下文：`workflow_config`、`architecture`、`main_tech`、`tech_index`、`lesson`、`lessons_index`、`sop`、`sop_category`、`sops_index` 与 `design_system`。

@@ -6,7 +6,7 @@ import { createCliCommandTable } from "./cli/registry.js";
 import { runInit, runPropose } from "./cli/cmd-scaffold.js";
 import { runGenerate } from "./cli/cmd-generation.js";
 import { runApply, runVerify, runArchive, runList, runModify, runCancel } from "./cli/cmd-change.js";
-import { runCheckWorkflowState, runConfigEdit, runNext, runReady } from "./cli/cmd-workflow.js";
+import { runCheckWorkflowState, runConfigEdit, runEvidenceRun, runNext, runReady } from "./cli/cmd-workflow.js";
 import {
   runRoadmapArchive,
   runRoadmapGenerate,
@@ -114,6 +114,7 @@ export const commands = createCliCommandTable({
   verify: (argv) => runVerify(argv),
   ready: (argv) => runReady(argv),
   next: (argv) => runNext(argv),
+  "evidence-run": (argv) => runEvidenceRun(argv),
   "tech-status": (argv) => runTechStatus(argv),
   "spec-edit": (argv) => runSpecEdit(argv),
   "tech-edit": (argv) => runTechEdit(argv),

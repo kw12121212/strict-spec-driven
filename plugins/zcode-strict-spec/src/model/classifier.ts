@@ -11,6 +11,7 @@ export const KNOWN_ARTIFACT_TYPES: ReadonlySet<string> = new Set([
   "change_proposal",
   "change_design",
   "task_list",
+  "change_evidence",
   "question_list",
   "delta_spec",
   "delta_tech",

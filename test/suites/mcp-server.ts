@@ -218,6 +218,14 @@ export async function runMcpServerSuite(context: TestContext): Promise<void> {
   context.assert(mutatingToolNames.includes("propose_change"), "MCP mutating tools include change proposal");
   context.assert(mutatingToolNames.includes("generate_change_artifact"), "MCP mutating tools include artifact generation");
   context.assert(mutatingToolNames.includes("mark_next_task_complete"), "MCP mutating tools include task-state completion");
+  {
+    const evidenceTool = toolsModule.MUTATING_TOOL_DEFINITIONS.find((tool) => tool.name === "evidence_run");
+    context.assert(
+      evidenceTool?.cliCommand === "evidence-run" && evidenceTool?.safety === "write",
+      "MCP exposes evidence-run as a write tool so an MCP-only host can record regression evidence",
+      JSON.stringify(evidenceTool),
+    );
+  }
   context.assert(mutatingToolNames.includes("roadmap_sync"), "MCP mutating tools include roadmap sync");
   context.assert(mutatingToolNames.includes("archive_change"), "MCP mutating tools include archive");
   context.assert(

@@ -27,6 +27,7 @@ generate-delta-scene: strict-spec-cli generate <change-name> delta-scene --<name
 scene-status: strict-spec-cli scene-status [--area <area>] [--scene <scene-id>]
 apply: strict-spec-cli apply <change-name>
 verify: strict-spec-cli verify <change-name>
+evidence-run: strict-spec-cli evidence-run <change-name>
 ready: strict-spec-cli ready <change-name>
 next: strict-spec-cli next <change-name>
 archive: strict-spec-cli archive <change-name>
@@ -140,8 +141,10 @@ run `init` from this skill.
    never advisory. A passing Testing task run that exactly matches it counts
    without a rerun while nothing it compiles or reads has changed since; a
    lesson or a change-local delta-tech artifact is not such a change, any other
-   write is. When it cannot run, stop with actionable setup or waiting
-   guidance. Then follow the delegated archive-tech-sync procedure, which
+   write is. When the project sets `require_cli_evidence`, record that run
+   with `evidence-run <change-name>` so `verify` checks it against the final
+   tree, rather than reporting a run yourself. When it cannot run, stop with
+   actionable setup or waiting guidance. Then follow the delegated archive-tech-sync procedure, which
    applies the review's recommendation without pausing and must clear first,
    the delegated archive-execution procedure, and the delegated archive-commit
    procedure, stopping before its push hand-off: never run `git push`.

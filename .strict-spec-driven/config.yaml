@@ -54,6 +54,7 @@ review_evidence:
           - src/**
         exclude:
           - src/embedded-templates.ts
+    require_cli_evidence: true
 maintenance:
   checks:
     - type: generated-doc-check

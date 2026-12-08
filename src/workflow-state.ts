@@ -3,6 +3,7 @@ import path from "path";
 import { CANONICAL_REQUIREMENT_QUESTIONS } from "./requirement-questions.js";
 import { flattenTasks } from "./task-list.js";
 import { parseYamlDocument } from "./yaml.js";
+import { REGRESSION_EVIDENCE_DIAGNOSTIC_SOURCES } from "./regression-evidence.js";
 import { REQUIREMENT_CITATION_DIAGNOSTIC_SOURCES } from "./requirement-citations.js";
 import { verifyChange, type VerifyDiagnostic } from "./verify.js";
 
@@ -283,6 +284,13 @@ function suggestionsForDiagnostics(rootDir: string, changeName: string, diagnost
     });
   }
 
+  if (diagnostics.some((diagnostic) => REGRESSION_EVIDENCE_DIAGNOSTIC_SOURCES.includes(diagnostic.source))) {
+    suggestions.push({
+      command: `strict-spec-cli evidence-run ${changeName}`,
+      reason: "Run the configured regression command and record evidence that matches the current working tree.",
+    });
+  }
+
   if (diagnostics.some((diagnostic) => diagnostic.source !== "task_completion" && diagnostic.source !== "open_questions")) {
     suggestions.push({
       command: `strict-spec-cli verify ${changeName}`,
@@ -350,15 +358,21 @@ export function formatEmptySpecDecisionCommand(changeName: string): string {
   );
 }
 
+/** verify diagnostic sources only implementation can satisfy, which ready therefore ignores. */
+const IMPLEMENTATION_TIME_DIAGNOSTIC_SOURCES: ReadonlySet<string> = new Set([
+  ...REQUIREMENT_CITATION_DIAGNOSTIC_SOURCES,
+  ...REGRESSION_EVIDENCE_DIAGNOSTIC_SOURCES,
+]);
+
 export function checkProposalReadiness(rootDir: string, changeName: string): ProposalReadinessResult {
   const verification = verifyChange(rootDir, changeName);
-  // Pending tasks, not-yet-authored task detail, and requirement citations are expected to be
-  // missing at proposal-handoff time, because the tests that cite a requirement are written during
-  // implementation; all three are archive-time gates owned by verify, so they do not block ready.
+  // Pending tasks, not-yet-authored task detail, requirement citations, and regression evidence are
+  // expected to be missing at proposal-handoff time, because only implementation can satisfy them;
+  // all are archive-time gates owned by verify, so they do not block ready.
   const diagnostics = verification.diagnostics.filter(
     (diagnostic) => diagnostic.source !== "task_completion"
       && diagnostic.source !== "task_completeness"
-      && !REQUIREMENT_CITATION_DIAGNOSTIC_SOURCES.includes(diagnostic.source),
+      && !IMPLEMENTATION_TIME_DIAGNOSTIC_SOURCES.has(diagnostic.source),
   );
   diagnostics.push(...checkDeterministicQuestionGateEvidence(rootDir, changeName));
   diagnostics.push(...checkRequirementIntakeEvidence(rootDir, changeName));

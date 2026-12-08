@@ -35,6 +35,8 @@ export type WorkflowConfigAuthorInput = {
   removeRegressionMeaning: boolean;
   removeRegressionUnavailableBehavior: boolean;
   removeCoverage: boolean;
+  requireRegressionEvidence: boolean;
+  removeRequireRegressionEvidence: boolean;
 };
 
 export type WorkflowConfigAuthorResult = YamlMutationResult & {
@@ -86,7 +88,9 @@ function hasIntent(input: WorkflowConfigAuthorInput): boolean {
     || input.removeRegressionCommand
     || input.removeRegressionMeaning
     || input.removeRegressionUnavailableBehavior
-    || input.removeCoverage;
+    || input.removeCoverage
+    || input.requireRegressionEvidence
+    || input.removeRequireRegressionEvidence;
 }
 
 function mutateRules(candidate: RawRecord, input: WorkflowConfigAuthorInput): void {
@@ -118,6 +122,11 @@ function mutateReviewEvidence(candidate: RawRecord, input: WorkflowConfigAuthorI
   if (input.removeRegressionCommand) delete regression.command;
   if (input.removeRegressionMeaning) delete regression.meaning;
   if (input.removeRegressionUnavailableBehavior) delete regression.unavailable_behavior;
+  if (input.requireRegressionEvidence && input.removeRequireRegressionEvidence) {
+    throw new Error("--require-regression-evidence and --remove-require-regression-evidence cannot be combined");
+  }
+  if (input.requireRegressionEvidence) regression.require_cli_evidence = true;
+  if (input.removeRequireRegressionEvidence) delete regression.require_cli_evidence;
 
   if (input.removeCoverage) {
     delete regression.coverage;

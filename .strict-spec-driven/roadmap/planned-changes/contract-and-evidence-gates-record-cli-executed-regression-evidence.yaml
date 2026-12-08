@@ -5,7 +5,7 @@ schema_file: ../../templates/strict-spec-driven/schemas/planned-change.yaml
 planned_change:
   id: record-cli-executed-regression-evidence
   milestone: contract-and-evidence-gates
-status: planned
+status: complete
 summary: Add a CLI command that executes the configured project regression command for a change and records its outcome, and make verify and archive require that evidence to pass against the current working tree.
 details: Add a change-scoped evidence command (working name evidence-run <change-name>) that reads review_evidence.project_regression.command from config.yaml, runs it from the repository root, streams output to a log file, and records exit status, start and end time, log path, the command string, and a fingerprint of the working tree that excludes .strict-spec-driven/ into a new strict evidence artifact inside the change directory, with a bundled schema, example, inventory surface entry, and help metadata. verify reports a blocking diagnostic when the evidence is missing, its exit status is non-zero, or its fingerprint differs from the current tree, naming the command to run; archive inherits it through verify. A project whose config declares no regression command gets a diagnostic naming the missing config field instead of a silent pass. testing_gates stays accepted in this change; its retirement belongs to make-change-task-list-optional. Restate the affected cli and contracts requirements through delta specs, add regression tests for pass, failure, stale fingerprint, and missing config, and update strict-spec-review, strict-spec-auto, and strict-spec-apply guidance to run the evidence command instead of self-reporting test completion.
 depends_on: []

@@ -152,6 +152,7 @@ export const MUTATING_TOOL_DEFINITIONS: McpToolDefinition[] = [
     if (args.materializePlannedChanges === true) cliArgs.push("--materialize-planned-changes");
     return cliArgs;
   }, roadmapSyncSchema),
+  command(inventoryFor("evidence_run"), (args) => ["evidence-run", String(args.change)], changeConfirmSchema),
   command(inventoryFor("archive_change"), (args) => ["archive", String(args.change)], changeConfirmSchema),
 ];
 

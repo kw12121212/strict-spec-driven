@@ -19,6 +19,7 @@ tech-status: strict-spec-cli tech-status
 modify: strict-spec-cli modify [change-name|archive-dir]
 scene-status: strict-spec-cli scene-status [--area <area>] [--scene <scene-id>]
 verify: strict-spec-cli verify <change-name>
+evidence-run: strict-spec-cli evidence-run <change-name>
 lesson-status: strict-spec-cli lesson-status [--category <category>]
 lesson-create: strict-spec-cli lesson-create --title <text> --category <category> --context <text> --observation <text> --takeaway <text> --applies-when <text> --origin <text> --evidence <text>
 lesson-edit: strict-spec-cli lesson-edit <lesson-id> --origin <text> --evidence <text>
@@ -131,7 +132,9 @@ run `init` from this skill.
 
 8. **Confirm complete regression evidence** — require a passing run of the
    complete project regression command configured under
-   `review_evidence.project_regression.command` for the final state. With a
+   `review_evidence.project_regression.command` for the final state; when the
+   project sets `require_cli_evidence`, that run is `evidence-run
+   <change-name>`, whose recorded evidence `verify` checks against the tree. With a
    declared coverage contract, that command is the coverage gate: its non-zero
    exit is blocking evidence, never advisory, and you never measure coverage
    yourself. When it cannot run (dependencies, services, credentials,
