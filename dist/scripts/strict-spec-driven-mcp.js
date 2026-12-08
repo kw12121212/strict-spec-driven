@@ -21832,7 +21832,7 @@ artifact_name: config
 description: Strict YAML workflow config artifact. Known top-level fields are typed and unknown fields stay allowed so user-edited configs do not break; the review_evidence.project_regression.coverage declaration subtree is strict.
 example_ref: ../../../examples/strict-spec-driven/config.yaml
 json_schema:
-  $schema: "http://json-schema.org/draft-07/schema#"
+  $schema: http://json-schema.org/draft-07/schema#
   type: object
   additionalProperties: true
   required:
@@ -21909,6 +21909,17 @@ json_schema:
                       items:
                         type: string
                         minLength: 1
+    requirement_citations:
+      type: object
+      additionalProperties: false
+      description: Requirement citation scanning. test_globs names the repository-relative test sources that verify and citation-status scan for [req:<spec-id>#<requirement-id>] citation tokens.
+      properties:
+        test_globs:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            minLength: 1
 `,
   "strict-spec-driven/schemas/delta-scene.yaml": `schema: strict-spec-driven/schema/v1
 schema_version: 1
@@ -30172,7 +30183,8 @@ var COMMAND_METADATA_ENTRIES = {
       { name: "--coverage-include", arity: "value", valueLabel: "<glob>", description: "Append one coverage include path without duplicates.", repeatable: true, repeatSemantics: "Repeated values append uniquely." },
       { name: "--coverage-exclude", arity: "value", valueLabel: "<glob>", description: "Append one coverage exclusion without duplicates.", repeatable: true, repeatSemantics: "Repeated values append uniquely." },
       { name: "--maintenance-check", arity: "value", valueLabel: "<type>", description: "Upsert one maintenance check by type.", repeatable: true, repeatSemantics: "Each type creates or preserves one keyed check." },
-      ...["rule", "coverage-include", "coverage-exclude", "maintenance-check"].map((name) => ({ name: `--remove-${name}`, arity: "value", valueLabel: name === "rule" ? "<category>:<text>" : "<value>", description: `Remove only the exact named ${name.replaceAll("-", " ")}.`, repeatable: true, repeatSemantics: "Each occurrence removes one exact entry." })),
+      { name: "--citation-test-glob", arity: "value", valueLabel: "<glob>", description: "Append one requirement_citations.test_globs entry naming test sources that verify and citation-status scan for [req:<spec-id>#<requirement-id>] citations; supports *, ** and ?, must be repository-relative without .. segments, and the scan skips node_modules, .git, and dist.", repeatable: true, repeatSemantics: "Repeated values append uniquely." },
+      ...["rule", "coverage-include", "coverage-exclude", "maintenance-check", "citation-test-glob"].map((name) => ({ name: `--remove-${name}`, arity: "value", valueLabel: name === "rule" ? "<category>:<text>" : "<value>", description: `Remove only the exact named ${name.replaceAll("-", " ")}.`, repeatable: true, repeatSemantics: "Each occurrence removes one exact entry." })),
       ...["preferred-human-language", "context", "regression-method", "regression-command", "regression-meaning", "regression-unavailable-behavior", "coverage"].map((name) => ({ name: `--remove-${name}`, arity: "boolean", description: `Remove only the ${name.replaceAll("-", " ")} field.` }))
     ],
     output: {
@@ -31053,6 +31065,28 @@ var COMMAND_METADATA_ENTRIES = {
       "Each step is reported as covered when every covering reference resolves against a recorded main spec, waived when it carries an explicit no-coverage reason, and unresolved when a reference names a spec or requirement that does not exist.",
       "An unresolved reference is reported and exits zero; the gate that blocks ready and verify on an uncovered step is owned elsewhere, so this command stays usable to survey a scene that is still being authored.",
       "The command reads the scene store and the spec index and mutates nothing."
+    ]
+  },
+  "citation-status": {
+    name: "citation-status",
+    group: "operations",
+    summary: "Report how many main-spec requirements the configured test sources cite, the uncited requirement ids, and every dangling citation.",
+    usage: `Usage: strict-spec-cli citation-status [--spec <spec-id>]
+`,
+    arguments: [],
+    flags: [
+      { name: "--spec", arity: "value", valueLabel: "<spec-id>", description: "Report only this main spec and the dangling citations that name it; a spec id matching no main spec exits non-zero and names the recorded spec ids." }
+    ],
+    output: {
+      format: "json",
+      keys: ["valid", "configured", "testGlobs", "scannedFileCount", "totals", "specs", "danglingCitations", "diagnostics"],
+      description: "A read-only citation report: per main spec the requirement count, the cited count, and the uncited requirement ids, plus each citation naming a requirement that does not exist, with its file and line."
+    },
+    exitCodes: VALIDITY_EXIT_CODES,
+    notes: [
+      "A citation is the literal token [req:<spec-id>#<requirement-id>] in a file matched by requirement_citations.test_globs, which config-edit --citation-test-glob records.",
+      "The report never gates: it exits zero whatever the coverage, and only a usage error or an unknown --spec id exits non-zero. verify owns the blocking citation gate for the requirements a change adds or modifies.",
+      "The command reads the spec store, active change delta specs, the workflow config, and the matched test sources, and mutates nothing."
     ]
   },
   "tech-edit": {
@@ -32758,6 +32792,13 @@ var MCP_READ_ONLY_TOOL_INVENTORY = [
     safety: "read",
     cliCommand: "scene-status",
     mutates: false
+  },
+  {
+    name: "citation_status",
+    description: mcpToolDescription("citation-status"),
+    safety: "read",
+    cliCommand: "citation-status",
+    mutates: false
   }
 ];
 var MCP_MUTATING_TOOL_INVENTORY = [
@@ -33230,6 +33271,9 @@ var sceneStatusSchema = strictObject({
   area: string2().min(1).optional(),
   scene: string2().min(1).optional()
 });
+var citationStatusSchema = strictObject({
+  spec: string2().min(1).optional()
+});
 function command(inventory, toCliArgs, inputSchema = emptySchema) {
   return {
     ...inventory,
@@ -33266,7 +33310,13 @@ var READ_ONLY_TOOL_DEFINITIONS = [
     if (typeof args.scene === "string")
       cliArgs.push("--scene", args.scene);
     return cliArgs;
-  }, sceneStatusSchema)
+  }, sceneStatusSchema),
+  command(inventoryFor("citation_status"), (args) => {
+    const cliArgs = ["citation-status"];
+    if (typeof args.spec === "string")
+      cliArgs.push("--spec", args.spec);
+    return cliArgs;
+  }, citationStatusSchema)
 ];
 var MUTATING_TOOL_DEFINITIONS = [
   command(inventoryFor("init_workflow"), () => ["init"], confirmSchema),

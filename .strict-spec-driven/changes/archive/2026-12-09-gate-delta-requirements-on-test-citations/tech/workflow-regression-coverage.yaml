@@ -1,0 +1,23 @@
+schema: strict-spec-driven/delta-tech/v1
+schema_version: 1
+artifact_type: delta_tech
+schema_file: templates/strict-spec-driven/schemas/delta-tech.yaml
+target_standard: workflow-regression-coverage
+operations:
+  ADDED:
+    self-scanned-token-fixtures-built-at-runtime:
+      strength: SHOULD
+      statement: When the repository scans its own sources for a gate token, such as a requirement citation, a test fixture that needs a fake or deliberately dangling token SHOULD build it at run time, so the literal token never appears in scanned source.
+      rationale: A literal fixture token is indistinguishable from a real one to the scanner, so the repository own gate would report its negative fixtures as violations and block every active change.
+      enforcement:
+        method: test
+        detail: The dangling-citation gate itself fails verify on any literal fixture token naming a nonexistent requirement in test/**/*.ts.
+    requirement-citation-on-demonstrating-assertion:
+      strength: SHOULD
+      statement: A requirement citation SHOULD sit in the description of the assertion or test that demonstrates the requirement, not in a file header or shared comment block.
+      rationale: Placing the citation on the demonstrating assertion keeps relevance reviewable and deletes the citation together with the assertion it describes.
+      enforcement:
+        method: review
+        detail: strict-spec-review reads each citing assertion and treats a citation on an unrelated assertion as MUST FIX.
+  MODIFIED: {}
+  REMOVED: {}

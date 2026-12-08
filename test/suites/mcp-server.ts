@@ -257,6 +257,12 @@ export async function runMcpServerSuite(context: TestContext): Promise<void> {
       "the MCP tool inventory exposes the scene authoring and status tools",
       JSON.stringify({ sceneEditTool: sceneEditTool?.safety, sceneStatusTool: sceneStatusTool?.safety }),
     );
+    const citationStatusTool = toolsModule.READ_ONLY_TOOL_DEFINITIONS.find((tool) => tool.name === "citation_status");
+    context.assert(
+      citationStatusTool?.safety === "read" && citationStatusTool?.cliCommand === "citation-status",
+      "the MCP tool inventory exposes citation-status as a read-only tool",
+      JSON.stringify(citationStatusTool),
+    );
     context.assert(
       sceneEditTool?.description.includes("scene-state") === true
         && sceneEditTool?.description.includes("yaml-authoring-protocol scene-state") === true,

@@ -1,0 +1,19 @@
+schema: strict-spec-driven/planned-change/v1
+schema_version: 1
+artifact_type: planned_change
+schema_file: ../../templates/strict-spec-driven/schemas/planned-change.yaml
+planned_change:
+  id: prune-generic-skill-guidance
+  milestone: contract-and-evidence-gates
+status: planned
+summary: Remove skill text that teaches generic method a current model already follows, keeping only project-specific rules, and record the before and after measurement.
+details: 'Review each SKILL.md sentence against one question: would an agent err without it. Keep project-specific rules (for example that requirement questions are never answered from repository evidence, that --allow-unrefined is a human decision, the no-delta-spec decision id); remove generic method such as answering from evidence before asking, asking one question at a time, and generic self-check prose; compress the explain-before-asking rule to one sentence because it is a deliberate product choice for non-expert requesters. Re-check that skills match the evidence, optional-task, lane, and citation behavior delivered by the earlier changes in this milestone. Record total and per-skill line counts before and after, keep validate-skills at zero diagnostics, keep the human-judgment, interrogation, intake-gate, and review-independence requirements binding, and pass the coverage gate.'
+depends_on:
+  - split-changes-into-light-and-full-lanes
+  - gate-delta-requirements-on-test-citations
+  - reduce-cli-authoring-overhead
+  - resolve-milestone-selectors-in-cli
+  - report-shared-guidance-from-workflow-state
+team:
+  labels:
+    - skills

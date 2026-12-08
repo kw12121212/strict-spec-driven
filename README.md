@@ -281,6 +281,33 @@ change. Scenes live under `.strict-spec-driven/scenes/<area>/`, are edited
 outside a change with `/strict-scene-edit`, and are merged into that store by
 `archive` when a change carries delta scenes.
 
+## Requirement Citations
+
+A test cites the requirement it demonstrates by carrying the literal token
+`[req:<spec-id>#<requirement-id>]` anywhere in its source — in a test name, an
+assertion description, or a comment. The citation lives next to the test, so
+deleting the test deletes the citation, and `verify` reads it, so it is never
+write-only bookkeeping. Record which files are scanned once per project:
+
+```bash
+strict-spec-cli config-edit --citation-test-glob 'test/**/*.ts'
+```
+
+`verify` then blocks a change in two cases: a MUST requirement its delta specs
+ADD or MODIFY is cited by no scanned file, and the diagnostic names the token to
+add; or a scanned file cites a requirement that will not exist once the change
+is archived, and the diagnostic names the file and line. Only requirements the
+change touches are gated, so existing requirements need no backfill, and SHOULD
+and MAY requirements are never gated. Gating is opt-in: a project that records no
+scan glob sees no citation diagnostic, so upgrading the CLI is not a breaking
+change. `ready` ignores citations, because the citing tests are written during
+implementation.
+
+`strict-spec-cli citation-status [--spec <spec-id>]` reports repository-wide
+coverage — requirements per spec, how many are cited, the uncited ids, and any
+dangling citation — and always exits zero. A citation proves that a test points
+at a requirement, not that it tests it; `/strict-spec-review` judges relevance.
+
 ## Change Intake Question Gate
 
 Proposal-oriented skills run a short change-intake gate after the requirement

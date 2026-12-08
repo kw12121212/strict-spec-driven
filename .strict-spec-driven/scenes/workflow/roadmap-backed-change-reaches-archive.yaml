@@ -160,3 +160,13 @@ exception_flows:
         covered_by:
           - spec_id: roadmap-domain-behavior
             requirement_id: roadmap-recommend-create-reserves-recommended-change
+  delta-requirement-uncited:
+    trigger: The change adds or modifies a MUST requirement that no configured test source cites, or a configured test source cites a requirement the change state no longer contains.
+    steps:
+      refuse-uncited-requirement:
+        action: Verification refuses the change and names each uncited requirement with the citation token to add, or each dangling citation with its file and line, so archive cannot proceed until the citations match the requirements.
+        covered_by:
+          - spec_id: cli-foundation
+            requirement_id: cli-verify-requires-citations-for-delta-must-requirements
+          - spec_id: cli-foundation
+            requirement_id: cli-verify-reports-dangling-requirement-citations

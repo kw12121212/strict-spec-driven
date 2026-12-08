@@ -44,6 +44,11 @@ categories:
       status: active
       occurrences: 1
       path: .strict-spec-driven/lessons/architecture/a-synthetic-node-path-breaks-the-reload-path-tha-d32eff.yaml
+    a-new-verify-gate-triggered-without-an-opt-in-bl-84881f:
+      title: A new verify gate triggered without an opt-in blocks every existing project at its next change
+      status: active
+      occurrences: 1
+      path: .strict-spec-driven/lessons/architecture/a-new-verify-gate-triggered-without-an-opt-in-bl-84881f.yaml
   documentation:
     adding-cli-mutation-guidance-to-a-document-enrol-18d554:
       title: Adding CLI-mutation guidance to a document enrolls it in the mutation inventory

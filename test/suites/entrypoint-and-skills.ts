@@ -126,6 +126,7 @@ const expectedCommandOrder = [
   "tech-edit",
   "scene-edit",
   "scene-status",
+  "citation-status",
   "architecture-edit",
   "architecture-generate",
   "architecture-status",

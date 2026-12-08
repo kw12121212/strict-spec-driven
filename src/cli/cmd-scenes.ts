@@ -6,6 +6,7 @@ import {
   type SceneStatusOptions,
   type SceneStepInput,
 } from "../scenes.js";
+import { getCitationStatus } from "../requirement-citations.js";
 import { handleHelpRequest } from "./argv.js";
 import { getCommandUsage } from "./command-metadata.js";
 import { writeError, writeJson, writeUsage } from "./output.js";
@@ -213,6 +214,24 @@ export function runSceneEdit(argv: string[]): number {
   } catch (error) {
     writeError(error instanceof Error ? error.message : String(error));
     writeUsage(getCommandUsage("scene-edit"));
+    return 1;
+  }
+}
+
+export function runCitationStatus(argv: string[]): number {
+  if (handleHelpRequest("citation-status", argv)) return 0;
+  try {
+    const tokens = tokenize(argv, ["spec"], new Set());
+    let specId: string | undefined;
+    for (const token of tokens) {
+      if (specId !== undefined) throw new Error("--spec may be supplied at most once");
+      specId = token.value;
+    }
+    writeJson(getCitationStatus(process.cwd(), { specId }));
+    return 0;
+  } catch (error) {
+    writeError(error instanceof Error ? error.message : String(error));
+    writeUsage(getCommandUsage("citation-status"));
     return 1;
   }
 }

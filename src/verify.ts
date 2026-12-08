@@ -8,6 +8,7 @@ import {
 } from "./validation.js";
 import { TASK_SECTION_NAMES } from "./propose-generation.js";
 import { collectSceneCoverageDiagnostics } from "./scenes.js";
+import { collectCitationDiagnostics } from "./requirement-citations.js";
 
 const STRICT_WORKFLOW_DIR = ".strict-spec-driven";
 const FORBIDDEN_SPEC_SUBDIRS = new Set([".strict-spec-driven", "changes", "archive"]);
@@ -1104,6 +1105,7 @@ export function verifyChange(
   allDiagnostics.push(...checkUnresolvableDeltaTargets(rootDir, changeDir));
 
   allDiagnostics.push(...checkExclusiveActiveTargets(rootDir, changeName));
+  allDiagnostics.push(...collectCitationDiagnostics(rootDir, changeName));
 
   const scenesPrefix = `.strict-spec-driven/changes/${changeName}/scenes`;
   const sceneSchemaDiagnostics = validateDeltaScenes(changeDir, scenesPrefix);

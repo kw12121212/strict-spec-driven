@@ -159,6 +159,13 @@ export const MCP_READ_ONLY_TOOL_INVENTORY: McpCapabilityInventory["tools"] = [
     cliCommand: "scene-status",
     mutates: false,
   },
+  {
+    name: "citation_status",
+    description: mcpToolDescription("citation-status"),
+    safety: "read",
+    cliCommand: "citation-status",
+    mutates: false,
+  },
 ];
 
 export const MCP_MUTATING_TOOL_INVENTORY: McpCapabilityInventory["tools"] = [

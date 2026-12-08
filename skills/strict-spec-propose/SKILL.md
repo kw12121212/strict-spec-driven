@@ -118,6 +118,9 @@ satisfy artifact shape.
   user-observable behavior. A purely technical change leaves `specs/` empty and
   records the explicit empty-spec decision in `design.yaml` under an id
   `ready` accepts (`no-delta-spec`; its diagnostic lists the others).
+- Every MUST requirement a delta spec ADDs or MODIFIES needs a test that cites
+  it (token grammar: `citation-status --help`); plan that test, since `verify`
+  blocks an uncited one in a project that configures citations.
 - Delta tech exists only when the change adds, modifies, or retires an
   engineering rule or standard; a change that merely complies leaves `tech/`
   absent. Live standards are never edited during a change.

@@ -1,0 +1,60 @@
+schema: strict-spec-driven/roadmap-milestone/v2
+schema_version: 2
+artifact_type: roadmap_milestone
+schema_file: ../schemas/roadmap-milestone.yaml
+milestone:
+  contract-and-evidence-gates:
+    title: Contract and evidence gates over planning ceremony
+order: 1000
+goal: 'Shift the workflow value from planning ceremony, which current agents already do on their own, to what an agent cannot self-certify: requirements that tests demonstrably reference, regression evidence the CLI itself executed against the exact code under review, and a lighter path for changes that alter no requirement; and cut the authoring overhead and repeated skill boilerplate that remain after streamline-skill-guidance.'
+scope:
+  in:
+    - 'Regression evidence executed and recorded by the CLI: a command runs the configured review_evidence.project_regression.command for a change and records exit status, timestamps, log location, and a working-tree fingerprint that excludes .strict-spec-driven/; verify and archive require evidence with exit status 0 whose fingerprint matches the current tree.'
+    - 'tasks.yaml becomes optional: verify and archive stop requiring it and stop requiring non-empty Implementation, Testing, and Verification sections; a present task list is still validated; regression evidence replaces testing_gates as the proof that tests ran.'
+    - 'Two change lanes decided by delta-spec presence: a light lane for changes that alter no main-spec requirement, which seeds no generic requirement questions, and the existing full lane; verify blocks a light change that gains a delta spec or delta scene until it is upgraded, and upgrading seeds the requirement questions.'
+    - 'Requirement-to-test references: test sources cite requirements by id; verify requires every MUST requirement that the change ADDs or MODIFIEs in a delta spec to be cited by at least one test, reports citations of requirement ids that no longer exist, and a read-only command reports repository-wide citation coverage without blocking.'
+    - 'Authoring overhead: generate help sliced per artifact, roadmap-generate subcommand help that accepts --help --json, the yaml-authoring-protocol split into required and on-demand steps, and generation usage errors that carry the correct invocation.'
+    - 'Skill guidance: milestone selector resolution (bare number, numeric prefix, substring) moves from skill prose into roadmap-recommend --milestone; check-workflow-state reports the preferred human language and the authoring-protocol pointer so the per-skill boilerplate sections collapse; skill text that teaches generic method a current model already follows is removed and skills are updated for evidence, optional tasks, and lanes.'
+  out:
+    - 'Agent harness hooks of any kind (PreToolUse, SessionStart, Stop): declined by the operator on 2026-12-09.'
+    - 'Evaluating the workflow on external projects to measure its value: declined by the operator on 2026-12-09.'
+    - Backfilling test citations for the roughly 490 existing requirements; only requirements a change adds or modifies are gated.
+    - Restoring the removed spec mapping field or any spec-side list of implementation or test files.
+    - Replacing the positional pairing of --decision, --decision-text, and --rationale in design generation; noted as a later candidate.
+    - Relaxing the CLI-only YAML authoring principle.
+done_criteria:
+  - A change whose regression evidence is missing, failed, or recorded against a different working-tree fingerprint fails verify and archive with a diagnostic naming the evidence command to run.
+  - A change with no tasks.yaml passes ready, verify, and archive when every other gate passes, and a present tasks.yaml is still schema-validated.
+  - A light-lane change carries no seeded requirement questions, and verify blocks it with an upgrade diagnostic once it holds a delta spec or delta scene.
+  - verify blocks a change whose delta spec ADDs or MODIFIEs a MUST requirement that no test source cites, and reports citations of nonexistent requirement ids; the coverage report command exits 0 regardless of coverage.
+  - generate <change> <artifact> --help --json returns only that artifact flags, roadmap-generate milestone --help --json and roadmap-generate planned-change --help --json succeed, and the measured byte size of each sliced help is recorded in the change.
+  - roadmap-recommend --milestone accepts a bare number and an unambiguous id or title substring, and no SKILL.md carries the selector resolution rules.
+  - No SKILL.md carries a Preferred Human Language or CLI-Only YAML Authoring Protocol section longer than one line, and check-workflow-state reports the preferred language and protocol pointer.
+  - validate-skills reports zero diagnostics and bun scripts/coverage-gate.ts --threshold 78 passes for the final state without lowering the threshold.
+intake_questions:
+  - id: citation-format
+    question: How does a test cite a requirement?
+    context: Tests are assertion descriptions inside large suites in this repository, and other projects use other runners.
+    impact: The format decides how the scanner finds citations and whether it works outside this repository.
+    recommendation: Use a bracketed token naming spec id and requirement id inside the assertion or test description, scanned from configured test source globs, so any runner works.
+  - id: lane-declaration
+    question: How does a change declare its lane?
+    context: Lane must be known before questions are seeded at propose time, but delta-spec presence is only known later.
+    impact: A wrong default either reintroduces ceremony or skips needed interrogation.
+    recommendation: propose takes an explicit lane flag defaulting to full, the proposal records the lane, and an upgrade command re-seeds the requirement questions.
+planned_changes: {}
+dependencies:
+  - No incomplete milestone; builds on the complete streamline-skill-guidance and remove-artifact-file-mappings milestones.
+risks:
+  - Executing a configured command from verify-adjacent tooling makes the CLI run project code; the command comes from the project config at the same trust level as a package test script.
+  - A strict fingerprint match forces a rerun after any non-workflow edit, including comments, which lengthens the loop for slow suites.
+  - Agents may attach a requirement citation to an unrelated assertion; the gate proves a citation exists, not that it tests the requirement, so review still judges relevance.
+  - Agents may classify behavior changes as light to skip questions; the upgrade gate only fires when a delta spec or scene appears, so an undeclared behavior change still relies on review.
+  - Many main-spec requirements and skill tests pin tasks.yaml, testing_gates, and seeded questions; each change must restate those requirements as delta specs rather than leave them contradicting new behavior.
+status: proposed
+notes:
+  - Agreed in an operator discussion on 2026-12-09 that reviewed seven optimization proposals; proposals 1, 2, 3, 5, and 6 were accepted, 4 (hooks) and 7 (external evaluation) were declined.
+  - streamline-skill-guidance deliberately excluded tiered change lanes (option B); this milestone adopts a two-lane form of it by operator decision.
+  - 'Requirement citations differ from the mapping removed on 2026-08-08 in two ways that answer its removal reasons: the citation lives in the test source and disappears with the test, and verify reads it to gate archive, so it is not write-only.'
+  - 'Fingerprint decision: the whole working tree is fingerprinted except .strict-spec-driven/, because writing the evidence record must not invalidate it.'
+details: 'Evidence gathered on 2026-12-09: verify checks only that tasks are marked complete and that testing_gates name an existing Testing task, and no code path executes a task command (src/verify.ts checkTestingGates, src/workflow-state.ts only displays it). archive requires proposal, design, tasks, and questions files (src/archive.ts). generate --help --json is 36152 bytes covering seven artifact kinds. The fix-retired-list-check-ignores-renames change carried 134 lines of artifacts for a 149-line fix, 49 of them seeded requirement questions; the median archived change carries 194 artifact lines. roadmap-recommend --milestone accepts only an exact id while strict-spec-propose and strict-roadmap-recommend describe fuzzy resolution in prose. All 20 skills repeat the Preferred Human Language and CLI-Only YAML Authoring Protocol sections. 490 requirement ids exist across main specs with no duplicates.'

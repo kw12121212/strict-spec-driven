@@ -411,7 +411,7 @@ Projected from `.strict-spec-driven/specs/INDEX.yaml` and the main specs it refe
 | Spec | ID | Requirements |
 | --- | --- | --- |
 | [Architecture Document Domain Behavior](.strict-spec-driven/specs/architecture/domain-behavior.yaml) | `architecture-domain-behavior` | 7 |
-| [CLI Foundation](.strict-spec-driven/specs/cli/foundation.yaml) | `cli-foundation` | 231 |
+| [CLI Foundation](.strict-spec-driven/specs/cli/foundation.yaml) | `cli-foundation` | 235 |
 | [Strict YAML Artifact Schemas](.strict-spec-driven/specs/contracts/yaml-artifacts.yaml) | `contracts-yaml-artifacts` | 127 |
 | [Design System Document Domain Behavior](.strict-spec-driven/specs/design/domain-behavior.yaml) | `design-domain-behavior` | 8 |
 | [DSH Strict Plugin Built-in Tooling Behavior](.strict-spec-driven/specs/dsh-plugin-tooling/behavior.yaml) | `dsh-plugin-tooling-behavior` | 5 |
@@ -509,6 +509,8 @@ Projected from `.strict-spec-driven/tech/`. MUST rules are binding; SHOULD rules
 - **SHOULD** `history-cross-checks-include-working-tree` — A test that cross-checks a hand-maintained list against git history SHOULD also count the changes the working tree carries against HEAD, so the change that edits the list is checked before it is committed rather than only after.
 - **SHOULD** `skill-family-size-pinned-once` — The bundled skill count SHOULD be pinned in exactly one deliberate assertion; every other suite derives the expected skill family from skills/marketplace.json instead of carrying its own fixed count or lower bound.
 - **SHOULD** `history-deletion-queries-disable-rename-detection` — A test that reads deletions from git history with --diff-filter=D SHOULD pass --no-renames, so a file that git pairs with a newly added file as a rename still counts as deleted.
+- **SHOULD** `self-scanned-token-fixtures-built-at-runtime` — When the repository scans its own sources for a gate token, such as a requirement citation, a test fixture that needs a fake or deliberately dangling token SHOULD build it at run time, so the literal token never appears in scanned source.
+- **SHOULD** `requirement-citation-on-demonstrating-assertion` — A requirement citation SHOULD sit in the description of the assertion or test that demonstrates the requirement, not in a file header or shared comment block.
 
 ### [Workflow Scope Discipline](.strict-spec-driven/tech/workflow-scope-discipline.yaml) (`workflow-scope-discipline`) — architecture
 

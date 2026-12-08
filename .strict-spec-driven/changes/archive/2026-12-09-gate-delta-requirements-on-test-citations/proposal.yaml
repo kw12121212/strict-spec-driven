@@ -1,0 +1,36 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: gate-delta-requirements-on-test-citations
+  status: proposed
+summary:
+  what:
+    - Let test sources cite a main-spec requirement with a [req:<spec-id>#<requirement-id>] token, and let config-edit record the test source globs that are scanned for citations.
+    - Make verify block a change when a MUST requirement its delta specs ADD or MODIFY is cited by no scanned test source, and when a scanned test source cites a requirement that does not exist in the state archive would produce.
+    - Add a read-only citation-status command that reports, per main spec, how many requirements are cited and which are not, plus any dangling citation, and never gates.
+  why:
+    - 'Main specs hold about 490 requirements, but nothing connects a requirement to the test that demonstrates it: a test can be deleted or a requirement rewritten and every gate still passes, so whether a requirement is guarded is invisible to both agents and reviewers.'
+    - An agent can plan and self-report on its own; what it cannot self-certify is that the behavior a change promises is demonstrated by a test, which is the contract value this workflow exists to add.
+    - The spec mapping removed on 2026-08-08 failed because it lived on the spec side and nothing read it; a citation lives next to the test it describes and is read by verify, which answers both removal reasons.
+scope:
+  in:
+    - A citation token format and a scanner over configured test source globs.
+    - config.yaml requirement_citations.test_globs, set and removed through config-edit, with a typed schema entry.
+    - verify diagnostics for uncited ADDED or MODIFIED MUST requirements, for dangling citations, and for gated requirements when no test globs are configured.
+    - The citation-status command with help metadata, MCP tool, and inventory entries.
+    - Configuring this repository test globs and citing the requirements this change adds.
+    - strict-spec-propose, strict-spec-apply, and strict-spec-review guidance on citing requirements and judging citation relevance.
+  out:
+    - Backfilling citations for existing requirements, or gating requirements a change does not touch.
+    - Any spec-side list of implementation or test files.
+    - Checking that a cited test actually exercises the requirement; relevance stays a review judgment.
+    - Agent harness hooks.
+unchanged_behavior:
+  - A change whose delta specs ADD or MODIFY no MUST requirement sees no new verify diagnostic unless a scanned test source carries a dangling citation.
+  - Existing verify diagnostics, archive merge behavior, and every existing command output keep their current shape.
+  - A project with no requirement_citations config observes no new diagnostic, so upgrading the CLI is not a breaking change; gating starts when a project records a test glob.
+roadmap:
+  milestone: contract-and-evidence-gates
+  planned_change: gate-delta-requirements-on-test-citations

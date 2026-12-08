@@ -3,6 +3,7 @@ import path from "path";
 import { CANONICAL_REQUIREMENT_QUESTIONS } from "./requirement-questions.js";
 import { flattenTasks } from "./task-list.js";
 import { parseYamlDocument } from "./yaml.js";
+import { REQUIREMENT_CITATION_DIAGNOSTIC_SOURCES } from "./requirement-citations.js";
 import { verifyChange, type VerifyDiagnostic } from "./verify.js";
 
 const STRICT_WORKFLOW_DIR = ".strict-spec-driven";
@@ -351,10 +352,13 @@ export function formatEmptySpecDecisionCommand(changeName: string): string {
 
 export function checkProposalReadiness(rootDir: string, changeName: string): ProposalReadinessResult {
   const verification = verifyChange(rootDir, changeName);
-  // Pending tasks and not-yet-authored task detail are expected at proposal-handoff time; task
-  // completeness is an archive-time gate owned by verify, so it does not block ready.
+  // Pending tasks, not-yet-authored task detail, and requirement citations are expected to be
+  // missing at proposal-handoff time, because the tests that cite a requirement are written during
+  // implementation; all three are archive-time gates owned by verify, so they do not block ready.
   const diagnostics = verification.diagnostics.filter(
-    (diagnostic) => diagnostic.source !== "task_completion" && diagnostic.source !== "task_completeness",
+    (diagnostic) => diagnostic.source !== "task_completion"
+      && diagnostic.source !== "task_completeness"
+      && !REQUIREMENT_CITATION_DIAGNOSTIC_SOURCES.includes(diagnostic.source),
   );
   diagnostics.push(...checkDeterministicQuestionGateEvidence(rootDir, changeName));
   diagnostics.push(...checkRequirementIntakeEvidence(rootDir, changeName));

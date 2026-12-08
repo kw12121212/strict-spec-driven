@@ -3358,3 +3358,63 @@ requirements:
         - GIVEN: a prior install placed the packaged skills in ~/.gemini/config/skills
         - WHEN: the uninstall path completes with a success exit status
         - THEN: no packaged or retired skill from this repository remains in ~/.gemini/config/skills
+  cli-config-edit-records-citation-test-globs:
+    strength: MUST
+    statement: config-edit MUST append a test source glob to requirement_citations.test_globs in .strict-spec-driven/config.yaml through --citation-test-glob without duplicates and remove one exact entry through --remove-citation-test-glob, leaving every other config field unchanged, and the config schema MUST reject a requirement_citations.test_globs value that is not a list of non-empty strings.
+    scenarios:
+      glob-appended-once:
+        - GIVEN: a workflow config with no requirement_citations field
+        - WHEN: config-edit runs twice with --citation-test-glob "test/**/*.ts"
+        - THEN: requirement_citations.test_globs holds exactly that one glob and every other config field is unchanged
+      glob-removed-by-name:
+        - GIVEN: a workflow config whose requirement_citations.test_globs holds two globs
+        - WHEN: config-edit runs with --remove-citation-test-glob naming one of them
+        - THEN: only the other glob remains
+  cli-verify-requires-citations-for-delta-must-requirements:
+    strength: MUST
+    statement: When requirement_citations.test_globs is configured, verify MUST report a blocking diagnostic for each MUST requirement under ADDED or MODIFIED in the change delta specs that no file matched by those globs cites with the token [req:<spec-id>#<requirement-id>], naming the spec id, the requirement id, and the token to add; SHOULD and MAY requirements and requirements the change does not ADD or MODIFY MUST NOT be gated, a project that configures no test glob MUST observe no citation diagnostic, and ready MUST NOT report citation diagnostics because citing tests are written during implementation.
+    scenarios:
+      uncited-added-must-blocks:
+        - GIVEN: a change whose delta spec ADDs a MUST requirement and configured test globs whose files never cite it
+        - WHEN: verify runs for the change
+        - THEN: verify exits non-zero with a diagnostic naming the requirement and the citation token to add
+      cited-added-must-passes:
+        - GIVEN: the same change after a test file matched by the globs contains the citation token
+        - WHEN: verify runs for the change
+        - THEN: no citation diagnostic is reported
+      should-requirement-not-gated:
+        - GIVEN: a change whose delta spec ADDs only a SHOULD requirement that no test cites
+        - WHEN: verify runs for the change
+        - THEN: no citation diagnostic is reported
+      unconfigured-project-not-gated:
+        - GIVEN: a change whose delta spec ADDs a MUST requirement in a project with no requirement_citations config
+        - WHEN: verify runs for the change
+        - THEN: no citation diagnostic is reported
+      ready-ignores-citations:
+        - GIVEN: a configured project and a change whose ADDED MUST requirement no test cites yet
+        - WHEN: ready runs for the change
+        - THEN: ready reports no citation diagnostic
+  cli-verify-reports-dangling-requirement-citations:
+    strength: MUST
+    statement: When requirement_citations.test_globs is configured, verify MUST report a blocking diagnostic for each citation token in a matched file whose spec id or requirement id is absent from the requirement set archive would produce, which is every main-spec requirement plus those the change ADDs minus those it REMOVEs, also counting requirements other active changes ADD; the diagnostic MUST name the file, the line, and the cited ids.
+    scenarios:
+      removed-requirement-citation-blocks:
+        - GIVEN: a change whose delta spec REMOVEs a requirement that a scanned test file still cites
+        - WHEN: verify runs for the change
+        - THEN: verify exits non-zero with a diagnostic naming that file, its line, and the removed requirement
+      unknown-spec-citation-blocks:
+        - GIVEN: a scanned test file citing a spec id that no main spec or active delta declares
+        - WHEN: verify runs for any active change
+        - THEN: verify exits non-zero with a dangling-citation diagnostic for that citation
+  cli-citation-status-reports-requirement-coverage:
+    strength: MUST
+    statement: A read-only citation-status command MUST report, for each main spec or for the one named by --spec, the number of requirements, the number cited by files matched by requirement_citations.test_globs, the ids of uncited requirements, and every dangling citation with its file and line, as deterministic JSON; it MUST exit 0 whatever the coverage, MUST write no file, and MUST exit non-zero only for a usage error or an unknown --spec id.
+    scenarios:
+      report-lists-uncited:
+        - GIVEN: a main spec with two requirements of which a scanned test cites one
+        - WHEN: citation-status runs
+        - THEN: it exits 0 and reports two requirements, one cited, and the uncited id
+      report-unknown-spec-is-usage-error:
+        - GIVEN: no main spec with id missing-spec
+        - WHEN: citation-status runs with --spec missing-spec
+        - THEN: it exits non-zero naming the unknown spec id

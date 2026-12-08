@@ -15,6 +15,7 @@ export const COMMAND_REGISTRATION_ORDER = [
   "tech-edit",
   "scene-edit",
   "scene-status",
+  "citation-status",
   "architecture-edit",
   "architecture-generate",
   "architecture-status",

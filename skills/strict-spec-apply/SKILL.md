@@ -68,6 +68,9 @@ run `init` from this skill.
      must itself change is carried as delta tech under `changes/<name>/tech/`
      (`schema-show delta-tech`), never as a live edit.
    - A Testing task is done only when its `command` has run and passed.
+   - Cite each MUST requirement the change ADDs or MODIFIES from the test that
+     demonstrates it (token grammar: `citation-status --help`); `verify` blocks
+     an uncited one and names the token.
    - Mark each task complete as soon as it is done: `apply` marks the
      next pending task complete, and the `taskId` it returns must be the task
      you just finished.

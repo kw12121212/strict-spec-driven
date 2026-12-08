@@ -16,7 +16,7 @@ const CONFIG_VALUE_FLAGS = new Set([
   "preferred-human-language", "context", "rule", "regression-method", "regression-command",
   "regression-meaning", "regression-unavailable-behavior", "coverage-threshold", "coverage-include",
   "coverage-exclude", "maintenance-check", "remove-rule", "remove-coverage-include",
-  "remove-coverage-exclude", "remove-maintenance-check",
+  "remove-coverage-exclude", "remove-maintenance-check", "citation-test-glob", "remove-citation-test-glob",
 ]);
 
 const CONFIG_BOOLEAN_FLAGS = new Set([
@@ -74,6 +74,8 @@ function parseConfigEditArgs(argv: string[]): WorkflowConfigAuthorInput {
     removeCoverageIncludes: flags["remove-coverage-include"] ?? [],
     removeCoverageExcludes: flags["remove-coverage-exclude"] ?? [],
     removeMaintenanceChecks: flags["remove-maintenance-check"] ?? [],
+    citationTestGlobs: flags["citation-test-glob"] ?? [],
+    removeCitationTestGlobs: flags["remove-citation-test-glob"] ?? [],
     removePreferredHumanLanguage: flags["remove-preferred-human-language"] !== undefined,
     removeContext: flags["remove-context"] !== undefined,
     removeRegressionMethod: flags["remove-regression-method"] !== undefined,

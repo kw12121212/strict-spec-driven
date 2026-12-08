@@ -237,6 +237,18 @@ strict-spec-cli generate <change-name> delta-scene --target-scene <scene-id> \
 
 检查由场景的存在触发，绝不由规范的存在触发。没有记录任何场景的项目不会看到新的诊断，也不会多出必填字段，因此采纳场景是增量的，升级 CLI 不是破坏性变更。场景存放在 `.strict-spec-driven/scenes/<area>/`，在变更之外用 `/strict-scene-edit` 编辑；当变更携带 delta scene 时，`archive` 会把它们合并进该存储。
 
+## 需求引用
+
+测试在源码里任意位置（测试名、断言描述或注释）写上字面量 `[req:<spec-id>#<requirement-id>]`，就表示它引用了自己所证明的那条需求。引用和测试写在一起，删掉测试引用也随之消失；`verify` 会读取引用，因此它不是只写不读的记账。每个项目配置一次扫描范围：
+
+```bash
+strict-spec-cli config-edit --citation-test-glob 'test/**/*.ts'
+```
+
+之后 `verify` 会在两种情况下拦住变更：变更的 delta spec 新增（ADDED）或修改（MODIFIED）的某条 MUST 需求没有被任何扫描文件引用，诊断会给出需要添加的引用标记；或者某个扫描文件引用了一条在变更归档后将不存在的需求，诊断会给出文件和行号。只有变更涉及的需求才受门禁约束，已有需求无需补引用；SHOULD 和 MAY 需求从不受门禁约束。门禁按需启用：没有配置扫描范围的项目不会看到任何引用诊断，因此升级 CLI 不是破坏性变更。`ready` 不检查引用，因为引用需求的测试是在实现阶段才写的。
+
+`strict-spec-cli citation-status [--spec <spec-id>]` 报告整个仓库的引用覆盖情况——每个 spec 的需求数、已引用数、未引用的 id，以及悬空引用——并且总是以 0 退出。引用只能证明测试指向了某条需求，不能证明它真的测了这条需求；相关性由 `/strict-spec-review` 判断。
+
 ## 变更接收问题门
 
 面向提案的 Skills 会在上述需求拷问之后、实现之前运行一个简短的变更接收问题门。它们会先用可用证据回答检查清单：当前请求、路线图 planned-change 详情、严格规范、技术标准、已有变更制品、仓库搜索结果以及确定性 CLI 输出。如果这些证据已经回答了清单项，工作流不会再向人重复提问。

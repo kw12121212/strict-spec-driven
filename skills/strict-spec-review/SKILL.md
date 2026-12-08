@@ -121,6 +121,9 @@ run `init` from this skill.
    `scene-status --scene <scene-id>` and judge what `verify` cannot: whether a
    no-coverage reason is a real decision and a covering requirement truly
    covers its step; a hollow waiver or mismatched reference is MUST FIX.
+   `verify` proves each ADDED or MODIFIED MUST requirement is cited by a test;
+   read each citing test and judge whether it exercises the requirement — a
+   citation on an unrelated assertion is MUST FIX.
 
 7. **Fix safe in-scope findings** — repair MUST FIX issues safe within scope,
    then rerun `verify` and the configured complete regression command. Unsafe,
