@@ -20,7 +20,7 @@ check-workflow-state: strict-spec-cli check-workflow-state
 tech-status: strict-spec-cli tech-status
 lesson-status: strict-spec-cli lesson-status [--category <category>]
 roadmap-status: strict-spec-cli roadmap-status
-roadmap-recommend: strict-spec-cli roadmap-recommend [--milestone <milestone-id>] [--create]
+roadmap-recommend: strict-spec-cli roadmap-recommend [--milestone <milestone-selector>] [--create]
 propose: strict-spec-cli propose <change-name>
 generate: strict-spec-cli generate <change-name> <proposal|design|questions|tasks|delta-spec|delta-tech> --<named-args>
 generate-delta-scene: strict-spec-cli generate <change-name> delta-scene --<named-args>
@@ -130,27 +130,25 @@ satisfy artifact shape.
 A request naming a milestone — exact id, bare number, or recognizable part of
 an id or title — is roadmap-backed: the roadmap, not the request, sets scope.
 
-1. Resolve the selector to exactly one milestone id from `roadmap-status` or
-   the roadmap index alone: an exact id as given; a bare number by numeric id
-   prefix ignoring leading zeros; anything else as an exact id, then a
-   case-insensitive substring of an id or title. Zero or several matches:
-   report the ambiguity and stop.
-2. Run `strict-spec-cli roadmap-recommend --milestone <resolved-milestone-id> --create`.
-   The change is created in the same call that recommends it, named after the
-   recommended planned change; the command owns order, dependencies, pauses,
-   and refinement, so its selection is authoritative. Never choose among
-   planned changes, rerun it, `propose`, or take a name from the request: use
-   `createdChange.name` as `<change-name>` everywhere after, because roadmap
-   status matches a change by directory name alone.
-3. Read only the selected planned change and its owning milestone; carry its
+1. Run `strict-spec-cli roadmap-recommend --milestone <milestone-selector> --create`
+   with the selector exactly as the user gave it; the command resolves it and
+   reports `resolvedMilestone`. The change is created in the same call that
+   recommends it, named after the recommended planned change; the command owns
+   resolution, order, dependencies, pauses, and refinement, so its selection is
+   authoritative. Never choose among planned changes, rerun it, `propose`, or
+   take a name from the request: use `createdChange.name` as `<change-name>`
+   everywhere after, because roadmap status matches a change by directory name
+   alone.
+2. Read only the selected planned change and its owning milestone; carry its
    `summary`, `details`, `depends_on`, and labels forward as intake evidence and
    replayed requirement detail (`--answered-by roadmap`), and link the proposal
    with `--milestone` and `--planned-change`.
 
 **When no planned change comes back, report the reason and stop.** On a null
 `createdChange` or a `no-candidate`, `refine-milestone`, or `roadmap-error`
-result, report the resolved milestone id, the returned status, and its named
-blockers — an incomplete dependency, a paused milestone, a milestone awaiting
+result, report the selector or resolved milestone id, the returned status, and
+its `milestoneCandidates` or named blockers — a selector matching no milestone
+or several, an incomplete dependency, a paused milestone, a milestone awaiting
 refinement, or invalid roadmap state. Never select a planned change by hand,
 fall back to a standalone proposal, or add `--allow-unrefined`, which is the
 human's decision to take.

@@ -452,7 +452,7 @@ try {
       && scopedRecommendJson.candidateSummary?.eligible === 1
       && scopedRecommendJson.candidateSummary?.skippedByCode?.["dependency-incomplete"] === 1
       && scopedRecommendJson.detailsCommand === "strict-spec-cli roadmap-recommend --milestone 0002-target --details",
-    "roadmap-recommend --milestone scopes compact recommendation and candidate summaries to the selected milestone",
+    "[req:roadmap-domain-behavior#roadmap-recommend-contract] roadmap-recommend --milestone scopes compact recommendation and candidate summaries to the selected milestone",
   );
 
   const scopedDetailsRecommend = cli(["roadmap-recommend", "--details", "--milestone=0002-target"], { cwd: roadmapScopedRecommendDir });
@@ -466,13 +466,14 @@ try {
   );
 
   const missingMilestoneRecommend = cli(["roadmap-recommend", "--milestone", "missing-milestone"], { cwd: roadmapScopedRecommendDir });
-  context.assert(missingMilestoneRecommend.status !== 0, "roadmap-recommend --milestone exits non-zero when the selected milestone has no candidates");
+  context.assert(missingMilestoneRecommend.status !== 0, "roadmap-recommend --milestone exits non-zero when the selector names no milestone");
   const missingMilestoneRecommendJson = JSON.parse(missingMilestoneRecommend.stdout.trim());
   context.assert(
-    missingMilestoneRecommendJson.status === "no-candidate"
+    missingMilestoneRecommendJson.status === "roadmap-error"
       && missingMilestoneRecommendJson.recommendation === null
-      && missingMilestoneRecommendJson.candidateSummary?.total === 0,
-    "roadmap-recommend --milestone does not fall back to eligible planned changes from other milestones",
+      && missingMilestoneRecommendJson.candidateSummary?.total === 0
+      && missingMilestoneRecommendJson.milestoneCandidates?.length === 2,
+    "[req:roadmap-domain-behavior#roadmap-recommend-contract] roadmap-recommend --milestone refuses an unknown selector with the candidates instead of falling back to planned changes from other milestones",
   );
 } finally {
   rmSync(roadmapScopedRecommendDir, { recursive: true, force: true });
@@ -524,8 +525,12 @@ try {
   const noCandidate = cli(["roadmap-recommend", "--milestone", "missing-milestone", "--create"], { cwd: roadmapCreateDir });
   const noCandidateJson = JSON.parse(noCandidate.stdout.trim());
   context.assert(
-    noCandidate.status !== 0 && noCandidateJson.status === "no-candidate" && noCandidateJson.createdChange === null && listChanges().length === 0,
-    "roadmap-recommend --create writes nothing and reports createdChange null when nothing is recommended",
+    noCandidate.status !== 0
+      && noCandidateJson.status === "roadmap-error"
+      && noCandidateJson.milestoneCandidates?.length === 2
+      && noCandidateJson.createdChange === null
+      && listChanges().length === 0,
+    "[req:roadmap-domain-behavior#roadmap-recommend-contract] roadmap-recommend --create writes nothing and reports createdChange null when a refused selector leaves nothing recommended",
     noCandidate.stdout.trim(),
   );
 

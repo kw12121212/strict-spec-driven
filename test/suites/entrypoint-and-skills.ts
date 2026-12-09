@@ -1176,7 +1176,7 @@ context.assert(
   // proposal link flags.
   const milestoneModeSection = normalizedProposeSkillContent.split("## Roadmap-Backed Milestone Mode")[1]?.split(" ## ")[0] ?? "";
   context.assert(
-    milestoneModeSection.includes("strict-spec-cli roadmap-recommend --milestone <resolved-milestone-id>")
+    milestoneModeSection.includes("strict-spec-cli roadmap-recommend --milestone <milestone-selector>")
       && ["`summary`", "`details`", "`depends_on`", "`--milestone`", "`--planned-change`"]
         .every((identifier) => milestoneModeSection.includes(identifier))
       && !normalizedProposeSkillContent.includes("If the user asks to source a change from the roadmap, stop and tell them to use"),
@@ -1185,10 +1185,10 @@ context.assert(
   // Roadmap status matches a change to its planned change by directory name alone, so both
   // roadmap-backed scaffolding paths must let the recommendation name the change.
   context.assert(
-    normalizedProposeSkillContent.includes("strict-spec-cli roadmap-recommend --milestone <resolved-milestone-id> --create")
+    normalizedProposeSkillContent.includes("strict-spec-cli roadmap-recommend --milestone <milestone-selector> --create")
       && normalizedProposeSkillContent.includes("`createdChange.name`")
       && !normalizedProposeSkillContent.includes("the change name unless the user gave one")
-      && normalizedRoadmapRecommendSkillContent.includes("`strict-spec-cli roadmap-recommend --milestone <resolved-milestone-id> --create`")
+      && normalizedRoadmapRecommendSkillContent.includes("`strict-spec-cli roadmap-recommend --milestone <milestone-selector> --create`")
       && normalizedRoadmapRecommendSkillContent.includes("`strict-spec-cli roadmap-recommend --create`")
       && normalizedProposeSkillContent.includes("The change is created in the same call that recommends it")
       && !normalizedRoadmapRecommendSkillContent.includes("Run the same command as step 1 with `--create` added")
@@ -1378,8 +1378,8 @@ context.assert(
     "strict-roadmap-transition carries the default-all completed milestone archive guidance the deleted strict-roadmap-archive skill asserted",
   );
   context.assert(
-    roadmapRecommendSkillContent.includes("roadmap-recommend: strict-spec-cli roadmap-recommend [--milestone <milestone-id>]")
-      && normalizedRoadmapRecommendSkillContent.includes("strict-spec-cli roadmap-recommend --milestone <resolved-milestone-id>")
+    roadmapRecommendSkillContent.includes("roadmap-recommend: strict-spec-cli roadmap-recommend [--milestone <milestone-selector>]")
+      && normalizedRoadmapRecommendSkillContent.includes("strict-spec-cli roadmap-recommend --milestone <milestone-selector>")
       && ["Recommend and create in one call", "Stop when nothing was created", "Run the proposal checkpoint, then `ready`",
         "Continue automatically"]
         .every((label) => carriesStepLabel(roadmapRecommendSkillContent, label))

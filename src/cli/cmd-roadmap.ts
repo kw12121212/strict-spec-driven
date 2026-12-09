@@ -57,12 +57,22 @@ type FlagMap = Record<string, string[]>;
 
 type RoadmapRecommendArgs = {
   includeDetails: boolean;
-  milestoneId?: string;
+  milestoneSelector?: string;
   allowUnrefined: boolean;
   create: boolean;
 };
 
 type CreatedChange = StrictChangeScaffoldResult & { name: string };
+
+/**
+ * The --milestone flag follow-up commands should carry: the resolved id, never the selector as
+ * typed, so a rerun cannot re-resolve differently after the roadmap changes. Only a resolved
+ * selector ever reaches a printed rerun or details command, and a resolved id always matches the
+ * milestone id pattern, so it needs no shell quoting.
+ */
+function resolvedMilestoneFlag(result: RoadmapRecommendResult): string[] {
+  return result.resolvedMilestone === undefined ? [] : [`--milestone ${result.resolvedMilestone.id}`];
+}
 
 function summarizeRoadmapRecommendation(result: RoadmapRecommendResult, args: RoadmapRecommendArgs): unknown {
   const skippedByCode: Record<string, number> = {};
@@ -114,9 +124,15 @@ function summarizeRoadmapRecommendation(result: RoadmapRecommendResult, args: Ro
       skippedByCode,
     },
     blockers,
-    detailsCommand: args.milestoneId === undefined
+    ...(result.resolvedMilestone === undefined ? {} : { resolvedMilestone: result.resolvedMilestone }),
+    ...(result.milestoneCandidates === undefined ? {} : { milestoneCandidates: result.milestoneCandidates }),
+    // A refused selector would be refused again with --details, so the useful next look is the
+    // roadmap the candidates came from.
+    detailsCommand: args.milestoneSelector === undefined
       ? "strict-spec-cli roadmap-recommend --details"
-      : `strict-spec-cli roadmap-recommend --milestone ${args.milestoneId} --details`,
+      : result.resolvedMilestone === undefined
+        ? "strict-spec-cli roadmap-status"
+        : ["strict-spec-cli roadmap-recommend", ...resolvedMilestoneFlag(result), "--details"].join(" "),
   };
 }
 
@@ -427,18 +443,18 @@ function parseRoadmapRecommendArgs(argv: string[]): RoadmapRecommendArgs {
       continue;
     }
     if (token === "--milestone") {
-      if (result.milestoneId !== undefined) throw new Error("--milestone may only be supplied once");
+      if (result.milestoneSelector !== undefined) throw new Error("--milestone may only be supplied once");
       const value = argv[index + 1];
       if (value === undefined || value.length === 0 || value.startsWith("--")) throw new Error("missing value for --milestone");
-      result.milestoneId = value;
+      result.milestoneSelector = value;
       index += 1;
       continue;
     }
     if (token.startsWith("--milestone=")) {
-      if (result.milestoneId !== undefined) throw new Error("--milestone may only be supplied once");
+      if (result.milestoneSelector !== undefined) throw new Error("--milestone may only be supplied once");
       const value = token.slice("--milestone=".length);
       if (value.length === 0) throw new Error("missing value for --milestone");
-      result.milestoneId = value;
+      result.milestoneSelector = value;
       continue;
     }
     throw new Error(`unsupported argument: ${token}`);
@@ -461,7 +477,7 @@ export function runRoadmapRecommend(argv: string[]): number {
   }
 
   const result = recommendRoadmapChange(process.cwd(), {
-    milestoneId: args.milestoneId,
+    milestoneSelector: args.milestoneSelector,
     allowUnrefined: args.allowUnrefined,
   });
   if (!args.create) {
@@ -494,7 +510,7 @@ function createRecommendedChange(
   const changeName = result.recommendation.changeName;
   const rerun = [
     "strict-spec-cli roadmap-recommend",
-    ...(args.milestoneId === undefined ? [] : [`--milestone ${args.milestoneId}`]),
+    ...resolvedMilestoneFlag(result),
     ...(args.allowUnrefined ? ["--allow-unrefined"] : []),
     "--create",
   ].join(" ");

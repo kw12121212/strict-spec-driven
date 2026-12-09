@@ -1,0 +1,25 @@
+schema: strict-spec-driven/delta-spec/v1
+schema_version: 1
+artifact_type: delta_spec
+schema_file: templates/strict-spec-driven/schemas/delta-spec.yaml
+target_spec: roadmap-domain-behavior
+operations:
+  ADDED: {}
+  MODIFIED:
+    roadmap-recommend-contract:
+      strength: MUST
+      statement: 'The system MUST make roadmap-recommend optionally restrict recommendation to one milestone named by a --milestone selector, select the first eligible standalone planned change within that milestone''s roadmap order, return compact deterministic default output scoped to the selected milestone, preserve full scoped candidate detail behind --details, preserve existing global recommendation behavior when no milestone is specified, and report no-candidate or roadmap-error states without manual selection. The command MUST resolve the selector against the active roadmap''s milestones in tier order, stopping at the first tier with any match: an exact milestone id; for a selector of digits only, a milestone whose id starts with a numeric prefix of equal value ignoring leading zeros, then a milestone whose display ordinal equals it, never falling through to substring matching; otherwise a case-insensitive substring of a milestone id or title. A single match MUST be reported as resolvedMilestone with the selector, the resolved id and title, and the tier that matched, and every follow-up command the output names MUST use the resolved id. A selector matching no milestone or several MUST exit non-zero with status roadmap-error, a diagnostic naming the selector and the tier order, and the candidate milestones listed with id, title, and display ordinal, selecting nothing.'
+      scenarios:
+        recommend-selects-first-eligible-within-milestone:
+          - GIVEN: The roadmap contains multiple milestones with eligible and ineligible standalone planned changes.
+          - WHEN: roadmap-recommend runs with a milestone selector for one milestone.
+          - THEN: The command exits zero only when that milestone has an eligible candidate, returns the first eligible planned change within the selected milestone, scopes candidate counts and blockers to that milestone, and does not select eligible work from other milestones.
+        selector-resolves-by-tier:
+          - GIVEN: An active roadmap whose milestones carry numeric id prefixes, display ordinals shifted by an archived milestone, and titles.
+          - WHEN: roadmap-recommend runs with --milestone given an exact id, a bare number with or without leading zeros, or a mixed-case substring of one milestone's title.
+          - THEN: Each selector resolves to the one matching milestone, a number naming one milestone's id prefix and another's display ordinal resolves by the id prefix, the output reports resolvedMilestone with the matched tier, and detailsCommand and any --create rerun command name the resolved id.
+        unmatched-or-ambiguous-selector-is-refused:
+          - GIVEN: An active roadmap where one substring and one numeric prefix each match two milestones, and another selector matches none or only an archived milestone.
+          - WHEN: roadmap-recommend runs with --milestone given either selector, with or without --create.
+          - THEN: The command exits non-zero with status roadmap-error, a diagnostic naming the selector, and milestoneCandidates listing the tied milestones or every active milestone, recommends nothing, and creates no change.
+  REMOVED: {}

@@ -2023,11 +2023,17 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
     group: "roadmap",
     summary: "Recommend the next roadmap-backed planned change to work on.",
     mcpDescription: "Recommend the next strict roadmap change.",
-    usage: "Usage: strict-spec-cli roadmap-recommend [--details] [--milestone <milestone-id>] [--allow-unrefined] [--create]\n",
+    usage: "Usage: strict-spec-cli roadmap-recommend [--details] [--milestone <milestone-selector>] [--allow-unrefined] [--create]\n",
     arguments: [],
     flags: [
       { name: "--details", arity: "boolean", description: "Return the full candidate evaluation instead of the summary." },
-      { name: "--milestone", arity: "value", valueLabel: "<milestone-id>", description: "Restrict candidates to one milestone." },
+      {
+        name: "--milestone",
+        arity: "value",
+        valueLabel: "<milestone-selector>",
+        description:
+          "Restrict candidates to one active milestone, named by an exact id, a number (a numeric id prefix ignoring leading zeros, else the display ordinal roadmap-status reports), or a case-insensitive substring of an id or title, tried in that order. A selector matching no milestone or several is refused with the candidates listed.",
+      },
       {
         name: "--allow-unrefined",
         arity: "boolean",
@@ -2043,12 +2049,12 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
     ],
     output: {
       format: "json",
-      keys: ["valid", "status", "warnings", "diagnostics", "recommendation", "refineAction", "candidateSummary", "blockers", "detailsCommand", "createdChange"],
-      description: "A JSON recommendation summary, or the full result with --details. createdChange is present only with --create: the created change's name, changeDir, specsDir, and whether it was newly created, or null when nothing was created.",
+      keys: ["valid", "status", "warnings", "diagnostics", "recommendation", "refineAction", "candidateSummary", "blockers", "resolvedMilestone", "milestoneCandidates", "detailsCommand", "createdChange"],
+      description: "A JSON recommendation summary, or the full result with --details. With --milestone, resolvedMilestone reports the selector, the resolved id and title, and matchedBy (exact-id, id-prefix, ordinal, or substring); a refused selector instead reports milestoneCandidates, each with id, title, and displayOrdinal, and detailsCommand points at roadmap-status. createdChange is present only with --create: the created change's name, changeDir, specsDir, and whether it was newly created, or null when nothing was created.",
     },
     exitCodes: [
       { code: 0, meaning: "A planned change was recommended, and with --create its change container was created." },
-      { code: 1, meaning: "Usage error, no planned change could be recommended, a milestone awaiting refinement was selected without --allow-unrefined, or --create could not reserve the recommended change container." },
+      { code: 1, meaning: "Usage error, a --milestone selector matching no milestone or several, no planned change could be recommended, a milestone awaiting refinement was selected without --allow-unrefined, or --create could not reserve the recommended change container." },
     ],
     notes: [
       "Recommendation follows strict roadmap order. When the earliest-ordered incomplete milestone declares awaiting_refinement, status is 'refine-milestone' and refineAction names that milestone instead of returning implementation work from later milestones; pausing it releases those candidates.",

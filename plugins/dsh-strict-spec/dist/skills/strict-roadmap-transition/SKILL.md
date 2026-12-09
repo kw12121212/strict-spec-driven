@@ -17,7 +17,7 @@ request names, check what the command does not, run it once, report what moved.
 check-workflow-state: strict-spec-cli check-workflow-state
 roadmap-status: strict-spec-cli roadmap-status
 roadmap-overview: strict-spec-cli roadmap-overview
-roadmap-recommend: strict-spec-cli roadmap-recommend [--details] [--milestone <milestone-id>]
+roadmap-recommend: strict-spec-cli roadmap-recommend [--details] [--milestone <milestone-selector>]
 roadmap-pause: strict-spec-cli roadmap-pause <milestone-id> [--reason "..."]
 roadmap-resume: strict-spec-cli roadmap-resume <milestone-id> [--reason "..."]
 roadmap-defer: strict-spec-cli roadmap-defer <milestone-id> [--reason "..."]

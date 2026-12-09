@@ -1,0 +1,17 @@
+schema: strict-spec-driven/delta-spec/v1
+schema_version: 1
+artifact_type: delta_spec
+schema_file: templates/strict-spec-driven/schemas/delta-spec.yaml
+target_spec: contracts-yaml-artifacts
+operations:
+  ADDED: {}
+  MODIFIED:
+    strict-roadmap-scripted-selection:
+      strength: MUST
+      statement: The strict-roadmap-recommend skill MUST obtain the planned-change recommendation from the scripted roadmap-recommend command before scaffolding a strict change, and when a user provides a roadmap hint it MUST pass that hint unchanged to roadmap-recommend with --milestone, leaving milestone resolution to the command, and MUST stop and report the command's refusal and candidates when the hint matches no milestone or several.
+      scenarios:
+        skill-resolves-fuzzy-milestone-hint:
+          - GIVEN: a user invokes the roadmap-backed recommendation skill with a milestone hint such as an exact milestone id, a standalone number, or part of a title
+          - WHEN: the skill obtains the scripted recommendation
+          - THEN: the skill runs roadmap-recommend --milestone with the hint as given, treats the returned recommendation as authoritative, and stops with the command's candidates as a clear blocker if the hint matches no milestone or several instead of resolving it or manually selecting a planned change
+  REMOVED: {}

@@ -293,7 +293,7 @@ export const MCP_PROMPT_INVENTORY: McpCapabilityInventory["prompts"] = [
     arguments: [
       { name: "change", description: "Optional kebab-case strict change name.", required: false },
       { name: "summary", description: "Optional short description of the requested change.", required: false },
-      { name: "roadmapItem", description: "Optional roadmap-backed milestone hint; accepts an exact milestone id or an unambiguous numeric prefix such as 5, then sources the proposal through strict-roadmap-recommend and roadmap-recommend --milestone.", required: false },
+      { name: "roadmapItem", description: "Optional roadmap-backed milestone selector, passed unchanged to roadmap-recommend --milestone, which resolves an exact id, a number, or an id or title substring and refuses an ambiguous one; the proposal is then sourced from the planned change it recommends.", required: false },
     ],
   },
   {
@@ -321,7 +321,7 @@ export const MCP_PROMPT_INVENTORY: McpCapabilityInventory["prompts"] = [
     name: "strict_roadmap_recommend",
     description: "Guide selection and execution of the next strict roadmap-backed change.",
     arguments: [
-      { name: "roadmapItem", description: "Optional planned-change or milestone hint.", required: false },
+      { name: "roadmapItem", description: "Optional milestone selector, passed unchanged to roadmap-recommend --milestone.", required: false },
     ],
   },
 ];

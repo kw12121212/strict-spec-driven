@@ -3,6 +3,12 @@ schema_version: 2
 artifact_type: lessons_index
 schema_file: templates/strict-spec-driven/schemas/lessons-index.yaml
 categories:
+  api:
+    positional-selectors-drift-once-earlier-entries-e9103a:
+      title: Positional selectors drift once earlier entries are archived
+      status: active
+      occurrences: 1
+      path: .strict-spec-driven/lessons/api/positional-selectors-drift-once-earlier-entries-e9103a.yaml
   architecture:
     shared-projections-can-widen-sibling-command-out-699fbe:
       title: Shared projections can widen sibling command output

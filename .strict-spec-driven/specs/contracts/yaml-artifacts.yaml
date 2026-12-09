@@ -1061,12 +1061,12 @@ requirements:
         - THEN: the skill blocks archive instead of inferring review success from deterministic validation
   strict-roadmap-scripted-selection:
     strength: MUST
-    statement: The strict-roadmap-recommend skill MUST obtain the planned-change recommendation from the scripted roadmap-recommend command before scaffolding a strict change, and when a user provides a roadmap hint it MUST resolve exact milestone ids or unambiguous numeric milestone-prefix shorthand to an exact milestone id before passing it to roadmap-recommend with --milestone.
+    statement: The strict-roadmap-recommend skill MUST obtain the planned-change recommendation from the scripted roadmap-recommend command before scaffolding a strict change, and when a user provides a roadmap hint it MUST pass that hint unchanged to roadmap-recommend with --milestone, leaving milestone resolution to the command, and MUST stop and report the command's refusal and candidates when the hint matches no milestone or several.
     scenarios:
       skill-resolves-fuzzy-milestone-hint:
-        - GIVEN: a user invokes the roadmap-backed recommendation skill with a milestone hint such as an exact milestone id or a standalone number
+        - GIVEN: a user invokes the roadmap-backed recommendation skill with a milestone hint such as an exact milestone id, a standalone number, or part of a title
         - WHEN: the skill obtains the scripted recommendation
-        - THEN: the skill resolves the hint to exactly one milestone id, runs roadmap-recommend --milestone with the resolved id, treats the returned recommendation as authoritative, and stops with a clear blocker if the hint matches no milestone or several instead of manually selecting a planned change
+        - THEN: the skill runs roadmap-recommend --milestone with the hint as given, treats the returned recommendation as authoritative, and stops with the command's candidates as a clear blocker if the hint matches no milestone or several instead of resolving it or manually selecting a planned change
   strict-roadmap-plan-detail-and-review-guidance:
     strength: MUST
     statement: The system MUST ensure strict-roadmap-plan skill guidance requires agents to elaborate roadmap milestones and standalone planned changes into executable, reviewable planning detail and to perform a roadmap planning review after roadmap synchronization before handoff.

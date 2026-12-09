@@ -305,10 +305,11 @@ export async function runMcpServerSuite(context: TestContext): Promise<void> {
   context.assert(
     roadmapBackedProposePrompt.includes("strict-roadmap-recommend")
       && roadmapBackedProposePrompt.includes("roadmap-recommend")
-      && roadmapBackedProposePrompt.includes("unambiguous numeric shorthand")
+      && roadmapBackedProposePrompt.includes("Pass it unchanged as roadmap-recommend --milestone")
+      && !roadmapBackedProposePrompt.includes("numeric shorthand")
       && roadmapBackedProposePrompt.includes("roadmap-recommend --milestone")
       && roadmapBackedProposePrompt.includes("do not auto-invoke strict-spec-auto"),
-    "MCP propose prompt renders roadmap-backed proposal guidance when roadmapItem is supplied",
+    "[req:cli-foundation#cli-propose-roadmap-backed-guidance] MCP propose prompt renders roadmap-backed proposal guidance that passes the selector through unchanged when roadmapItem is supplied",
   );
   const archivePrompt = promptsModule.renderStrictPrompt("strict_archive_change", { change: "demo-change" }).messages[0]?.content.text ?? "";
   context.assert(
@@ -331,7 +332,8 @@ export async function runMcpServerSuite(context: TestContext): Promise<void> {
   context.assert(roadmapPrompt.includes("roadmap-recommend"), "MCP roadmap prompt renders scripted recommendation guidance");
   const parameterizedRoadmapPrompt = promptsModule.renderStrictPrompt("strict_roadmap_recommend", { roadmapItem: "5" }).messages[0]?.content.text ?? "";
   context.assert(
-    parameterizedRoadmapPrompt.includes("unambiguous numeric shorthand")
+    parameterizedRoadmapPrompt.includes("Pass it unchanged as roadmap-recommend --milestone")
+      && !parameterizedRoadmapPrompt.includes("numeric shorthand")
       && parameterizedRoadmapPrompt.includes("roadmap-recommend --milestone"),
     "MCP roadmap prompt renders parameterized milestone recommendation guidance",
   );
@@ -738,7 +740,7 @@ export async function runMcpServerSuite(context: TestContext): Promise<void> {
     roadmapSkill.includes("roadmap-recommend")
       && roadmapBackedPrompt.includes("strict-roadmap-recommend")
       && roadmapBackedPrompt.includes("roadmap-recommend --milestone")
-      && roadmapBackedPrompt.includes("unambiguous numeric shorthand"),
+      && roadmapBackedPrompt.includes("Pass it unchanged as roadmap-recommend --milestone"),
     "MCP propose roadmap prompt tracks roadmap-backed skill guidance",
   );
   context.assert(applySkill.includes("next pending task") && applyPrompt.includes("next pending task"), "MCP apply prompt tracks skill next-pending-task wording");

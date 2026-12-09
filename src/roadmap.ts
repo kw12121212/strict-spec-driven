@@ -19,6 +19,7 @@ import {
   type RoadmapStatusResult,
   type RoadmapSyncMilestoneStatus,
   type RoadmapSyncResult,
+  type RoadmapResolvedMilestone,
   type LoadedRoadmap,
   type LoadedMilestone,
   type LoadedPlannedChange,
@@ -32,6 +33,7 @@ import {
   sortDiagnostics,
 } from "./roadmap/shared.js";
 import { loadArchivedPlannedChangeIds, loadRoadmap } from "./roadmap/load.js";
+import { MILESTONE_SELECTOR_ORDER, resolveMilestoneSelector } from "./roadmap/selector.js";
 import {
   appendRoadmapCrossFileDiagnostics,
   buildMilestoneStatus,
@@ -86,10 +88,14 @@ export type RoadmapSyncRenamedFile = {
 };
 
 export type RoadmapRecommendOptions = {
-  milestoneId?: string;
+  /**
+   * Restricts recommendation to one milestone, named by an exact id, a number,
+   * or an id or title substring; see resolveMilestoneSelector for the order.
+   */
+  milestoneSelector?: string;
   /**
    * Selects work owned by a milestone awaiting refinement, which is otherwise
-   * refused. Only meaningful together with `milestoneId`.
+   * refused. Only meaningful together with `milestoneSelector`.
    */
   allowUnrefined?: boolean;
 };
@@ -363,11 +369,47 @@ export function recommendRoadmapChange(rootDir: string, options: RoadmapRecommen
     };
   }
 
+  let resolvedMilestone: RoadmapResolvedMilestone | undefined;
+  if (options.milestoneSelector !== undefined) {
+    const selector = options.milestoneSelector;
+    const resolution = resolveMilestoneSelector(selector, milestones);
+    if (!resolution.resolved) {
+      const listed = resolution.candidates
+        .map((candidate) => `'${candidate.id}' (#${candidate.displayOrdinal}, ${JSON.stringify(candidate.title)})`)
+        .join(", ");
+      const problem = resolution.reason === "ambiguous"
+        ? `milestone selector ${JSON.stringify(selector)} matches ${resolution.candidates.length} milestones by ${resolution.matchedBy}`
+        : `milestone selector ${JSON.stringify(selector)} matches no active milestone`;
+      return {
+        valid: false,
+        status: "roadmap-error",
+        warnings,
+        diagnostics: [
+          makeDiagnostic(
+            "semantic",
+            ROADMAP_INDEX_PATH,
+            "$.milestones",
+            `${problem}; rerun with --milestone set to one of the candidates' exact ids. Candidates: ${listed || "none"}`,
+            `a selector matching exactly one active milestone, resolved as ${MILESTONE_SELECTOR_ORDER}`,
+            selector,
+          ),
+        ],
+        recommendation: null,
+        refineAction: null,
+        candidates: [],
+        milestoneCandidates: resolution.candidates,
+      };
+    }
+    resolvedMilestone = { selector, id: resolution.id, title: resolution.title, matchedBy: resolution.matchedBy };
+  }
+  const scopedMilestoneId = resolvedMilestone?.id;
+  const scopeFields = resolvedMilestone === undefined ? {} : { resolvedMilestone };
+
   const milestoneByPath = new Map(roadmap.milestones.map((milestone) => [`roadmap/milestones/${milestone.relativeMilestonePath}`, milestone]));
   const dependencyStatusIndex = createPlannedChangeStatusIndex(milestones);
   const candidates: RoadmapRecommendationCandidate[] = [];
-  const recommendationReason = options.milestoneId
-    ? `first eligible standalone planned change in milestone '${options.milestoneId}' with complete dependencies and no roadmap mismatches`
+  const recommendationReason = scopedMilestoneId
+    ? `first eligible standalone planned change in milestone '${scopedMilestoneId}' with complete dependencies and no roadmap mismatches`
     : "first eligible standalone planned change in roadmap order with complete dependencies and no roadmap mismatches";
   let recommendation: RoadmapRecommendation | null = null;
   let refineAction: RoadmapRefineAction | null = null;
@@ -376,8 +418,8 @@ export function recommendRoadmapChange(rootDir: string, options: RoadmapRecommen
   // default. The declaration exists to stop a placeholder being built, and a
   // gate an agent can walk through without being told is no gate at all, so the
   // override has to be supplied deliberately.
-  if (options.milestoneId !== undefined && !options.allowUnrefined) {
-    const scopedStatus = milestones.find((entry) => entry.id === options.milestoneId);
+  if (scopedMilestoneId !== undefined && !options.allowUnrefined) {
+    const scopedStatus = milestones.find((entry) => entry.id === scopedMilestoneId);
     const scopedMilestone = scopedStatus ? milestoneByPath.get(scopedStatus.path) : undefined;
     if (scopedMilestone?.artifact.awaiting_refinement?.status === true) {
       return {
@@ -389,7 +431,7 @@ export function recommendRoadmapChange(rootDir: string, options: RoadmapRecommen
             "semantic",
             scopedMilestone.artifactPath,
             "$.awaiting_refinement",
-            `milestone '${options.milestoneId}' is awaiting refinement; run 'strict-spec-cli roadmap-refine ${options.milestoneId}' once its precondition has matured, or supply --allow-unrefined to select its work anyway`,
+            `milestone '${scopedMilestoneId}' is awaiting refinement; run 'strict-spec-cli roadmap-refine ${scopedMilestoneId}' once its precondition has matured, or supply --allow-unrefined to select its work anyway`,
             "a milestone that is not awaiting refinement",
             "awaiting_refinement.status === true",
           ),
@@ -397,12 +439,13 @@ export function recommendRoadmapChange(rootDir: string, options: RoadmapRecommen
         recommendation: null,
         refineAction: null,
         candidates: [],
+        ...scopeFields,
       };
     }
   }
 
   for (const milestoneStatus of milestones) {
-    if (options.milestoneId !== undefined && milestoneStatus.id !== options.milestoneId) continue;
+    if (scopedMilestoneId !== undefined && milestoneStatus.id !== scopedMilestoneId) continue;
     const milestone = milestoneByPath.get(milestoneStatus.path);
     if (!milestone) continue;
 
@@ -419,7 +462,7 @@ export function recommendRoadmapChange(rootDir: string, options: RoadmapRecommen
     const blocksLaterMilestones = milestoneAwaitingRefinement
       && !milestonePaused
       && milestoneStatus.derivedStatus !== "complete"
-      && options.milestoneId === undefined
+      && scopedMilestoneId === undefined
       && recommendation === null;
 
     for (const standalonePlannedChange of getStandalonePlannedChangesForMilestone(roadmap, milestone)) {
@@ -506,6 +549,7 @@ export function recommendRoadmapChange(rootDir: string, options: RoadmapRecommen
     recommendation,
     refineAction,
     candidates,
+    ...scopeFields,
   };
 }
 

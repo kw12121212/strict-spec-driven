@@ -1,0 +1,18 @@
+schema: strict-spec-driven/change-evidence/v1
+schema_version: 1
+artifact_type: change_evidence
+schema_file: templates/strict-spec-driven/schemas/change-evidence.yaml
+change: resolve-milestone-selectors-in-cli
+project_regression:
+  command: bun scripts/coverage-gate.ts --threshold 78
+  exit_status: 0
+  started_at: '2026-12-09T03:57:27.365Z'
+  finished_at: '2026-12-09T04:06:41.526Z'
+  log_path: .strict-spec-driven/.runtime/evidence/resolve-milestone-selectors-in-cli.log
+  fingerprint:
+    method: git-worktree
+    digest: sha256:363e0ee339ed822a59d7f42a87380eb57d6db19aa1f29fc1dd4d303644716307
+    excludes:
+      - .strict-spec-driven/
+      - ARCHITECTURE.md
+      - DESIGN.md

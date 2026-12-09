@@ -25620,12 +25620,17 @@ var COMMAND_METADATA_ENTRIES = {
     group: "roadmap",
     summary: "Recommend the next roadmap-backed planned change to work on.",
     mcpDescription: "Recommend the next strict roadmap change.",
-    usage: `Usage: strict-spec-cli roadmap-recommend [--details] [--milestone <milestone-id>] [--allow-unrefined] [--create]
+    usage: `Usage: strict-spec-cli roadmap-recommend [--details] [--milestone <milestone-selector>] [--allow-unrefined] [--create]
 `,
     arguments: [],
     flags: [
       { name: "--details", arity: "boolean", description: "Return the full candidate evaluation instead of the summary." },
-      { name: "--milestone", arity: "value", valueLabel: "<milestone-id>", description: "Restrict candidates to one milestone." },
+      {
+        name: "--milestone",
+        arity: "value",
+        valueLabel: "<milestone-selector>",
+        description: "Restrict candidates to one active milestone, named by an exact id, a number (a numeric id prefix ignoring leading zeros, else the display ordinal roadmap-status reports), or a case-insensitive substring of an id or title, tried in that order. A selector matching no milestone or several is refused with the candidates listed."
+      },
       {
         name: "--allow-unrefined",
         arity: "boolean",
@@ -25639,12 +25644,12 @@ var COMMAND_METADATA_ENTRIES = {
     ],
     output: {
       format: "json",
-      keys: ["valid", "status", "warnings", "diagnostics", "recommendation", "refineAction", "candidateSummary", "blockers", "detailsCommand", "createdChange"],
-      description: "A JSON recommendation summary, or the full result with --details. createdChange is present only with --create: the created change's name, changeDir, specsDir, and whether it was newly created, or null when nothing was created."
+      keys: ["valid", "status", "warnings", "diagnostics", "recommendation", "refineAction", "candidateSummary", "blockers", "resolvedMilestone", "milestoneCandidates", "detailsCommand", "createdChange"],
+      description: "A JSON recommendation summary, or the full result with --details. With --milestone, resolvedMilestone reports the selector, the resolved id and title, and matchedBy (exact-id, id-prefix, ordinal, or substring); a refused selector instead reports milestoneCandidates, each with id, title, and displayOrdinal, and detailsCommand points at roadmap-status. createdChange is present only with --create: the created change's name, changeDir, specsDir, and whether it was newly created, or null when nothing was created."
     },
     exitCodes: [
       { code: 0, meaning: "A planned change was recommended, and with --create its change container was created." },
-      { code: 1, meaning: "Usage error, no planned change could be recommended, a milestone awaiting refinement was selected without --allow-unrefined, or --create could not reserve the recommended change container." }
+      { code: 1, meaning: "Usage error, a --milestone selector matching no milestone or several, no planned change could be recommended, a milestone awaiting refinement was selected without --allow-unrefined, or --create could not reserve the recommended change container." }
     ],
     notes: [
       "Recommendation follows strict roadmap order. When the earliest-ordered incomplete milestone declares awaiting_refinement, status is 'refine-milestone' and refineAction names that milestone instead of returning implementation work from later milestones; pausing it releases those candidates.",
@@ -30742,6 +30747,44 @@ import path24 from "path";
 import { existsSync as existsSync18, statSync as statSync10 } from "fs";
 import path19 from "path";
 
+// src/roadmap/selector.ts
+var MILESTONE_SELECTOR_ORDER = "an exact milestone id, then for a number a numeric id prefix ignoring leading zeros, then a display ordinal, " + "otherwise a case-insensitive substring of a milestone id or title";
+var DIGITS_ONLY = /^\d+$/;
+var NUMERIC_ID_PREFIX = /^(\d+)-/;
+function candidateOf(milestone) {
+  return { id: milestone.id, title: milestone.title, displayOrdinal: milestone.displayOrdinal };
+}
+function idPrefixMatches(selector, milestone) {
+  const prefix = NUMERIC_ID_PREFIX.exec(milestone.id)?.[1];
+  return prefix !== undefined && BigInt(prefix) === BigInt(selector);
+}
+function resolveMilestoneSelector(selector, milestones) {
+  const wanted = selector.trim();
+  if (wanted.length === 0) {
+    return { resolved: false, reason: "no-match", matchedBy: null, candidates: milestones.map(candidateOf) };
+  }
+  const tiers = [
+    ["exact-id", (milestone) => milestone.id === wanted]
+  ];
+  if (DIGITS_ONLY.test(wanted)) {
+    tiers.push(["id-prefix", (milestone) => idPrefixMatches(wanted, milestone)]);
+    tiers.push(["ordinal", (milestone) => BigInt(milestone.displayOrdinal) === BigInt(wanted)]);
+  } else {
+    const needle = wanted.toLowerCase();
+    tiers.push(["substring", (milestone) => milestone.id.toLowerCase().includes(needle) || milestone.title.toLowerCase().includes(needle)]);
+  }
+  for (const [matchedBy, matches] of tiers) {
+    const found = milestones.filter(matches);
+    if (found.length === 1) {
+      return { resolved: true, id: found[0].id, title: found[0].title, matchedBy };
+    }
+    if (found.length > 1) {
+      return { resolved: false, reason: "ambiguous", matchedBy, candidates: found.map(candidateOf) };
+    }
+  }
+  return { resolved: false, reason: "no-match", matchedBy: null, candidates: milestones.map(candidateOf) };
+}
+
 // src/roadmap/status.ts
 import { existsSync as existsSync16, readdirSync as readdirSync5, statSync as statSync9 } from "fs";
 import path17 from "path";
@@ -31495,14 +31538,38 @@ function recommendRoadmapChange(rootDir, options = {}) {
       candidates: []
     };
   }
+  let resolvedMilestone;
+  if (options.milestoneSelector !== undefined) {
+    const selector = options.milestoneSelector;
+    const resolution = resolveMilestoneSelector(selector, milestones);
+    if (!resolution.resolved) {
+      const listed = resolution.candidates.map((candidate) => `'${candidate.id}' (#${candidate.displayOrdinal}, ${JSON.stringify(candidate.title)})`).join(", ");
+      const problem = resolution.reason === "ambiguous" ? `milestone selector ${JSON.stringify(selector)} matches ${resolution.candidates.length} milestones by ${resolution.matchedBy}` : `milestone selector ${JSON.stringify(selector)} matches no active milestone`;
+      return {
+        valid: false,
+        status: "roadmap-error",
+        warnings,
+        diagnostics: [
+          makeDiagnostic("semantic", ROADMAP_INDEX_PATH, "$.milestones", `${problem}; rerun with --milestone set to one of the candidates' exact ids. Candidates: ${listed || "none"}`, `a selector matching exactly one active milestone, resolved as ${MILESTONE_SELECTOR_ORDER}`, selector)
+        ],
+        recommendation: null,
+        refineAction: null,
+        candidates: [],
+        milestoneCandidates: resolution.candidates
+      };
+    }
+    resolvedMilestone = { selector, id: resolution.id, title: resolution.title, matchedBy: resolution.matchedBy };
+  }
+  const scopedMilestoneId = resolvedMilestone?.id;
+  const scopeFields = resolvedMilestone === undefined ? {} : { resolvedMilestone };
   const milestoneByPath = new Map(roadmap.milestones.map((milestone) => [`roadmap/milestones/${milestone.relativeMilestonePath}`, milestone]));
   const dependencyStatusIndex = createPlannedChangeStatusIndex(milestones);
   const candidates = [];
-  const recommendationReason = options.milestoneId ? `first eligible standalone planned change in milestone '${options.milestoneId}' with complete dependencies and no roadmap mismatches` : "first eligible standalone planned change in roadmap order with complete dependencies and no roadmap mismatches";
+  const recommendationReason = scopedMilestoneId ? `first eligible standalone planned change in milestone '${scopedMilestoneId}' with complete dependencies and no roadmap mismatches` : "first eligible standalone planned change in roadmap order with complete dependencies and no roadmap mismatches";
   let recommendation = null;
   let refineAction = null;
-  if (options.milestoneId !== undefined && !options.allowUnrefined) {
-    const scopedStatus = milestones.find((entry) => entry.id === options.milestoneId);
+  if (scopedMilestoneId !== undefined && !options.allowUnrefined) {
+    const scopedStatus = milestones.find((entry) => entry.id === scopedMilestoneId);
     const scopedMilestone = scopedStatus ? milestoneByPath.get(scopedStatus.path) : undefined;
     if (scopedMilestone?.artifact.awaiting_refinement?.status === true) {
       return {
@@ -31510,23 +31577,24 @@ function recommendRoadmapChange(rootDir, options = {}) {
         status: "roadmap-error",
         warnings,
         diagnostics: [
-          makeDiagnostic("semantic", scopedMilestone.artifactPath, "$.awaiting_refinement", `milestone '${options.milestoneId}' is awaiting refinement; run 'strict-spec-cli roadmap-refine ${options.milestoneId}' once its precondition has matured, or supply --allow-unrefined to select its work anyway`, "a milestone that is not awaiting refinement", "awaiting_refinement.status === true")
+          makeDiagnostic("semantic", scopedMilestone.artifactPath, "$.awaiting_refinement", `milestone '${scopedMilestoneId}' is awaiting refinement; run 'strict-spec-cli roadmap-refine ${scopedMilestoneId}' once its precondition has matured, or supply --allow-unrefined to select its work anyway`, "a milestone that is not awaiting refinement", "awaiting_refinement.status === true")
         ],
         recommendation: null,
         refineAction: null,
-        candidates: []
+        candidates: [],
+        ...scopeFields
       };
     }
   }
   for (const milestoneStatus of milestones) {
-    if (options.milestoneId !== undefined && milestoneStatus.id !== options.milestoneId)
+    if (scopedMilestoneId !== undefined && milestoneStatus.id !== scopedMilestoneId)
       continue;
     const milestone = milestoneByPath.get(milestoneStatus.path);
     if (!milestone)
       continue;
     const milestonePaused = milestone.artifact.paused?.status === true;
     const milestoneAwaitingRefinement = milestone.artifact.awaiting_refinement?.status === true;
-    const blocksLaterMilestones = milestoneAwaitingRefinement && !milestonePaused && milestoneStatus.derivedStatus !== "complete" && options.milestoneId === undefined && recommendation === null;
+    const blocksLaterMilestones = milestoneAwaitingRefinement && !milestonePaused && milestoneStatus.derivedStatus !== "complete" && scopedMilestoneId === undefined && recommendation === null;
     for (const standalonePlannedChange of getStandalonePlannedChangesForMilestone(roadmap, milestone)) {
       const plannedChangePath = `roadmap/${standalonePlannedChange.relativeRoadmapPath}`;
       const plannedChangeStatus = findPlannedChangeStatus(milestoneStatus, standalonePlannedChange.artifact.planned_change.id, plannedChangePath);
@@ -31592,7 +31660,8 @@ function recommendRoadmapChange(rootDir, options = {}) {
     diagnostics,
     recommendation,
     refineAction,
-    candidates
+    candidates,
+    ...scopeFields
   };
 }
 function fixPlannedChangeFileNames(rootDir, allowInlinePlannedChanges) {
@@ -37527,6 +37596,9 @@ var ROADMAP_DELETE_PLANNED_CHANGE_USAGE = getCommandUsage("roadmap-delete-planne
 var ROADMAP_GENERATE_USAGE = getCommandUsage("roadmap-generate");
 var ACTIONABLE_BLOCKER_LIMIT = 10;
 var ROADMAP_GENERATE_BOOLEAN_FLAGS = new Set(["clear-owner", "clear-blocked"]);
+function resolvedMilestoneFlag(result) {
+  return result.resolvedMilestone === undefined ? [] : [`--milestone ${result.resolvedMilestone.id}`];
+}
 function summarizeRoadmapRecommendation(result, args) {
   const skippedByCode = {};
   let eligible = 0;
@@ -37565,7 +37637,9 @@ function summarizeRoadmapRecommendation(result, args) {
       skippedByCode
     },
     blockers,
-    detailsCommand: args.milestoneId === undefined ? "strict-spec-cli roadmap-recommend --details" : `strict-spec-cli roadmap-recommend --milestone ${args.milestoneId} --details`
+    ...result.resolvedMilestone === undefined ? {} : { resolvedMilestone: result.resolvedMilestone },
+    ...result.milestoneCandidates === undefined ? {} : { milestoneCandidates: result.milestoneCandidates },
+    detailsCommand: args.milestoneSelector === undefined ? "strict-spec-cli roadmap-recommend --details" : result.resolvedMilestone === undefined ? "strict-spec-cli roadmap-status" : ["strict-spec-cli roadmap-recommend", ...resolvedMilestoneFlag(result), "--details"].join(" ")
   };
 }
 function runRoadmapStatus(argv) {
@@ -37851,22 +37925,22 @@ function parseRoadmapRecommendArgs(argv) {
       continue;
     }
     if (token === "--milestone") {
-      if (result.milestoneId !== undefined)
+      if (result.milestoneSelector !== undefined)
         throw new Error("--milestone may only be supplied once");
       const value = argv[index + 1];
       if (value === undefined || value.length === 0 || value.startsWith("--"))
         throw new Error("missing value for --milestone");
-      result.milestoneId = value;
+      result.milestoneSelector = value;
       index += 1;
       continue;
     }
     if (token.startsWith("--milestone=")) {
-      if (result.milestoneId !== undefined)
+      if (result.milestoneSelector !== undefined)
         throw new Error("--milestone may only be supplied once");
       const value = token.slice("--milestone=".length);
       if (value.length === 0)
         throw new Error("missing value for --milestone");
-      result.milestoneId = value;
+      result.milestoneSelector = value;
       continue;
     }
     throw new Error(`unsupported argument: ${token}`);
@@ -37886,7 +37960,7 @@ function runRoadmapRecommend(argv) {
     return 1;
   }
   const result = recommendRoadmapChange(process.cwd(), {
-    milestoneId: args.milestoneId,
+    milestoneSelector: args.milestoneSelector,
     allowUnrefined: args.allowUnrefined
   });
   if (!args.create) {
@@ -37906,7 +37980,7 @@ function createRecommendedChange(result, args) {
   const changeName = result.recommendation.changeName;
   const rerun = [
     "strict-spec-cli roadmap-recommend",
-    ...args.milestoneId === undefined ? [] : [`--milestone ${args.milestoneId}`],
+    ...resolvedMilestoneFlag(result),
     ...args.allowUnrefined ? ["--allow-unrefined"] : [],
     "--create"
   ].join(" ");

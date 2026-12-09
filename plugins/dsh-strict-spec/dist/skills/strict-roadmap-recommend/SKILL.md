@@ -17,7 +17,7 @@ it into the automatic workflow without pausing for confirmation;
 ```yaml
 check-workflow-state: strict-spec-cli check-workflow-state
 roadmap-status: strict-spec-cli roadmap-status
-roadmap-recommend: strict-spec-cli roadmap-recommend [--milestone <milestone-id>] [--allow-unrefined] [--create]
+roadmap-recommend: strict-spec-cli roadmap-recommend [--milestone <milestone-selector>] [--allow-unrefined] [--create]
 generate: strict-spec-cli generate <change-name> <proposal|design|questions|tasks|delta-spec|delta-tech> --<named-args>
 ready: strict-spec-cli ready <change-name>
 ```
@@ -46,17 +46,16 @@ run `init` from this skill.
 
 1. **Recommend and create in one call** — before reading broad roadmap
    context, run `strict-spec-cli roadmap-recommend --create`, or with a
-   milestone hint `strict-spec-cli roadmap-recommend --milestone <resolved-milestone-id> --create`.
-   Resolve the hint from `roadmap-status` or the roadmap index alone: an exact
-   id; a bare number by numeric id prefix, ignoring leading zeros; else an
-   exact id, then a case-insensitive substring of an id or title. Zero or
-   several matches: report the ambiguity and stop. `createdChange.name` is
-   `<change-name>` from here on, since roadmap status matches a change by
-   directory name alone; never rerun the command, `propose`, or pick a name.
+   milestone hint `strict-spec-cli roadmap-recommend --milestone <milestone-selector> --create`,
+   passing the hint exactly as given: the command resolves it and refuses one
+   matching no milestone or several. `createdChange.name` is `<change-name>`
+   from here on, since roadmap status matches a change by directory name
+   alone; never rerun the command, `propose`, or pick a name.
 
 2. **Stop when nothing was created** — on a `roadmap-error`, `refine-milestone`,
    or `no-candidate` status, or a null `createdChange`, report the diagnostics,
-   refine action, or blockers (`--details` explains them) and stop. Never add
+   a refused selector's `milestoneCandidates`, the refine action, or the
+   blockers (`detailsCommand` explains them) and stop. Never add
    `--allow-unrefined` yourself; that override is the human's.
 
 3. **Read only targeted context, as intake evidence** — the planned-change

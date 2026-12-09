@@ -32125,12 +32125,17 @@ var COMMAND_METADATA_ENTRIES = {
     group: "roadmap",
     summary: "Recommend the next roadmap-backed planned change to work on.",
     mcpDescription: "Recommend the next strict roadmap change.",
-    usage: `Usage: strict-spec-cli roadmap-recommend [--details] [--milestone <milestone-id>] [--allow-unrefined] [--create]
+    usage: `Usage: strict-spec-cli roadmap-recommend [--details] [--milestone <milestone-selector>] [--allow-unrefined] [--create]
 `,
     arguments: [],
     flags: [
       { name: "--details", arity: "boolean", description: "Return the full candidate evaluation instead of the summary." },
-      { name: "--milestone", arity: "value", valueLabel: "<milestone-id>", description: "Restrict candidates to one milestone." },
+      {
+        name: "--milestone",
+        arity: "value",
+        valueLabel: "<milestone-selector>",
+        description: "Restrict candidates to one active milestone, named by an exact id, a number (a numeric id prefix ignoring leading zeros, else the display ordinal roadmap-status reports), or a case-insensitive substring of an id or title, tried in that order. A selector matching no milestone or several is refused with the candidates listed."
+      },
       {
         name: "--allow-unrefined",
         arity: "boolean",
@@ -32144,12 +32149,12 @@ var COMMAND_METADATA_ENTRIES = {
     ],
     output: {
       format: "json",
-      keys: ["valid", "status", "warnings", "diagnostics", "recommendation", "refineAction", "candidateSummary", "blockers", "detailsCommand", "createdChange"],
-      description: "A JSON recommendation summary, or the full result with --details. createdChange is present only with --create: the created change's name, changeDir, specsDir, and whether it was newly created, or null when nothing was created."
+      keys: ["valid", "status", "warnings", "diagnostics", "recommendation", "refineAction", "candidateSummary", "blockers", "resolvedMilestone", "milestoneCandidates", "detailsCommand", "createdChange"],
+      description: "A JSON recommendation summary, or the full result with --details. With --milestone, resolvedMilestone reports the selector, the resolved id and title, and matchedBy (exact-id, id-prefix, ordinal, or substring); a refused selector instead reports milestoneCandidates, each with id, title, and displayOrdinal, and detailsCommand points at roadmap-status. createdChange is present only with --create: the created change's name, changeDir, specsDir, and whether it was newly created, or null when nothing was created."
     },
     exitCodes: [
       { code: 0, meaning: "A planned change was recommended, and with --create its change container was created." },
-      { code: 1, meaning: "Usage error, no planned change could be recommended, a milestone awaiting refinement was selected without --allow-unrefined, or --create could not reserve the recommended change container." }
+      { code: 1, meaning: "Usage error, a --milestone selector matching no milestone or several, no planned change could be recommended, a milestone awaiting refinement was selected without --allow-unrefined, or --create could not reserve the recommended change container." }
     ],
     notes: [
       "Recommendation follows strict roadmap order. When the earliest-ordered incomplete milestone declares awaiting_refinement, status is 'refine-milestone' and refineAction names that milestone instead of returning implementation work from later milestones; pausing it releases those candidates.",
@@ -33077,7 +33082,7 @@ var MCP_PROMPT_INVENTORY = [
     arguments: [
       { name: "change", description: "Optional kebab-case strict change name.", required: false },
       { name: "summary", description: "Optional short description of the requested change.", required: false },
-      { name: "roadmapItem", description: "Optional roadmap-backed milestone hint; accepts an exact milestone id or an unambiguous numeric prefix such as 5, then sources the proposal through strict-roadmap-recommend and roadmap-recommend --milestone.", required: false }
+      { name: "roadmapItem", description: "Optional roadmap-backed milestone selector, passed unchanged to roadmap-recommend --milestone, which resolves an exact id, a number, or an id or title substring and refuses an ambiguous one; the proposal is then sourced from the planned change it recommends.", required: false }
     ]
   },
   {
@@ -33105,7 +33110,7 @@ var MCP_PROMPT_INVENTORY = [
     name: "strict_roadmap_recommend",
     description: "Guide selection and execution of the next strict roadmap-backed change.",
     arguments: [
-      { name: "roadmapItem", description: "Optional planned-change or milestone hint.", required: false }
+      { name: "roadmapItem", description: "Optional milestone selector, passed unchanged to roadmap-recommend --milestone.", required: false }
     ]
   }
 ];
@@ -33150,7 +33155,7 @@ var MCP_PROMPT_DEFINITIONS = [
     if (roadmapItem) {
       return [
         "Use strict-roadmap-recommend to create a strict YAML proposal from roadmap-backed work.",
-        `Roadmap proposal hint: ${roadmapItem}. Resolve exact milestone ids or unambiguous numeric shorthand such as 5 to a milestone id, then start with roadmap-recommend --milestone and treat the scripted recommendation as authoritative.`,
+        `Roadmap proposal hint: ${roadmapItem}. Pass it unchanged as roadmap-recommend --milestone, which resolves it to one milestone or refuses it with the candidates listed, and treat the scripted recommendation as authoritative.`,
         args.summary ? `Requested change summary: ${args.summary}.` : "Derive proposal scope from the selected roadmap planned change when no extra summary is supplied.",
         "Read only the selected milestone and standalone planned-change context, scaffold exactly one recommended planned change, and link milestone and planned_change metadata in proposal.yaml.",
         "Run check-workflow-state first, generate proposal, design, questions, and delta-spec artifacts with named arguments, then run ready and verify.",
@@ -33191,7 +33196,7 @@ var MCP_PROMPT_DEFINITIONS = [
 `)),
   prompt("strict_roadmap_recommend", roadmapSchema, (args) => [
     "Use strict-roadmap-recommend to choose the next roadmap-backed strict change.",
-    args.roadmapItem ? `User-provided roadmap hint: ${args.roadmapItem}. Resolve exact milestone ids or unambiguous numeric shorthand such as 5 to a milestone id, then run roadmap-recommend --milestone with the resolved id and treat the scripted recommendation as authoritative.` : "Start with roadmap-recommend and treat the scripted recommendation as authoritative.",
+    args.roadmapItem ? `User-provided roadmap hint: ${args.roadmapItem}. Pass it unchanged as roadmap-recommend --milestone, which resolves it to one milestone or refuses it with the candidates listed, and treat the scripted recommendation as authoritative.` : "Start with roadmap-recommend and treat the scripted recommendation as authoritative.",
     "Scaffold exactly one recommended planned change, link milestone and planned_change metadata, run ready, then continue through strict-spec-auto.",
     "Do not manually choose among roadmap candidates when the script returns a recommendation."
   ].join(`
