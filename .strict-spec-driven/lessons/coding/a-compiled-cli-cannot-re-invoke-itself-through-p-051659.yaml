@@ -1,0 +1,19 @@
+schema: strict-spec-driven/lesson/v1
+schema_version: 1
+artifact_type: lesson
+schema_file: templates/strict-spec-driven/schemas/lesson.yaml
+lesson:
+  id: a-compiled-cli-cannot-re-invoke-itself-through-p-051659
+  title: A compiled CLI cannot re-invoke itself through process.argv[1]
+category: coding
+status: active
+created_at: '2026-12-09T07:53:23.501Z'
+updated_at: '2026-12-09T07:53:23.501Z'
+context: Adding evidence-run --background, which starts the CLI again as a detached child.
+observation: Spawning process.execPath with process.argv[1] worked for node and the npm-installed bundle, but in the bun --compile binary that install.sh and install.ps1 fall back to, argv[1] is a virtual /$bunfs or /~BUN path the binary reads as a command name, so the child exited at once while the starter reported started true.
+takeaway: Start a detached copy of the CLI through one helper that detects a compiled binary from import.meta.url and then passes no script path, and test background features against a bun --compile build as well as the node bundle.
+applies_when: A CLI command spawns the CLI itself, for example to run work in the background.
+occurrences:
+  - origin: change run-evidence-in-background
+    date: '2026-12-09'
+    evidence: Fresh-context review of run-evidence-in-background found it with a compiled argv probe; src/cli/self-invocation.ts fixed it, and a bun --compile build then completed a background run.

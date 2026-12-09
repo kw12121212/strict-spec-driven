@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "fs";
 import path from "path";
+import { recordedEvidenceOutcome } from "../regression-evidence.js";
 import { parseYamlDocument } from "../yaml.js";
 import { listDirectoryNames } from "./fs.js";
 
@@ -12,6 +13,7 @@ type TaskListArtifact = {
 type QuestionListArtifact = {
   open?: unknown[];
 };
+
 
 export type ActiveChangeSummary = {
   name: string;
@@ -40,7 +42,14 @@ export function readActiveChangeStatus(rootDir: string, changeName: string): str
     }
 
     if (!existsSync(tasksPath)) {
-      return "proposed";
+      // A task-less change has no task counts to report progress with; its recorded regression
+      // evidence is the only progress signal. Freshness against the tree is verify's job, not list's.
+      switch (recordedEvidenceOutcome(rootDir, changeName)) {
+        case "absent": return "proposed";
+        case "passed": return "evidence passed";
+        case "failed": return "evidence failed";
+        case "invalid": return "invalid";
+      }
     }
 
     const tasksArtifact = parseYamlDocument<TaskListArtifact>(readFileSync(tasksPath, "utf8"));

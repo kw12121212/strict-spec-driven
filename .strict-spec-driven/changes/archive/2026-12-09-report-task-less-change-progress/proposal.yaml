@@ -1,0 +1,32 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: report-task-less-change-progress
+  status: proposed
+  lane: full
+summary:
+  what:
+    - ready on a change that is ready suggests '/strict-spec-apply <change>' instead of '/strict-spec-review <change>', since proposal handoff precedes implementation.
+    - 'list and modify report an active change without tasks.yaml from its regression evidence record: ''proposed'' with no evidence.yaml, ''evidence passed'' when the record''s exit_status is 0, and ''evidence failed'' otherwise.'
+    - strict-spec-propose step 4 names proposal.yaml and the files the change lane requires instead of always naming design.yaml and questions.yaml.
+  why:
+    - With the task list optional, ready's empty-diagnostics fallback sent a just-proposed change straight to review, and list showed 'proposed' for a task-less change forever, so neither told an operator whether implementation had happened; the propose heading still described the full-lane file set after light changes needed only a proposal.
+scope:
+  in:
+    - 'src/workflow-state.ts checkProposalReadiness: when ready, replace the review suggestion with the apply skill suggestion.'
+    - 'src/cli/changes.ts readActiveChangeStatus: derive a task-less change''s status from evidence.yaml.'
+    - skills/strict-spec-propose/SKILL.md step 4 heading, with the dsh plugin skill copy rebuilt.
+    - README.md and README.zh.md Optional Task List sections name the list statuses of a task-less change.
+  out:
+    - next keeps suggesting review once verify is clean.
+    - list never fingerprints the working tree or runs the regression command, so 'evidence passed' reports the recorded run, not its freshness against the current tree.
+    - Statuses of changes that carry a task list, and the 'blocked' status for open questions.
+unchanged_behavior:
+  - A change with open questions lists as blocked.
+  - A change with tasks.yaml lists as proposed, in-progress (n/m), or done from its task statuses.
+  - ready's diagnostics and ready flag are unchanged; only its suggestion for a ready change changes.
+roadmap:
+  milestone: lane-and-evidence-followups
+  planned_change: report-task-less-change-progress

@@ -1,0 +1,28 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: apply-removals-before-appends
+  status: proposed
+  lane: full
+summary:
+  what:
+    - generate proposal, generate design, and roadmap-generate milestone match each substring removal only against the entries recorded before the invocation, then append the invocation's new entries, so one call can replace an entry with a reworded one that shares the removal substring.
+  why:
+    - Removals were applied after appends, so a replacement whose new text contains the removal substring failed as ambiguous or removed the new entry; agents had to invent a substring unique to the old entry, which this repository hit twice on 2026-12-09.
+scope:
+  in:
+    - 'src/cli/cmd-generation.ts buildProposalInput and buildDesignInput: apply --remove-what, --remove-why, --remove-in, --remove-out, --remove-unchanged, --remove-approach, --remove-risk, and --remove-alternative to the recorded entries before appending.'
+    - 'src/roadmap/author.ts mergeList: apply removals to the recorded list before appending additions.'
+    - Flag descriptions in src/cli/command-metadata-entries.ts state that removals match recorded entries only.
+    - Modify roadmap-domain-behavior roadmap-milestone-entries-are-individually-removable to state the recorded-entries-first order and the failure of a substring removal that matches nothing, replacing its absent-entry no-op clause, which held only for intake-question removals; the code already failed on zero substring matches.
+  out:
+    - Exact-id removals (depends_on, intake questions, decisions, tasks) and SOP removals.
+    - 'Changing how many matches a removal accepts: zero or several recorded matches still fail.'
+unchanged_behavior:
+  - A removal substring matching zero or several recorded entries still exits non-zero naming the candidates.
+  - An invocation with no removal flags produces the same artifact as before.
+roadmap:
+  milestone: lane-and-evidence-followups
+  planned_change: apply-removals-before-appends

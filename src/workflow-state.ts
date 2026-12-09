@@ -272,8 +272,22 @@ function checkDeterministicQuestionGateEvidence(rootDir: string, changeName: str
   return diagnostics;
 }
 
-function suggestionsForDiagnostics(rootDir: string, changeName: string, diagnostics: VerifyDiagnostic[]): WorkflowSuggestion[] {
+/** The skill a change with no diagnostics is pointed at: apply after ready, review after next. */
+type CleanChangeStep = "apply" | "review";
+
+function suggestionsForDiagnostics(
+  rootDir: string,
+  changeName: string,
+  diagnostics: VerifyDiagnostic[],
+  cleanStep: CleanChangeStep = "review",
+): WorkflowSuggestion[] {
   const suggestions: WorkflowSuggestion[] = [];
+  if (diagnostics.length === 0 && cleanStep === "apply") {
+    suggestions.push({
+      command: `/strict-spec-apply ${changeName}`,
+      reason: "Implement the change now that its proposal is ready; review follows once verify is clean.",
+    });
+  }
   const openQuestionIds = readOpenQuestionIds(rootDir, changeName);
   for (const questionId of openQuestionIds) {
     suggestions.push({
@@ -317,7 +331,7 @@ function suggestionsForDiagnostics(rootDir: string, changeName: string, diagnost
     });
   }
 
-  if (diagnostics.length === 0) {
+  if (diagnostics.length === 0 && cleanStep === "review") {
     suggestions.push({
       command: `/strict-spec-review ${changeName}`,
       reason: "Perform skill-driven code review after the change verifies cleanly.",
@@ -417,7 +431,9 @@ export function checkProposalReadiness(rootDir: string, changeName: string): Pro
     return aKey.localeCompare(bKey);
   });
 
-  const suggestions = suggestionsForDiagnostics(rootDir, changeName, diagnostics);
+  // ready is the proposal-handoff gate, so a ready change is unimplemented: it is pointed at the
+  // apply skill, and review is left to next once verify is clean after implementation.
+  const suggestions = suggestionsForDiagnostics(rootDir, changeName, diagnostics, "apply");
   if (hasMissingDeltaSpecDiagnostic) {
     suggestions.push({
       command: `strict-spec-cli generate ${changeName} delta-spec --target-spec <spec-id> ...`,

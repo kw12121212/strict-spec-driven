@@ -1,0 +1,18 @@
+schema: strict-spec-driven/change-evidence/v1
+schema_version: 1
+artifact_type: change_evidence
+schema_file: templates/strict-spec-driven/schemas/change-evidence.yaml
+change: run-evidence-in-background
+project_regression:
+  command: bun scripts/coverage-gate.ts --threshold 78
+  exit_status: 0
+  started_at: '2026-12-09T07:42:34.049Z'
+  finished_at: '2026-12-09T07:52:53.356Z'
+  log_path: .strict-spec-driven/.runtime/evidence/run-evidence-in-background.log
+  fingerprint:
+    method: git-worktree
+    digest: sha256:2014980c94145b9e6db5f9301bfd3a0c09436311f163bd45979412f971a0fdef
+    excludes:
+      - .strict-spec-driven/
+      - ARCHITECTURE.md
+      - DESIGN.md

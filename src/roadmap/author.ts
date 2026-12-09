@@ -118,7 +118,9 @@ function mergeList(
   removals: string[],
   flagName: string,
 ): string[] {
-  let merged = appendUnique(existing, additions);
+  // Removals match the recorded entries only; additions are appended afterwards, so a replacement
+  // may share the removal substring.
+  let merged = uniqueStrings(existing);
   for (const needle of removals) {
     const matched = merged.filter((entry) => entry.includes(needle));
     if (matched.length === 0) {
@@ -131,7 +133,7 @@ function mergeList(
     }
     merged = merged.filter((entry) => entry !== matched[0]);
   }
-  return merged;
+  return appendUnique(merged, additions);
 }
 
 /**

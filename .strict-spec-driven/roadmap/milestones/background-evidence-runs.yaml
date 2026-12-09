@@ -1,0 +1,36 @@
+schema: strict-spec-driven/roadmap-milestone/v2
+schema_version: 2
+artifact_type: roadmap_milestone
+schema_file: ../schemas/roadmap-milestone.yaml
+milestone:
+  background-evidence-runs:
+    title: Background regression evidence runs
+order: 1200
+goal: Let a regression evidence run start in the background and be polled, so an MCP client is never held for the length of the suite and the MCP server keeps answering other tool calls while one runs.
+scope:
+  in:
+    - evidence-run <change> --background starts the run detached and returns at once with its pid, log path, and the status command.
+    - A per-change run record under .strict-spec-driven/.runtime/evidence/ refuses a second foreground or background run while the recorded process is alive.
+    - evidence-status <change> reports none, running, finished, or interrupted, with the recorded outcome, without writing anything.
+    - The MCP evidence_run tool starts a background run; a new read-only evidence_status tool polls it; the MCP server runs every delegated CLI command asynchronously.
+  out:
+    - Cancelling or killing a running evidence run.
+    - Streaming the log or progress notifications over MCP.
+done_criteria:
+  - evidence-run --background returns within seconds and the later evidence.yaml equals what a foreground run records.
+  - A second evidence-run for a change with a live run exits non-zero naming evidence-status, for both foreground and background.
+  - evidence-status reports running, then finished with the recorded outcome, and interrupted for a record left by a dead process.
+  - An MCP client receives evidence_run's result immediately and can call evidence_status and other tools while the run continues.
+  - bun scripts/coverage-gate.ts --threshold 78 passes for the final state.
+intake_questions:
+  - id: concurrent-run
+    question: What happens when an evidence run is requested for a change that already has one running?
+    context: A background run outlives the call that started it, so a second request can arrive while it is still running.
+    impact: Decides whether runs can overlap, replace each other, or be refused.
+    recommendation: Refuse the second request, naming evidence-status, and start nothing; replace only a run record left by a process that is no longer alive.
+planned_changes: {}
+dependencies: []
+risks: []
+status: complete
+notes:
+  - 'Operator decision on 2026-12-09: option B (background run plus polling) including option A (asynchronous MCP command runner); a concurrent run for the same change is refused rather than replacing the running one.'

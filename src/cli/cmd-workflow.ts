@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { loadBundledSchemaByArtifactType, validateArtifact } from "../validation.js";
-import { runRegressionEvidence } from "../regression-evidence.js";
+import { EVIDENCE_RUN_TOKEN_ENV, readEvidenceStatus, runRegressionEvidence, startBackgroundEvidenceRun } from "../regression-evidence.js";
 import { sharedGuidanceLines } from "../shared-guidance.js";
 import { authorWorkflowConfig, type WorkflowConfigAuthorInput } from "../workflow-config-author.js";
 import { checkProposalReadiness, getWorkflowState } from "../workflow-state.js";
@@ -10,6 +10,7 @@ import { CHANGE_NAME_PATTERN, handleHelpRequest } from "./argv.js";
 import { getCommandUsage } from "./command-metadata.js";
 import { writeError, writeJson, writeOut, writeUsage } from "./output.js";
 import { withRerenderedDocuments } from "./generated-document-rerender.js";
+import { cliSelfInvocation } from "./self-invocation.js";
 
 const STRICT_WORKFLOW_STATE_DIR = ".strict-spec-driven";
 const WORKFLOW_CONFIG_RELATIVE_PATH = `${STRICT_WORKFLOW_STATE_DIR}/config.yaml`;
@@ -93,17 +94,41 @@ function parseConfigEditArgs(argv: string[]): WorkflowConfigAuthorInput {
 export function runEvidenceRun(argv: string[]): number {
   if (handleHelpRequest("evidence-run", argv)) return 0;
   const [changeName, ...rest] = argv;
-  if (changeName === undefined || changeName.startsWith("--") || rest.length > 0 || !CHANGE_NAME_PATTERN.test(changeName)) {
+  const background = rest.length === 1 && rest[0] === "--background";
+  if (changeName === undefined || changeName.startsWith("--") || (rest.length > 0 && !background) || !CHANGE_NAME_PATTERN.test(changeName)) {
     writeUsage(getCommandUsage("evidence-run"));
     return 1;
   }
   try {
-    const result = runRegressionEvidence(process.cwd(), changeName);
+    if (background) {
+      // The detached run re-enters this command through the same CLI that is running now.
+      writeJson(startBackgroundEvidenceRun(process.cwd(), changeName, cliSelfInvocation()));
+      return 0;
+    }
+    const adoptToken = process.env[EVIDENCE_RUN_TOKEN_ENV];
+    const result = runRegressionEvidence(process.cwd(), changeName, adoptToken ? { adoptToken } : {});
     writeJson(result);
     return result.passed ? 0 : 1;
   } catch (error) {
     writeError(error instanceof Error ? error.message : String(error));
     writeUsage(getCommandUsage("evidence-run"));
+    return 1;
+  }
+}
+
+export function runEvidenceStatus(argv: string[]): number {
+  if (handleHelpRequest("evidence-status", argv)) return 0;
+  const [changeName, ...rest] = argv;
+  if (changeName === undefined || changeName.startsWith("--") || rest.length > 0 || !CHANGE_NAME_PATTERN.test(changeName)) {
+    writeUsage(getCommandUsage("evidence-status"));
+    return 1;
+  }
+  try {
+    writeJson(readEvidenceStatus(process.cwd(), changeName));
+    return 0;
+  } catch (error) {
+    writeError(error instanceof Error ? error.message : String(error));
+    writeUsage(getCommandUsage("evidence-status"));
     return 1;
   }
 }

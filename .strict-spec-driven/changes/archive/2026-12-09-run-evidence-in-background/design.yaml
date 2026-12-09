@@ -1,0 +1,34 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: run-evidence-in-background
+approach:
+  - A run record JSON file at .strict-spec-driven/.runtime/evidence/<change>.run.json holds change, pid, token, started_at, command, and log_path; it is created with an exclusive open, so two starters cannot both take it.
+  - Foreground evidence-run takes the record with its own pid and removes it in a finally block. --background validates the change and command, takes the record with a fresh token, spawns the CLI again detached (the compiled binary on its own, a script as the same interpreter with its flags on the same script) with stdout and stderr appended to the run log and the token in STRICT_SPEC_EVIDENCE_RUN_TOKEN, then writes the child pid into the record while it is still its own; the child adopts the record whose token matches, and a child that fails after adopting keeps the record with its error.
+  - Every record mutation runs under a per-change lock directory created with a non-recursive mkdir, and records are written through a temporary file and a rename. A record stands for a running process only when it records no error, its boot_time is not before the host's last boot, its host is this host, and its pid answers process.kill(pid, 0); a record from another host is refused, and evidence-status reports a gone record as interrupted without removing it.
+  - The MCP StrictCliCommandRunner may return a promise; the default runner uses spawn and resolves on close, callStrictTool awaits it, and mutating calls for one project root are chained on a promise queue while read-only calls run concurrently.
+decisions:
+  runtime-record-is-json:
+    decision: The run record is JSON under the ignored .runtime directory, not a YAML workflow artifact.
+    rationale: It is transient process state read and written only by the CLI, never committed or authored, like the evidence log beside it; the YAML-first constraint covers workflow artifacts.
+  refuse-concurrent-runs:
+    decision: A second run for a change with a live run is refused, naming evidence-status.
+    rationale: Operator decision on 2026-12-09; replacing a running suite would discard minutes of work and leave two processes writing one log.
+  status-is-read-only:
+    decision: evidence-status never removes a stale record.
+    rationale: It backs a read-only MCP tool; the next evidence-run replaces the stale record.
+  serialize-mcp-mutations:
+    decision: Mutating MCP tool calls for one project run one at a time.
+    rationale: The synchronous runner serialized them implicitly; YAML writes replace whole artifacts, so concurrent mutations of one file could lose an update.
+  self-invocation-handles-compiled-binary:
+    decision: The detached child is started through cliSelfInvocation, which starts a bun-compiled binary on its own.
+    rationale: In a compiled binary process.argv[1] is a virtual-filesystem path the binary would read as a command name, so passing it breaks the native installer's fallback CLI.
+alternatives:
+  - option: Make only the MCP runner asynchronous and keep evidence_run waiting for the result.
+    reason: The server would stay responsive, but the client call would still last the whole suite and hit per-call timeouts.
+  - option: Drop evidence_run from MCP and tell agents to use the shell.
+    reason: Clients that only speak MCP would lose CLI-executed evidence entirely.
+risks:
+  - A detached child outlives an MCP server restart; the run record and evidence-status keep it observable.
+  - pid reuse after a crash could make a stale record look alive until that unrelated process exits; the record names the pid and start time so an operator can judge.

@@ -11,6 +11,7 @@ export const COMMAND_REGISTRATION_ORDER = [
   "ready",
   "next",
   "evidence-run",
+  "evidence-status",
   "tech-status",
   "spec-edit",
   "tech-edit",

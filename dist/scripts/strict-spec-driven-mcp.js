@@ -30296,26 +30296,56 @@ var COMMAND_METADATA_ENTRIES = {
     name: "evidence-run",
     group: "change",
     summary: "Run the configured project regression command for a change and record its outcome as change evidence.",
-    mcpDescription: "Performs the configured project regression command for one change and writes its evidence.yaml through the atomic YAML boundary; the command runs project code and may take minutes.",
-    usage: `Usage: strict-spec-cli evidence-run <change-name>
+    mcpDescription: "Performs the configured project regression command for one change as a detached background run (the MCP tool always passes --background) and returns at once with the run's pid and log path; the detached run writes evidence.yaml through the atomic YAML boundary when the command finishes, and evidence_status reports its progress and outcome. The command runs project code and may take minutes.",
+    usage: `Usage: strict-spec-cli evidence-run <change-name> [--background]
 `,
     arguments: [{ name: "change-name", description: "Active change whose evidence.yaml records the run.", required: true }],
-    flags: [],
+    flags: [
+      {
+        name: "--background",
+        arity: "boolean",
+        description: "Start the run as a detached process and exit at once with its pid, log path, and the evidence-status command, instead of waiting for the regression command; the detached run records evidence.yaml exactly as a foreground run does."
+      }
+    ],
     output: {
       format: "json",
-      keys: ["valid", "changeName", "passed", "exitStatus", "command", "logPath", "evidencePath", "fingerprint", "treeChangedDuringRun", "diagnostics"],
-      description: "The recorded run: whether the command passed, its exit status, the log path, the evidence artifact path, and the working-tree fingerprint taken after the command exited."
+      keys: ["valid", "changeName", "passed", "exitStatus", "command", "logPath", "evidencePath", "fingerprint", "treeChangedDuringRun", "diagnostics", "started", "pid", "startedAt", "statusCommand"],
+      description: "In the foreground, the recorded run: whether the command passed, its exit status, the log path, the evidence artifact path, and the working-tree fingerprint taken after the command exited. With --background, the started run: started true, its pid, start time, command, log path, evidence path, and the evidence-status command."
     },
     exitCodes: [
-      { code: 0, meaning: "The regression command exited 0 and passing evidence was recorded." },
-      { code: 1, meaning: "The regression command failed and the failure was recorded, or the change, the configured command, or the evidence write was invalid and nothing was recorded." }
+      { code: 0, meaning: "The regression command exited 0 and passing evidence was recorded, or with --background the run was started." },
+      { code: 1, meaning: "The regression command failed and the failure was recorded; the change, the configured command, or the evidence write was invalid and nothing was recorded; or another evidence run for the change is still running and nothing was started." }
     ],
     notes: [
       "Runs review_evidence.project_regression.command from the repository root through the platform shell, the same trust level as a package test script, and refuses a missing command or the scaffold REPLACE WITH placeholder.",
       "Combined output is written to .strict-spec-driven/.runtime/evidence/<change-name>.log; the .runtime directory carries an ignore file so logs are never committed.",
       "The fingerprint covers git-listed files in a work tree (tracked plus untracked-but-not-ignored), otherwise a walk skipping .git and node_modules, and excludes .strict-spec-driven/ and the documents rendered from it (ARCHITECTURE.md, DESIGN.md), so workflow writes keep evidence fresh while any other edit makes it stale.",
       "The tree is fingerprinted before and after the run; a run during which it changed is recorded with tree_changed_during_run and never counts as passing, and evidence recorded with a command other than the configured one is stale.",
-      "When review_evidence.project_regression.require_cli_evidence is true, verify and archive require passing evidence whose fingerprint matches the current tree."
+      "When review_evidence.project_regression.require_cli_evidence is true, verify and archive require passing evidence whose fingerprint matches the current tree.",
+      "Each run holds .strict-spec-driven/.runtime/evidence/<change-name>.run.json while it executes; a second run for the change, foreground or background, is refused while the recorded process is alive, and a record left by a process that is gone is replaced."
+    ]
+  },
+  "evidence-status": {
+    name: "evidence-status",
+    group: "change",
+    summary: "Report a change's regression evidence run state and recorded outcome without writing anything.",
+    mcpDescription: "Reads one change's evidence run record and evidence.yaml and reports whether a run is running, finished, interrupted, or absent, with the recorded outcome; writes nothing.",
+    usage: `Usage: strict-spec-cli evidence-status <change-name>
+`,
+    arguments: [{ name: "change-name", description: "Active change whose evidence run is reported.", required: true }],
+    flags: [],
+    output: {
+      format: "json",
+      keys: ["changeName", "state", "evidencePath", "pid", "startedAt", "command", "logPath", "outcome", "exitStatus", "finishedAt", "nextCommand"],
+      description: "state is none (no run and no evidence), running (the run record names a live process), interrupted (the run record names a process that is gone), or finished (evidence.yaml exists and no run is recorded), with the recorded outcome passed, failed, or invalid, the exit status and finish time when the record is readable, and the command to run next."
+    },
+    exitCodes: [
+      { code: 0, meaning: "The state was reported." },
+      { code: 1, meaning: "The change name was invalid or the change does not exist." }
+    ],
+    notes: [
+      "finished reports the recorded run only; whether it still matches the current working tree is decided by verify.",
+      "An interrupted run's record is left in place; the next evidence-run replaces it."
     ]
   },
   "config-edit": {
@@ -30422,7 +30452,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-approach",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Design artifact only: drops the one approach entry containing this substring. These entries carry no ids, so the match must resolve to exactly one entry; zero or several exit non-zero and name the candidates.",
+        description: "Design artifact only: drops the one approach entry containing this substring. These entries carry no ids, so the match must resolve to exactly one entry; zero or several exit non-zero and name the candidates. It matches only entries recorded before this invocation; new entries are appended afterwards.",
         repeatable: true,
         repeatSemantics: "Each value removes one entry, applied in the order supplied."
       },
@@ -30438,7 +30468,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-alternative",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Design artifact only: drops the one alternative whose option text contains this substring, and must match exactly one.",
+        description: "Design artifact only: drops the one alternative whose option text contains this substring, and must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.",
         repeatable: true,
         repeatSemantics: "Each value removes one entry, applied in the order supplied."
       },
@@ -30446,7 +30476,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-risk",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Design artifact only: drops the one risk containing this substring, and must match exactly one.",
+        description: "Design artifact only: drops the one risk containing this substring, and must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.",
         repeatable: true,
         repeatSemantics: "Each value removes one entry, applied in the order supplied."
       },
@@ -30454,7 +30484,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-what",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Proposal artifact only: remove the one summary.what entry containing this substring; at least one must remain.",
+        description: "Proposal artifact only: remove the one summary.what entry containing this substring. It matches only entries recorded before this invocation and new entries are appended afterwards, so the sole entry may be replaced in the same call; the resulting summary.what must keep at least one entry.",
         repeatable: true,
         repeatSemantics: "Each value removes one unambiguous entry."
       },
@@ -30462,7 +30492,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-why",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Proposal artifact only: remove the one summary.why entry containing this substring; at least one must remain.",
+        description: "Proposal artifact only: remove the one summary.why entry containing this substring. It matches only entries recorded before this invocation and new entries are appended afterwards, so the sole entry may be replaced in the same call; the resulting summary.why must keep at least one entry.",
         repeatable: true,
         repeatSemantics: "Each value removes one unambiguous entry."
       },
@@ -30470,7 +30500,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-in",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Proposal artifact only: drops the one in-scope entry containing this substring, and must match exactly one.",
+        description: "Proposal artifact only: drops the one in-scope entry containing this substring, and must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.",
         repeatable: true,
         repeatSemantics: "Each value removes one entry, applied in the order supplied."
       },
@@ -30478,7 +30508,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-out",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Proposal artifact only: drops the one out-of-scope entry containing this substring, and must match exactly one.",
+        description: "Proposal artifact only: drops the one out-of-scope entry containing this substring, and must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.",
         repeatable: true,
         repeatSemantics: "Each value removes one entry, applied in the order supplied."
       },
@@ -30486,7 +30516,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-unchanged",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Proposal artifact only: drops the one unchanged-behavior entry containing this substring, and must match exactly one.",
+        description: "Proposal artifact only: drops the one unchanged-behavior entry containing this substring, and must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.",
         repeatable: true,
         repeatSemantics: "Each value removes one entry, applied in the order supplied."
       },
@@ -31942,7 +31972,7 @@ var COMMAND_METADATA_ENTRIES = {
       "  A supplied scalar field replaces the recorded value; no confirming flag is needed.",
       "  List fields always append unique values. No flag replaces a list, so editing one field can never discard unrelated recorded content.",
       "  Intake questions merge by id; restating an id replaces just that question, and naming one id twice in a single invocation with conflicting content is reported.",
-      "  Removing a recorded entry requires naming it: --remove-scope-in, --remove-scope-out, --remove-done, --remove-dependency, --remove-risk and --remove-note take a substring that must match exactly one entry, while --remove-intake-question and --remove-depends-on take an id matched exactly, so an id that is a prefix of another id still removes only itself.",
+      "  Removing a recorded entry requires naming it: --remove-scope-in, --remove-scope-out, --remove-done, --remove-dependency, --remove-risk and --remove-note take a substring that must match exactly one entry, while --remove-intake-question and --remove-depends-on take an id matched exactly, so an id that is a prefix of another id still removes only itself. Substring removals match only entries recorded before the invocation, and the invocation's new entries are appended afterwards, so a replacement may share the removal substring.",
       "  planned-change writes the artifact at its canonical filename <milestone-id>-<planned-change-id>.yaml under roadmap/planned-changes/ (the milestone prefix is not duplicated when the id already starts with it); callers never choose filenames."
     ].join(`
 `) + `
@@ -31984,12 +32014,12 @@ var COMMAND_METADATA_ENTRIES = {
       { name: "--remove-label", arity: "value", valueLabel: "<text>", description: "Removes the one label matching this value.", repeatable: true, repeatSemantics: "Each value removes one label." },
       { name: "--external-ref", arity: "value", valueLabel: '"label|target"', description: "Upserts an external reference by label.", repeatable: true, repeatSemantics: "Repeated values upsert distinct labels." },
       { name: "--remove-external-ref", arity: "value", valueLabel: "<label>", description: "Removes the external reference with this label.", repeatable: true, repeatSemantics: "Each value removes one reference." },
-      { name: "--remove-scope-in", arity: "value", valueLabel: "<substring>", description: "Drops the one in-scope entry containing this substring; must match exactly one.", repeatable: true, repeatSemantics: "Each value removes one entry." },
-      { name: "--remove-scope-out", arity: "value", valueLabel: "<substring>", description: "Drops the one out-of-scope entry containing this substring; must match exactly one.", repeatable: true, repeatSemantics: "Each value removes one entry." },
-      { name: "--remove-done", arity: "value", valueLabel: "<substring>", description: "Drops the one done criterion containing this substring; must match exactly one.", repeatable: true, repeatSemantics: "Each value removes one entry." },
-      { name: "--remove-dependency", arity: "value", valueLabel: "<substring>", description: "Drops the one dependency containing this substring; must match exactly one.", repeatable: true, repeatSemantics: "Each value removes one entry." },
-      { name: "--remove-risk", arity: "value", valueLabel: "<substring>", description: "Drops the one risk containing this substring; must match exactly one.", repeatable: true, repeatSemantics: "Each value removes one entry." },
-      { name: "--remove-note", arity: "value", valueLabel: "<substring>", description: "Drops the one note containing this substring; must match exactly one.", repeatable: true, repeatSemantics: "Each value removes one entry." },
+      { name: "--remove-scope-in", arity: "value", valueLabel: "<substring>", description: "Drops the one in-scope entry containing this substring; must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.", repeatable: true, repeatSemantics: "Each value removes one entry." },
+      { name: "--remove-scope-out", arity: "value", valueLabel: "<substring>", description: "Drops the one out-of-scope entry containing this substring; must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.", repeatable: true, repeatSemantics: "Each value removes one entry." },
+      { name: "--remove-done", arity: "value", valueLabel: "<substring>", description: "Drops the one done criterion containing this substring; must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.", repeatable: true, repeatSemantics: "Each value removes one entry." },
+      { name: "--remove-dependency", arity: "value", valueLabel: "<substring>", description: "Drops the one dependency containing this substring; must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.", repeatable: true, repeatSemantics: "Each value removes one entry." },
+      { name: "--remove-risk", arity: "value", valueLabel: "<substring>", description: "Drops the one risk containing this substring; must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.", repeatable: true, repeatSemantics: "Each value removes one entry." },
+      { name: "--remove-note", arity: "value", valueLabel: "<substring>", description: "Drops the one note containing this substring; must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.", repeatable: true, repeatSemantics: "Each value removes one entry." },
       { name: "--remove-intake-question", arity: "value", valueLabel: "<id>", description: "Drops the intake question with this id, leaving its siblings unchanged.", repeatable: true, repeatSemantics: "Each value removes one question." },
       { name: "--remove-depends-on", arity: "value", valueLabel: "<planned-change-id>", description: "Drops this planned-change dependency.", repeatable: true, repeatSemantics: "Each value removes one entry." }
     ],
@@ -32922,6 +32952,13 @@ var MCP_READ_ONLY_TOOL_INVENTORY = [
     mutates: false
   },
   {
+    name: "evidence_status",
+    description: mcpToolDescription("evidence-status"),
+    safety: "read",
+    cliCommand: "evidence-status",
+    mutates: false
+  },
+  {
     name: "roadmap_status",
     description: mcpToolDescription("roadmap-status"),
     safety: "read",
@@ -33419,7 +33456,7 @@ function assertSafeId(value) {
 }
 
 // src/mcp/tools.ts
-import { spawnSync } from "child_process";
+import { spawn } from "child_process";
 import { existsSync as existsSync6 } from "fs";
 import path6 from "path";
 import { fileURLToPath as fileURLToPath4 } from "url";
@@ -33474,6 +33511,7 @@ var READ_ONLY_TOOL_DEFINITIONS = [
   command(inventoryFor("ready_change"), (args) => ["ready", String(args.change)], changeSchema2),
   command(inventoryFor("next_change_step"), (args) => ["next", String(args.change)], changeSchema2),
   command(inventoryFor("verify_change"), (args) => ["verify", String(args.change)], changeSchema2),
+  command(inventoryFor("evidence_status"), (args) => ["evidence-status", String(args.change)], changeSchema2),
   command(inventoryFor("roadmap_status"), () => ["roadmap-status"]),
   command(inventoryFor("roadmap_overview"), () => ["roadmap-overview"]),
   command(inventoryFor("roadmap_recommend"), () => ["roadmap-recommend"]),
@@ -33537,7 +33575,7 @@ var MUTATING_TOOL_DEFINITIONS = [
       cliArgs.push("--materialize-planned-changes");
     return cliArgs;
   }, roadmapSyncSchema),
-  command(inventoryFor("evidence_run"), (args) => ["evidence-run", String(args.change)], changeConfirmSchema),
+  command(inventoryFor("evidence_run"), (args) => ["evidence-run", String(args.change), "--background"], changeConfirmSchema),
   command(inventoryFor("archive_change"), (args) => ["archive", String(args.change)], changeConfirmSchema)
 ];
 var MCP_TOOL_DEFINITIONS = [
@@ -33556,15 +33594,24 @@ var defaultStrictCliCommandRunner = (args, options) => {
   const cliEntrypoint = findCliEntrypoint();
   const executable = cliEntrypoint ? process.execPath : "strict-spec-cli";
   const commandArgs = cliEntrypoint ? [cliEntrypoint, ...args] : args;
-  const result = spawnSync(executable, commandArgs, {
-    cwd: options.cwd,
-    encoding: "utf8"
+  return new Promise((resolve) => {
+    const stdout = [];
+    const stderr = [];
+    const child = spawn(executable, commandArgs, { cwd: options.cwd, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    child.stdout.on("data", (chunk) => stdout.push(chunk));
+    child.stderr.on("data", (chunk) => stderr.push(chunk));
+    child.on("error", (error) => {
+      resolve({ status: 1, stdout: Buffer.concat(stdout).toString("utf8"), stderr: `${Buffer.concat(stderr).toString("utf8")}${error.message}` });
+    });
+    child.on("close", (code, signal) => {
+      const errorText = Buffer.concat(stderr).toString("utf8");
+      resolve({
+        status: typeof code === "number" ? code : 1,
+        stdout: Buffer.concat(stdout).toString("utf8"),
+        stderr: typeof code === "number" ? errorText : `${errorText}strict-spec-cli was terminated by ${signal ?? "an unknown signal"}`
+      });
+    });
   });
-  return {
-    status: typeof result.status === "number" ? result.status : 1,
-    stdout: result.stdout ?? "",
-    stderr: result.stderr ?? ""
-  };
 };
 function parseJsonOrNull(stdout) {
   try {
@@ -33595,6 +33642,22 @@ function errorOrEnvelope(definition, cliArgs, result, isError) {
     wrapped.isError = true;
   return wrapped;
 }
+var mutationQueues = new Map;
+function serializeMutation(projectRoot, run) {
+  const previous = mutationQueues.get(projectRoot) ?? Promise.resolve();
+  const next = previous.then(run, run);
+  const settled = next.then(() => {
+    return;
+  }, () => {
+    return;
+  });
+  mutationQueues.set(projectRoot, settled);
+  settled.then(() => {
+    if (mutationQueues.get(projectRoot) === settled)
+      mutationQueues.delete(projectRoot);
+  });
+  return next;
+}
 async function callStrictTool(definition, args, options) {
   const parsed = definition.inputSchema.safeParse(args);
   if (!parsed.success) {
@@ -33605,7 +33668,9 @@ async function callStrictTool(definition, args, options) {
     return toolErrorResult(definition, `confirmation required: call ${definition.name} with confirm: true to authorize this ${definition.safety}-class mutation`);
   }
   const cliArgs = definition.toCliArgs(data);
-  const result = (options.runner ?? defaultStrictCliCommandRunner)(cliArgs, { cwd: options.projectRoot });
+  const runner = options.runner ?? defaultStrictCliCommandRunner;
+  const execute = async () => runner(cliArgs, { cwd: options.projectRoot });
+  const result = definition.mutates ? await serializeMutation(options.projectRoot, execute) : await execute();
   return errorOrEnvelope(definition, cliArgs.slice(1), result, result.status !== 0);
 }
 function registerReadOnlyTools(server, projectRoot, runner) {

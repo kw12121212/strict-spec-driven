@@ -1,0 +1,11 @@
+schema: strict-spec-driven/delta-spec/v1
+schema_version: 1
+artifact_type: delta_spec
+schema_file: templates/strict-spec-driven/schemas/delta-spec.yaml
+target_spec: cli-foundation
+operations:
+  ADDED: {}
+  MODIFIED: {}
+  REMOVED:
+    cli-verify-detects-scaffold-placeholder-content:
+      reason: Since replace-change-scaffold-with-lazy-generation (2026-08-05) planning artifacts are written only from real content, so no scaffold placeholder can exist and no code detects one; cli-propose-works-from-dist-only already states that propose writes no placeholder planning artifact.

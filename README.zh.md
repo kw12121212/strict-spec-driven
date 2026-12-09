@@ -101,7 +101,8 @@ bun run install-strict-skills
 | `apply <name>` | 完成变更中的下一个待处理任务 |
 | `verify <name>` | 验证变更的制品，以及（变更带任务列表时）任务完成情况 |
 | `citation-status [--spec <id>]` | 报告需求引用覆盖率和悬空引用；从不拦截 |
-| `evidence-run <name>` | 运行配置的回归命令，并为变更记录由 CLI 执行的证据 |
+| `evidence-run <name> [--background]` | 运行配置的回归命令，并为变更记录由 CLI 执行的证据；`--background` 立即返回 |
+| `evidence-status <name>` | 报告变更的证据运行是进行中、已完成还是已中断，以及结果 |
 | `archive <name>` | 合并增量规范并将变更移入归档 |
 | `ship <name>` | 读取已归档变更摘要以进行 git 提交交接 |
 | `migrate` | 将 `.spec-driven/` 引导状态转换为 `.strict-spec-driven/` |
@@ -252,9 +253,11 @@ strict-spec-cli evidence-run <change-name>
 
 `evidence-run` 在仓库根目录运行 `review_evidence.project_regression.command`，把输出写到 `.strict-spec-driven/.runtime/evidence/<change-name>.log`（`.runtime` 目录会忽略自身），并在变更的 `evidence.yaml` 中记录退出码和工作区指纹。项目启用后，如果证据缺失、运行失败，或者记录时的工作区与当前不同，`verify` 和 `archive` 都会拒绝该变更，并给出 `evidence-run` 作为修复命令。指纹不包含 `.strict-spec-driven/`，因此标记任务、记录 lesson、归档都不会让证据过期，而运行之后的任何其他修改都需要重跑。未启用的项目不会看到新诊断，`ready` 也从不检查证据。
 
+完整测试可能要跑好几分钟。`evidence-run <change-name> --background` 以后台进程启动同样的运行并立即返回进程号和日志路径；之后用 `evidence-status <change-name>` 查看：`running`（运行中）、`finished`（已完成，附记录的结果）或 `interrupted`（进程已意外退出）。同一个变更同时只能有一次运行：前一次仍在运行时，再次执行 `evidence-run`（无论是否后台）都会被拒绝。MCP 的 `evidence_run` 工具总是在后台运行，用 `evidence_status` 查询进度。
+
 ## 可选的任务列表
 
-`tasks.yaml` 是可选的。没有任务列表的变更同样可以通过 `verify`、`ready` 和 `archive`，对这样的变更运行 `apply` 会明确提示它没有任务列表。只有当工作跨多个会话、或需要一份持久的清单时，才用 `generate <change-name> tasks` 写任务列表；一旦存在，它仍会被按 schema 校验，其中任何未完成的任务仍会阻止 `verify` 和 `archive`。任务分组可以不齐全，`testing_gates` 只是可选的旧式引用：证明测试跑过的是配置好的回归命令——在启用的项目中由 `evidence-run` 记录。
+`tasks.yaml` 是可选的。没有任务列表的变更同样可以通过 `verify`、`ready` 和 `archive`，对这样的变更运行 `apply` 会明确提示它没有任务列表。只有当工作跨多个会话、或需要一份持久的清单时，才用 `generate <change-name> tasks` 写任务列表；一旦存在，它仍会被按 schema 校验，其中任何未完成的任务仍会阻止 `verify` 和 `archive`。任务分组可以不齐全，`testing_gates` 只是可选的旧式引用：证明测试跑过的是配置好的回归命令——在启用的项目中由 `evidence-run` 记录。`list` 依据这份记录显示没有任务列表的变更：尚未运行时为 `proposed`，之后为 `evidence passed` 或 `evidence failed`（只反映记录下的那次运行；它是否仍对应当前代码由 `verify` 判断）。
 
 ## 需求引用
 

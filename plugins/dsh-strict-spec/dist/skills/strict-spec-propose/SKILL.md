@@ -178,7 +178,7 @@ run `init` from this skill.
 3. **Scaffold the change** — `propose <change-name>`, unless roadmap-backed
    `--create` already made it.
 
-4. **Generate `proposal.yaml`, `design.yaml`, and `questions.yaml`** — the
+4. **Generate `proposal.yaml` and the files its lane requires** — the
    proposal states what, why, scope, and unchanged behavior in observable
    terms; the design records approach, decisions, alternatives, and risks,
    citing a shaping standard in a decision's rationale, justifying any SHOULD
