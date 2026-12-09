@@ -46,4 +46,4 @@ milestones:
   lane-and-evidence-followups:
     title: Follow-ups from the contract-and-evidence-gates milestone
     path: roadmap/milestones/lane-and-evidence-followups.yaml
-    status: proposed
+    status: complete

@@ -1,0 +1,25 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: retire-scaffold-placeholder-requirement
+  status: proposed
+  lane: full
+summary:
+  what:
+    - Remove the main-spec requirement cli-verify-detects-scaffold-placeholder-content, which still requires ready and verify to report bundled scaffold placeholder content in tasks.yaml, design.yaml, and proposal.yaml although no such content can exist and no code checks for it.
+  why:
+    - replace-change-scaffold-with-lazy-generation (commit 1c072e7, 2026-08-05) stopped seeding placeholder planning artifacts and removed their detection but left this MUST requirement in the main specs, so the specs claim a gate the CLI does not implement.
+scope:
+  in:
+    - A REMOVED delta for cli-foundation cli-verify-detects-scaffold-placeholder-content.
+  out:
+    - Any code change, and reintroducing placeholder detection.
+    - The configured regression-command placeholder check in src/regression-evidence.ts, which is unrelated and stays.
+unchanged_behavior:
+  - propose and generate still write no placeholder planning artifact (cli-propose-works-from-dist-only).
+  - ready and verify diagnostics are unchanged.
+roadmap:
+  milestone: lane-and-evidence-followups
+  planned_change: retire-scaffold-placeholder-requirement

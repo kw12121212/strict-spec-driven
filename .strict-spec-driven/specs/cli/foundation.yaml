@@ -2166,22 +2166,6 @@ requirements:
         - GIVEN: a change with a populated questions or proposal artifact
         - WHEN: an authoring command supplies the delete flag for either artifact
         - THEN: the command exits non-zero explaining why that artifact cannot be deleted, and the artifact remains present and unchanged
-  cli-verify-detects-scaffold-placeholder-content:
-    strength: MUST
-    statement: The proposal-readiness and verify commands MUST report leftover bundled scaffold placeholder content in every change planning artifact that carries placeholders, covering the task text and command placeholders in tasks.yaml, the approach, decision, alternative, and risk placeholders in design.yaml, and the scope and unchanged-behavior placeholders in proposal.yaml, so seeded placeholder content blocks proposal handoff and can never reach an archived change.
-    scenarios:
-      design-placeholders-block-archive:
-        - GIVEN: a change whose design.yaml still carries bundled scaffold placeholder approach, decision, alternative, or risk content
-        - WHEN: verify runs for that change
-        - THEN: verify reports a diagnostic naming the placeholder field and instructing that it be replaced before archiving, and the change is not reported valid
-      authored-content-is-not-reported-as-placeholder:
-        - GIVEN: a change whose design.yaml content has been fully authored
-        - WHEN: verify runs for that change
-        - THEN: no placeholder diagnostic is reported for design.yaml
-      placeholders-block-proposal-handoff:
-        - GIVEN: a change whose design.yaml or proposal.yaml still carries bundled scaffold placeholder content
-        - WHEN: the proposal-readiness check runs for that change
-        - THEN: the change is not reported ready and a diagnostic names the placeholder field
   cli-proposal-generator-merges-existing-content:
     strength: MUST
     statement: The proposal generator MUST read the existing proposal.yaml and merge supplied values into it rather than rebuilding the artifact from the invocation's arguments alone, so scope, out-of-scope, and unchanged-behavior entries recorded by an earlier invocation survive a later one that does not restate them.

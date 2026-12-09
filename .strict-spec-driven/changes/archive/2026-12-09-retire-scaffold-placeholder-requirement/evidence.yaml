@@ -1,0 +1,18 @@
+schema: strict-spec-driven/change-evidence/v1
+schema_version: 1
+artifact_type: change_evidence
+schema_file: templates/strict-spec-driven/schemas/change-evidence.yaml
+change: retire-scaffold-placeholder-requirement
+project_regression:
+  command: bun scripts/coverage-gate.ts --threshold 78
+  exit_status: 0
+  started_at: '2026-12-09T06:40:21.151Z'
+  finished_at: '2026-12-09T07:00:54.098Z'
+  log_path: .strict-spec-driven/.runtime/evidence/retire-scaffold-placeholder-requirement.log
+  fingerprint:
+    method: git-worktree
+    digest: sha256:929485275d7721242e964b9d3dca3fcec696c7365c04db885546f55a1914243c
+    excludes:
+      - .strict-spec-driven/
+      - ARCHITECTURE.md
+      - DESIGN.md

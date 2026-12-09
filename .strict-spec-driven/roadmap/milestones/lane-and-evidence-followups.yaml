@@ -33,6 +33,6 @@ planned_changes: {}
 dependencies:
   - Builds on the complete contract-and-evidence-gates milestone.
 risks: []
-status: proposed
+status: complete
 notes:
   - 'Operator instruction on 2026-12-09: fix the small follow-ups first (items 2-6 of the post-milestone review), then discuss item 1 (MCP evidence_run blocking).'
