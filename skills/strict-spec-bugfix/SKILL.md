@@ -98,9 +98,8 @@ run `init` from this skill.
      layer, and its risk to unchanged behavior.
    - A task list is optional; when the fix spans sessions it follows the
      delegated task-list-authoring procedure, with the failing-regression task
-     anchored ahead of the production fix. Either way a technical-only fix
-     still covers reproduction evidence, validation commands, `ready`/`verify`,
-     and archive or archive-merge checks.
+     anchored ahead of the production fix. A technical-only fix still covers
+     reproduction evidence, validation, `ready`/`verify`, and archive checks.
    - A full-lane fix's seeded requirement questions go through the delegated
      requirement-interrogation procedure; `open` empties only once
      reproduction, scope, expected behavior, and regression validation are
@@ -111,10 +110,9 @@ run `init` from this skill.
      fix.
 
 6. **Run the proposal checkpoint** — check every change artifact against the
-   bug, its reproduction evidence, expected behavior, main specs, standards,
-   unchanged behavior, task coverage, unresolved-question impact, and delta
-   spec and delta tech use. Fix safe in-scope documentation gaps; never expand
-   scope or silently answer a human question.
+   bug, its reproduction evidence and expected behavior, main specs, and
+   standards; fix safe in-scope documentation gaps through `generate`, never
+   expand scope or silently answer a human question.
 
 7. **Validate readiness** — `ready <change-name>` must pass; with open
    questions, explain each blocker with recommended answers and stop.
@@ -127,10 +125,10 @@ run `init` from this skill.
 
 9. **Run regression evidence** — run the targeted regression test, and every
    Testing task's command when a task list exists: the targeted regression
-   fails before the fix and passes after it, or the blocker is
-   recorded and the bug is not claimed fixed. Then run the configured complete
-   project regression command from `.strict-spec-driven/config.yaml`. That
-   evidence survives step 11: a write the configured regression command neither
+   fails before the fix and passes after it, or the blocker is recorded and the
+   bug is not claimed fixed. Then run the configured complete project
+   regression command from `.strict-spec-driven/config.yaml`. That evidence
+   survives step 11: a write the configured regression command neither
    compiles nor reads — currently a change-local delta-tech artifact or a
    lesson — does not invalidate passing complete project regression evidence.
    Any other later write, a delta spec, planning artifact, source, or test file

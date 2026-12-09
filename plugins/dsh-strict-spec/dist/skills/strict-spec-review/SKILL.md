@@ -110,8 +110,7 @@ run `init` from this skill.
    is MUST FIX: fix the code when the implementation is wrong, correct the
    delta spec through `strict-spec-modify` when it is stale and scope is
    unchanged, and stop for a human scope decision through `strict-spec-modify`
-   when scope would change. An unjustified or malformed
-   delta-tech operation
+   when scope would change. An unjustified or malformed delta-tech operation
    (`schema-show delta-tech`) is MUST FIX. For each delta scene, run
    `scene-status --scene <scene-id>` and judge what `verify` cannot: whether a
    no-coverage reason is a real decision and a covering requirement truly
@@ -173,7 +172,6 @@ run `init` from this skill.
 - Never recommend archive without direct code review evidence, a verdict for
   every acceptance item, and passing complete regression evidence or setup
   guidance explaining why it is blocked.
-- Review from repository evidence, never from authorship; focus on real
-  issues, not style churn handled elsewhere.
+- Review from repository evidence, never from authorship.
 - A checked task is not proof by itself; the current YAML artifacts and
   repository state are the source of truth.

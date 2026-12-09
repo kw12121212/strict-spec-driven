@@ -1,0 +1,19 @@
+schema: strict-spec-driven/lesson/v1
+schema_version: 1
+artifact_type: lesson
+schema_file: templates/strict-spec-driven/schemas/lesson.yaml
+lesson:
+  id: skill-wording-is-pinned-by-suite-identifier-chec-759aae
+  title: Skill wording is pinned by suite identifier checks that validate-skills does not run
+category: testing
+status: active
+created_at: '2026-12-09T05:16:32.867Z'
+updated_at: '2026-12-09T05:16:32.867Z'
+context: Pruning generic guidance from bundled SKILL.md files in prune-generic-skill-guidance.
+observation: 'validate-skills reported zero diagnostics and a fresh-context reviewer found no test asserting the removed phrases, yet the evidence run failed three entrypoint-and-skills assertions: they pin backticked identifiers such as `git status` in the intake-gate section and `ready`/`verify` in the propose routing section and the bugfix plan step, scoped to a section split.'
+takeaway: After editing skill prose, run the entrypoint-and-skills suite in isolation before the full regression run, and search the suite for each backticked identifier a removed sentence carried rather than for the sentence itself.
+applies_when: A change removes or rewrites text in skills/*/SKILL.md.
+occurrences:
+  - origin: change prune-generic-skill-guidance
+    date: '2026-12-09'
+    evidence: First evidence-run exited 1 with 3/5581 failures at test/suites/entrypoint-and-skills.ts:1034, 1333, 1344; restoring the identifiers made the isolated suite and the rerun pass.

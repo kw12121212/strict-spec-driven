@@ -100,12 +100,12 @@ run `init` from this skill.
    delta-artifact-authoring procedure, only where routing called for them.
 
 6. **Run the proposal checkpoint** — before validation, check every change
-   artifact against the confirmed brainstorm summary, main specs, standards,
-   and project constraints for decision-ready detail in scope, unchanged
-   behavior, design decisions, task coverage, unresolved-question impact, delta
-   spec scenarios (or the justified absence of a delta spec), and delta tech
-   use. Fix safe in-scope documentation gaps through `generate`; record a human
-   question rather than answering it, and return to step 4 if scope changes.
+   artifact against the confirmed summary, main specs, standards, and project
+   constraints for decision-ready scope, unchanged behavior, design decisions,
+   task coverage, unresolved-question impact, delta spec scenarios, and delta
+   tech use when applicable; fix safe in-scope documentation gaps through
+   `generate`, record a human question rather than answering it, and return to
+   step 4 if scope changes.
 
 7. **Validate** — `ready <change-name>` is the handoff gate and
    `verify <change-name>` the schema check; fix safe structural issues, and

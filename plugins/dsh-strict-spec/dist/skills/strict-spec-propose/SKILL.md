@@ -49,9 +49,6 @@ light change gaining a delta spec or scene is blocked until
 
 ## Requirement Interrogation
 
-Interrogate the need before the intake gate interrogates the solution: a
-well-scoped change built against a misread need is still the wrong change.
-
 A full-lane change's `questions.yaml` is created with five open requirement
 questions — `requirement-problem`, `requirement-outcome`, `requirement-trigger`,
 `requirement-non-goals`, and `requirement-interpretation` — that block a fresh
@@ -64,12 +61,9 @@ rest open for the skill that surfaces them.
 
 Whoever asks them:
 
-- **Explain before you ask**: why the question matters, what a sufficient
-  answer contains, a concrete example of one, and what the answer changes,
-  with workflow vocabulary — problem versus solution, observable outcome,
-  non-goal — defined in plain terms.
-- Ask one question at a time with a concrete guess the requester can correct,
-  anchored on the last concrete occurrence rather than the general case.
+- **Explain before you ask**: why it matters, what a sufficient answer holds,
+  a concrete example, and what it changes, with workflow terms in plain words.
+- Ask one question at a time, with a concrete guess the requester can correct.
 - Reject an answer that names a solution — a button, field, endpoint — and
   **state the reason for the pushback** with the missing criterion instead of
   silently re-asking.
@@ -91,10 +85,8 @@ answers, and derive each delta-spec requirement from a flow step it covers; a
 step may cite requirements across spec areas.
 
 The scene is mandatory as a question and optional as an artifact. A purely
-technical change — refactor, build or test tooling, repository maintenance,
-architecture constraint, script, or skill guidance — has no actor flow:
-**record why no scene applies** as a design decision and leave `scenes/`
-absent. Never invent an actor flow to fill the artifact.
+technical change has no actor flow: **record why no scene applies** as a design
+decision and leave `scenes/` absent; never invent an actor flow.
 
 ## Change Intake Question Gate
 
@@ -102,10 +94,9 @@ Before proposal validation or implementation handoff, run the plain
 change-intake checklist: what changes, what stays the same, where the work
 likely lives, how it will be tested, and which technical rules apply.
 
-- Answer every recoverable item from project evidence first — the config,
-  relevant specs and standards, existing change artifacts, the implementation
-  and test files the change touches, `git status`, and focused code search —
-  and never ask the human for what the request or repository already answers.
+- Answer every recoverable item from project evidence first — specs,
+  standards, touched code, `git status` — and never ask the human what the
+  request or repository already answers.
 - Ask when a required answer is still absent after discovery, even with a
   plausible guess: record it in `questions.yaml.open` under a stable
   language-neutral id, with question text in `preferred_human_language` and a
@@ -130,10 +121,8 @@ satisfy artifact shape.
   absent. Live standards are never edited during a change.
 - UI work splits: observable behavior is spec, engineering and design rules a
   `ui`-category standard, pixel fidelity visual-regression snapshots.
-- A technical-only change still plans complete coverage — the script, tooling,
-  asset, or skill edits, focused tests, validation commands, `ready`/`verify`,
-  and archive or archive-merge checks when archive consumes what it changes —
-  in its design and, when it carries one, its task list.
+- A technical-only change still plans its tests, validation commands,
+  `ready`/`verify`, and archive checks, in its design or task list.
 
 ## Roadmap-Backed Milestone Mode
 
@@ -224,13 +213,13 @@ run `init` from this skill.
    Delta tech takes the same shape: one invocation per altered standard
    (`schema-show delta-tech`).
 
-8. **Run the proposal checkpoint** — before validation, self-check every change
+8. **Run the proposal checkpoint** — before validation, check every change
    artifact against the request, main specs, standards, and project
-   constraints for decision-ready detail in scope, unchanged behavior, design
-   decisions, task coverage, unresolved-question impact, delta spec scenarios
-   (or the justified absence of a delta spec), and delta tech use. Fix safe
-   in-scope documentation gaps by rerunning `generate`; never expand scope or
-   answer a human question here — record it in `questions.yaml`.
+   constraints for decision-ready scope, unchanged behavior, design decisions,
+   task coverage, unresolved-question impact, delta spec scenarios (or the
+   justified absence of a delta spec), and delta tech use when applicable.
+   Fix safe in-scope documentation gaps by rerunning `generate`; never expand
+   scope or answer a human question here — record it in `questions.yaml`.
 
 9. **Validate** — `ready <change-name>` is the proposal-handoff gate: fix every
    structural blocker it names, leaving open questions recorded for the next

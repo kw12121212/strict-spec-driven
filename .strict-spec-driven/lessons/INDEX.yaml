@@ -187,6 +187,11 @@ categories:
       status: active
       occurrences: 1
       path: .strict-spec-driven/lessons/testing/a-cross-check-against-git-history-fails-every-un-7358d2.yaml
+    skill-wording-is-pinned-by-suite-identifier-chec-759aae:
+      title: Skill wording is pinned by suite identifier checks that validate-skills does not run
+      status: active
+      occurrences: 1
+      path: .strict-spec-driven/lessons/testing/skill-wording-is-pinned-by-suite-identifier-chec-759aae.yaml
   tooling:
     an-unsupported-argument-error-only-disproves-the-582410:
       title: An unsupported-argument error only disproves the name, not the capability

@@ -42,4 +42,4 @@ milestones:
   contract-and-evidence-gates:
     title: Contract and evidence gates over planning ceremony
     path: roadmap/milestones/contract-and-evidence-gates.yaml
-    status: proposed
+    status: complete

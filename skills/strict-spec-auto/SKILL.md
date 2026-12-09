@@ -94,11 +94,11 @@ run `init` from this skill.
    sessions, follow the delegated task-list-authoring procedure with a
    dedicated lint Testing task ahead of full test tasks when the project has a
    lint command.
-   Then run the proposal checkpoint: a semantic self-check of every file in the
-   change against the request, main specs, and standards for decision-ready
-   detail in scope, unchanged behavior, design decisions, task coverage,
+   Then run the proposal checkpoint over every file in the change against the
+   request, main specs, standards, and project constraints for decision-ready
+   scope, unchanged behavior, design decisions, task coverage,
    unresolved-question impact, delta spec scenarios, and delta tech use when
-   applicable. Fix safe, in-scope documentation gaps through `generate`; never
+   applicable; fix safe in-scope documentation gaps through `generate`, never
    expand scope or answer a human question, and record ambiguity in
    `questions.yaml`.
    - Resume a populated change directory, such as one `strict-roadmap-recommend`
@@ -142,10 +142,11 @@ run `init` from this skill.
    write is. When the project sets `require_cli_evidence`, record that run
    with `evidence-run <change-name>` so `verify` checks it against the final
    tree, rather than reporting a run yourself. When it cannot run, stop with
-   actionable setup or waiting guidance. Then follow the delegated archive-tech-sync procedure, which
-   applies the review's recommendation without pausing and must clear first,
-   the delegated archive-execution procedure, and the delegated archive-commit
-   procedure, stopping before its push hand-off: never run `git push`.
+   actionable setup or waiting guidance. Then follow the delegated
+   archive-tech-sync procedure, which applies the review's recommendation
+   without pausing and must clear first, the delegated archive-execution
+   procedure, and the delegated archive-commit procedure, stopping before its
+   push hand-off: never run `git push`.
    Summarize the result, including reconciled roadmap statuses, the commit made
    or the reason it was skipped, and the `git push` command for the operator.
 

@@ -42,22 +42,21 @@ run `init` from this skill.
    without an argument lists the active ones.
 
 2. **Load current context** — treat prior chat context as stale until it is
-   revalidated. Read the change's planning artifacts, delta specs, delta
-   scenes, and delta tech; the relevant main specs; and the standards governing
-   the files you will touch (`tech-status`). Check the lessons
-   `lesson-status --category <category>` ranks for the affected area against
-   this work by their `applies_when`: they are warnings rather than rules, and
-   a high occurrence count deserves weight.
+   revalidated. Read the change's planning and delta artifacts, the relevant
+   main specs, and the standards governing the files you will touch
+   (`tech-status`). Check the lessons `lesson-status --category <category>`
+   ranks for the affected area by their `applies_when`: warnings weighted by
+   occurrence count, not rules.
 
 3. **Gate on open questions** — while `questions.yaml.open` is non-empty, infer
    no answer: explain each question's missing decision, its impact on scope,
    implementation, tests, or spec behavior, and a recommended answer with
    tradeoffs, then stop until every entry is resolved by an explicit answer.
 
-4. **Implement tasks in order** — take pending tasks top to bottom, reading the
-   relevant code before editing it. A change without `tasks.yaml` is
-   implemented from its proposal, design, and delta artifacts; `apply` exits 1
-   for it, so the task bullets below apply only when a task list exists.
+4. **Implement tasks in order** — take pending tasks top to bottom. A change
+   without `tasks.yaml` is implemented from its proposal, design, and delta
+   artifacts; `apply` exits 1 for it, so the task bullets below apply only when
+   a task list exists.
    - Preserve every `proposal.yaml.unchanged_behavior` item.
    - Never break a MUST rule of an applicable standard, and follow each SHOULD
      rule unless `design.yaml` justifies a deviation. When a task can only be

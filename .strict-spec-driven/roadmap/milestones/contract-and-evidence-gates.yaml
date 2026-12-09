@@ -51,7 +51,7 @@ risks:
   - Agents may attach a requirement citation to an unrelated assertion; the gate proves a citation exists, not that it tests the requirement, so review still judges relevance.
   - Agents may classify behavior changes as light to skip questions; the upgrade gate only fires when a delta spec or scene appears, so an undeclared behavior change still relies on review.
   - Many main-spec requirements and skill tests pin tasks.yaml, testing_gates, and seeded questions; each change must restate those requirements as delta specs rather than leave them contradicting new behavior.
-status: proposed
+status: complete
 notes:
   - Agreed in an operator discussion on 2026-12-09 that reviewed seven optimization proposals; proposals 1, 2, 3, 5, and 6 were accepted, 4 (hooks) and 7 (external evaluation) were declined.
   - streamline-skill-guidance deliberately excluded tiered change lanes (option B); this milestone adopts a two-lane form of it by operator decision.
