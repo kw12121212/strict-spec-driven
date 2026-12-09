@@ -122,6 +122,7 @@ const expectedCommandOrder = [
   "ready",
   "next",
   "evidence-run",
+  "evidence-status",
   "tech-status",
   "spec-edit",
   "tech-edit",

@@ -60,6 +60,12 @@ categories:
       status: active
       occurrences: 1
       path: .strict-spec-driven/lessons/architecture/an-opt-in-relaxation-can-launder-state-recorded-b5c989.yaml
+  coding:
+    a-compiled-cli-cannot-re-invoke-itself-through-p-051659:
+      title: A compiled CLI cannot re-invoke itself through process.argv[1]
+      status: active
+      occurrences: 1
+      path: .strict-spec-driven/lessons/coding/a-compiled-cli-cannot-re-invoke-itself-through-p-051659.yaml
   documentation:
     adding-cli-mutation-guidance-to-a-document-enrol-18d554:
       title: Adding CLI-mutation guidance to a document enrolls it in the mutation inventory

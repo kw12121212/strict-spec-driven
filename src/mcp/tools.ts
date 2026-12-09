@@ -1,4 +1,4 @@
-import { spawnSync } from "child_process";
+import { spawn } from "child_process";
 import { existsSync } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -57,10 +57,11 @@ export type StrictCliCommandResult = {
   stderr: string;
 };
 
+/** A runner may answer synchronously (test doubles) or with a promise (the default process runner). */
 export type StrictCliCommandRunner = (
   args: string[],
   options: { cwd: string },
-) => StrictCliCommandResult;
+) => StrictCliCommandResult | Promise<StrictCliCommandResult>;
 
 export type McpToolDefinition = McpCapabilityInventory["tools"][number] & {
   inputSchema: z.ZodType;
@@ -93,6 +94,7 @@ export const READ_ONLY_TOOL_DEFINITIONS: McpToolDefinition[] = [
   command(inventoryFor("ready_change"), (args) => ["ready", String(args.change)], changeSchema),
   command(inventoryFor("next_change_step"), (args) => ["next", String(args.change)], changeSchema),
   command(inventoryFor("verify_change"), (args) => ["verify", String(args.change)], changeSchema),
+  command(inventoryFor("evidence_status"), (args) => ["evidence-status", String(args.change)], changeSchema),
   command(inventoryFor("roadmap_status"), () => ["roadmap-status"]),
   command(inventoryFor("roadmap_overview"), () => ["roadmap-overview"]),
   command(inventoryFor("roadmap_recommend"), () => ["roadmap-recommend"]),
@@ -152,7 +154,9 @@ export const MUTATING_TOOL_DEFINITIONS: McpToolDefinition[] = [
     if (args.materializePlannedChanges === true) cliArgs.push("--materialize-planned-changes");
     return cliArgs;
   }, roadmapSyncSchema),
-  command(inventoryFor("evidence_run"), (args) => ["evidence-run", String(args.change)], changeConfirmSchema),
+  // Always backgrounded: a regression suite can outlast a client's per-call timeout, so the tool
+  // returns once the run has started and evidence_status reports its outcome.
+  command(inventoryFor("evidence_run"), (args) => ["evidence-run", String(args.change), "--background"], changeConfirmSchema),
   command(inventoryFor("archive_change"), (args) => ["archive", String(args.change)], changeConfirmSchema),
 ];
 
@@ -178,19 +182,32 @@ function findCliEntrypoint(): string | null {
   return candidates.find((candidate) => existsSync(candidate)) ?? null;
 }
 
+/**
+ * Runs one strict CLI command without blocking the event loop, so the MCP server keeps answering
+ * other tool calls while a long command runs.
+ */
 export const defaultStrictCliCommandRunner: StrictCliCommandRunner = (args, options) => {
   const cliEntrypoint = findCliEntrypoint();
   const executable = cliEntrypoint ? process.execPath : "strict-spec-cli";
   const commandArgs = cliEntrypoint ? [cliEntrypoint, ...args] : args;
-  const result = spawnSync(executable, commandArgs, {
-    cwd: options.cwd,
-    encoding: "utf8",
+  return new Promise((resolve) => {
+    const stdout: Buffer[] = [];
+    const stderr: Buffer[] = [];
+    const child = spawn(executable, commandArgs, { cwd: options.cwd, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    child.stdout.on("data", (chunk: Buffer) => stdout.push(chunk));
+    child.stderr.on("data", (chunk: Buffer) => stderr.push(chunk));
+    child.on("error", (error) => {
+      resolve({ status: 1, stdout: Buffer.concat(stdout).toString("utf8"), stderr: `${Buffer.concat(stderr).toString("utf8")}${error.message}` });
+    });
+    child.on("close", (code, signal) => {
+      const errorText = Buffer.concat(stderr).toString("utf8");
+      resolve({
+        status: typeof code === "number" ? code : 1,
+        stdout: Buffer.concat(stdout).toString("utf8"),
+        stderr: typeof code === "number" ? errorText : `${errorText}strict-spec-cli was terminated by ${signal ?? "an unknown signal"}`,
+      });
+    });
   });
-  return {
-    status: typeof result.status === "number" ? result.status : 1,
-    stdout: result.stdout ?? "",
-    stderr: result.stderr ?? "",
-  };
 };
 
 function parseJsonOrNull(stdout: string): unknown | null {
@@ -259,6 +276,24 @@ function errorOrEnvelope(
   return wrapped;
 }
 
+/**
+ * Mutating tool calls for one project run one after another. The CLI's YAML writes read, modify,
+ * and replace whole artifacts, so two concurrent mutations of one file could lose an update; the
+ * synchronous runner used to serialize them implicitly. Read-only calls stay concurrent.
+ */
+const mutationQueues = new Map<string, Promise<unknown>>();
+
+function serializeMutation<T>(projectRoot: string, run: () => Promise<T>): Promise<T> {
+  const previous = mutationQueues.get(projectRoot) ?? Promise.resolve();
+  const next = previous.then(run, run);
+  const settled = next.then(() => undefined, () => undefined);
+  mutationQueues.set(projectRoot, settled);
+  void settled.then(() => {
+    if (mutationQueues.get(projectRoot) === settled) mutationQueues.delete(projectRoot);
+  });
+  return next;
+}
+
 async function callStrictTool(
   definition: McpToolDefinition,
   args: ReadToolArgs,
@@ -279,7 +314,9 @@ async function callStrictTool(
     );
   }
   const cliArgs = definition.toCliArgs(data);
-  const result = (options.runner ?? defaultStrictCliCommandRunner)(cliArgs, { cwd: options.projectRoot });
+  const runner = options.runner ?? defaultStrictCliCommandRunner;
+  const execute = async (): Promise<StrictCliCommandResult> => runner(cliArgs, { cwd: options.projectRoot });
+  const result = definition.mutates ? await serializeMutation(options.projectRoot, execute) : await execute();
   return errorOrEnvelope(definition, cliArgs.slice(1), result, result.status !== 0);
 }
 

@@ -22,7 +22,8 @@ generate: strict-spec-cli generate <change-name> tasks --<named-args>
 apply: strict-spec-cli apply <change-name>
 scene-status: strict-spec-cli scene-status [--area <area>] [--scene <scene-id>]
 verify: strict-spec-cli verify <change-name>
-evidence-run: strict-spec-cli evidence-run <change-name>
+evidence-run: strict-spec-cli evidence-run <change-name> [--background]
+evidence-status: strict-spec-cli evidence-status <change-name>
 ```
 
 ## Shared Guidance
@@ -65,7 +66,9 @@ run `init` from this skill.
      (`schema-show delta-tech`), never as a live edit.
    - A Testing task is done only when its `command` has run and passed; when
      the project sets `require_cli_evidence`, run the regression through
-     `evidence-run <change-name>` so the run is recorded, not self-reported.
+     `evidence-run <change-name>` so the run is recorded, not self-reported;
+     for a suite that may outlast a tool timeout, add `--background` and poll
+     `evidence-status <change-name>` until it reports `finished`.
    - Cite each MUST requirement the change ADDs or MODIFIES from the test that
      demonstrates it (token grammar: `citation-status --help`); `verify` blocks
      an uncited one and names the token.

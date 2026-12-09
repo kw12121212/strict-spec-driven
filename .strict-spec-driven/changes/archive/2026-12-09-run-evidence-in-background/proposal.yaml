@@ -1,0 +1,34 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: run-evidence-in-background
+  status: proposed
+  lane: full
+summary:
+  what:
+    - evidence-run <change> --background starts the regression run detached and returns at once with its pid, log path, and the evidence-status command; the run records the same evidence.yaml a foreground run records.
+    - A per-change run record refuses a second evidence run, foreground or background, while the recorded process is alive, and is replaced when that process is gone.
+    - evidence-status <change> reports none, running, finished, or interrupted with the recorded outcome, without writing anything.
+    - The MCP evidence_run tool starts a background run, a new read-only evidence_status tool polls it, and the MCP server runs delegated CLI commands asynchronously so a long command never blocks other tool calls.
+  why:
+    - 'The MCP server ran every CLI command through spawnSync, so evidence_run held the server and the client for the whole suite (about 10 minutes here): no other tool call was answered, and a client with a per-call timeout gave up while the run kept going unseen.'
+scope:
+  in:
+    - 'src/regression-evidence.ts: run record acquire and release, background start, status report.'
+    - 'src/cli: evidence-run --background, a new evidence-status command, registry and command metadata.'
+    - 'src/mcp: evidence_run passes --background, evidence_status read-only tool and inventory entry, asynchronous default runner.'
+    - README.md and README.zh.md evidence-run documentation.
+    - skills/strict-spec-apply names --background and evidence-status for a suite that may outlast a tool timeout, with the dsh plugin skill copy rebuilt.
+  out:
+    - Cancelling or killing a running evidence run.
+    - Streaming logs or progress notifications over MCP.
+    - The evidence.yaml format and verify's evidence checks.
+unchanged_behavior:
+  - A foreground evidence-run with no concurrent run behaves and records exactly as before.
+  - verify and archive read evidence.yaml as before.
+  - Every other MCP tool returns the same envelope as before.
+roadmap:
+  milestone: background-evidence-runs
+  planned_change: run-evidence-in-background

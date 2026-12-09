@@ -128,18 +128,24 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
     name: "evidence-run",
     group: "change",
     summary: "Run the configured project regression command for a change and record its outcome as change evidence.",
-    mcpDescription: "Performs the configured project regression command for one change and writes its evidence.yaml through the atomic YAML boundary; the command runs project code and may take minutes.",
-    usage: "Usage: strict-spec-cli evidence-run <change-name>\n",
+    mcpDescription: "Performs the configured project regression command for one change as a detached background run (the MCP tool always passes --background) and returns at once with the run's pid and log path; the detached run writes evidence.yaml through the atomic YAML boundary when the command finishes, and evidence_status reports its progress and outcome. The command runs project code and may take minutes.",
+    usage: "Usage: strict-spec-cli evidence-run <change-name> [--background]\n",
     arguments: [{ name: "change-name", description: "Active change whose evidence.yaml records the run.", required: true }],
-    flags: [],
+    flags: [
+      {
+        name: "--background",
+        arity: "boolean",
+        description: "Start the run as a detached process and exit at once with its pid, log path, and the evidence-status command, instead of waiting for the regression command; the detached run records evidence.yaml exactly as a foreground run does.",
+      },
+    ],
     output: {
       format: "json",
-      keys: ["valid", "changeName", "passed", "exitStatus", "command", "logPath", "evidencePath", "fingerprint", "treeChangedDuringRun", "diagnostics"],
-      description: "The recorded run: whether the command passed, its exit status, the log path, the evidence artifact path, and the working-tree fingerprint taken after the command exited.",
+      keys: ["valid", "changeName", "passed", "exitStatus", "command", "logPath", "evidencePath", "fingerprint", "treeChangedDuringRun", "diagnostics", "started", "pid", "startedAt", "statusCommand"],
+      description: "In the foreground, the recorded run: whether the command passed, its exit status, the log path, the evidence artifact path, and the working-tree fingerprint taken after the command exited. With --background, the started run: started true, its pid, start time, command, log path, evidence path, and the evidence-status command.",
     },
     exitCodes: [
-      { code: 0, meaning: "The regression command exited 0 and passing evidence was recorded." },
-      { code: 1, meaning: "The regression command failed and the failure was recorded, or the change, the configured command, or the evidence write was invalid and nothing was recorded." },
+      { code: 0, meaning: "The regression command exited 0 and passing evidence was recorded, or with --background the run was started." },
+      { code: 1, meaning: "The regression command failed and the failure was recorded; the change, the configured command, or the evidence write was invalid and nothing was recorded; or another evidence run for the change is still running and nothing was started." },
     ],
     notes: [
       "Runs review_evidence.project_regression.command from the repository root through the platform shell, the same trust level as a package test script, and refuses a missing command or the scaffold REPLACE WITH placeholder.",
@@ -147,6 +153,30 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
       "The fingerprint covers git-listed files in a work tree (tracked plus untracked-but-not-ignored), otherwise a walk skipping .git and node_modules, and excludes .strict-spec-driven/ and the documents rendered from it (ARCHITECTURE.md, DESIGN.md), so workflow writes keep evidence fresh while any other edit makes it stale.",
       "The tree is fingerprinted before and after the run; a run during which it changed is recorded with tree_changed_during_run and never counts as passing, and evidence recorded with a command other than the configured one is stale.",
       "When review_evidence.project_regression.require_cli_evidence is true, verify and archive require passing evidence whose fingerprint matches the current tree.",
+      "Each run holds .strict-spec-driven/.runtime/evidence/<change-name>.run.json while it executes; a second run for the change, foreground or background, is refused while the recorded process is alive, and a record left by a process that is gone is replaced.",
+    ],
+  },
+
+  "evidence-status": {
+    name: "evidence-status",
+    group: "change",
+    summary: "Report a change's regression evidence run state and recorded outcome without writing anything.",
+    mcpDescription: "Reads one change's evidence run record and evidence.yaml and reports whether a run is running, finished, interrupted, or absent, with the recorded outcome; writes nothing.",
+    usage: "Usage: strict-spec-cli evidence-status <change-name>\n",
+    arguments: [{ name: "change-name", description: "Active change whose evidence run is reported.", required: true }],
+    flags: [],
+    output: {
+      format: "json",
+      keys: ["changeName", "state", "evidencePath", "pid", "startedAt", "command", "logPath", "outcome", "exitStatus", "finishedAt", "nextCommand"],
+      description: "state is none (no run and no evidence), running (the run record names a live process), interrupted (the run record names a process that is gone), or finished (evidence.yaml exists and no run is recorded), with the recorded outcome passed, failed, or invalid, the exit status and finish time when the record is readable, and the command to run next.",
+    },
+    exitCodes: [
+      { code: 0, meaning: "The state was reported." },
+      { code: 1, meaning: "The change name was invalid or the change does not exist." },
+    ],
+    notes: [
+      "finished reports the recorded run only; whether it still matches the current working tree is decided by verify.",
+      "An interrupted run's record is left in place; the next evidence-run replaces it.",
     ],
   },
 

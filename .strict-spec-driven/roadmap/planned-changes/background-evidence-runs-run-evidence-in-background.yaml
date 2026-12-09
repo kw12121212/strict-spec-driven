@@ -1,0 +1,11 @@
+schema: strict-spec-driven/planned-change/v1
+schema_version: 1
+artifact_type: planned_change
+schema_file: ../../templates/strict-spec-driven/schemas/planned-change.yaml
+planned_change:
+  id: run-evidence-in-background
+  milestone: background-evidence-runs
+status: complete
+summary: Run regression evidence in the background with a status command, a concurrency guard, and an asynchronous MCP runner.
+details: 'Confirmed by the operator on 2026-12-09 (post-milestone review item 1, option B including A, refuse concurrent runs). Problem: src/mcp/tools.ts defaultStrictCliCommandRunner uses spawnSync, and evidence_run delegates to evidence-run, which runs the whole configured regression command (about 10 minutes here) through spawnSync in src/regression-evidence.ts; the MCP server''s event loop is blocked for that time, answers no other tool call, and a client with a per-call timeout gives up while the run continues unseen. Outcome: evidence-run gains --background, which validates the change and configured command, takes a per-change run record (.strict-spec-driven/.runtime/evidence/<change>.run.json, created exclusively), spawns the CLI detached to run the foreground path under that record, and returns at once with pid, logPath, and the evidence-status command; the foreground path takes the same record, so any second run while the recorded process is alive is refused naming evidence-status, and a record whose process is gone is replaced; the record is removed when a run finishes. evidence-status <change> reports state none, running, finished, or interrupted plus the recorded outcome, read-only. MCP evidence_run passes --background, a read-only evidence_status tool maps to evidence-status, and the default MCP runner becomes asynchronous. Non-goals: cancelling runs, streaming logs, changing the evidence record or verify. Tests cite the requirements.'
+depends_on: []

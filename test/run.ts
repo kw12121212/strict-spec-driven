@@ -30,6 +30,7 @@ import { runMilestoneSelectorSuite } from "./suites/milestone-selector.js";
 import { runChangeLanesSuite } from "./suites/change-lanes.js";
 import { runRemovalOrderSuite } from "./suites/removal-order.js";
 import { runTaskLessProgressSuite } from "./suites/task-less-progress.js";
+import { runBackgroundEvidenceSuite } from "./suites/background-evidence.js";
 import { runMappingReferenceSweepSuite, runMappingRemovalSuite, runSpecTechAuthoringSuite } from "./suites/spec-tech-authoring.js";
 import { runYamlAuthoringProtocolSuite } from "./suites/yaml-authoring-protocol.js";
 import { runYamlOperationMatrixSuite } from "./suites/yaml-operation-matrix.js";
@@ -55,6 +56,7 @@ async function main(): Promise<void> {
   await runChangeLanesSuite(context);
   await runRemovalOrderSuite(context);
   await runTaskLessProgressSuite(context);
+  await runBackgroundEvidenceSuite(context);
   await runOperationsSuite(context);
   await runArchitectureDocumentSuite(context);
   await runArchitectureAuthoringSuite(context);

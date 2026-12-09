@@ -23825,26 +23825,56 @@ var COMMAND_METADATA_ENTRIES = {
     name: "evidence-run",
     group: "change",
     summary: "Run the configured project regression command for a change and record its outcome as change evidence.",
-    mcpDescription: "Performs the configured project regression command for one change and writes its evidence.yaml through the atomic YAML boundary; the command runs project code and may take minutes.",
-    usage: `Usage: strict-spec-cli evidence-run <change-name>
+    mcpDescription: "Performs the configured project regression command for one change as a detached background run (the MCP tool always passes --background) and returns at once with the run's pid and log path; the detached run writes evidence.yaml through the atomic YAML boundary when the command finishes, and evidence_status reports its progress and outcome. The command runs project code and may take minutes.",
+    usage: `Usage: strict-spec-cli evidence-run <change-name> [--background]
 `,
     arguments: [{ name: "change-name", description: "Active change whose evidence.yaml records the run.", required: true }],
-    flags: [],
+    flags: [
+      {
+        name: "--background",
+        arity: "boolean",
+        description: "Start the run as a detached process and exit at once with its pid, log path, and the evidence-status command, instead of waiting for the regression command; the detached run records evidence.yaml exactly as a foreground run does."
+      }
+    ],
     output: {
       format: "json",
-      keys: ["valid", "changeName", "passed", "exitStatus", "command", "logPath", "evidencePath", "fingerprint", "treeChangedDuringRun", "diagnostics"],
-      description: "The recorded run: whether the command passed, its exit status, the log path, the evidence artifact path, and the working-tree fingerprint taken after the command exited."
+      keys: ["valid", "changeName", "passed", "exitStatus", "command", "logPath", "evidencePath", "fingerprint", "treeChangedDuringRun", "diagnostics", "started", "pid", "startedAt", "statusCommand"],
+      description: "In the foreground, the recorded run: whether the command passed, its exit status, the log path, the evidence artifact path, and the working-tree fingerprint taken after the command exited. With --background, the started run: started true, its pid, start time, command, log path, evidence path, and the evidence-status command."
     },
     exitCodes: [
-      { code: 0, meaning: "The regression command exited 0 and passing evidence was recorded." },
-      { code: 1, meaning: "The regression command failed and the failure was recorded, or the change, the configured command, or the evidence write was invalid and nothing was recorded." }
+      { code: 0, meaning: "The regression command exited 0 and passing evidence was recorded, or with --background the run was started." },
+      { code: 1, meaning: "The regression command failed and the failure was recorded; the change, the configured command, or the evidence write was invalid and nothing was recorded; or another evidence run for the change is still running and nothing was started." }
     ],
     notes: [
       "Runs review_evidence.project_regression.command from the repository root through the platform shell, the same trust level as a package test script, and refuses a missing command or the scaffold REPLACE WITH placeholder.",
       "Combined output is written to .strict-spec-driven/.runtime/evidence/<change-name>.log; the .runtime directory carries an ignore file so logs are never committed.",
       "The fingerprint covers git-listed files in a work tree (tracked plus untracked-but-not-ignored), otherwise a walk skipping .git and node_modules, and excludes .strict-spec-driven/ and the documents rendered from it (ARCHITECTURE.md, DESIGN.md), so workflow writes keep evidence fresh while any other edit makes it stale.",
       "The tree is fingerprinted before and after the run; a run during which it changed is recorded with tree_changed_during_run and never counts as passing, and evidence recorded with a command other than the configured one is stale.",
-      "When review_evidence.project_regression.require_cli_evidence is true, verify and archive require passing evidence whose fingerprint matches the current tree."
+      "When review_evidence.project_regression.require_cli_evidence is true, verify and archive require passing evidence whose fingerprint matches the current tree.",
+      "Each run holds .strict-spec-driven/.runtime/evidence/<change-name>.run.json while it executes; a second run for the change, foreground or background, is refused while the recorded process is alive, and a record left by a process that is gone is replaced."
+    ]
+  },
+  "evidence-status": {
+    name: "evidence-status",
+    group: "change",
+    summary: "Report a change's regression evidence run state and recorded outcome without writing anything.",
+    mcpDescription: "Reads one change's evidence run record and evidence.yaml and reports whether a run is running, finished, interrupted, or absent, with the recorded outcome; writes nothing.",
+    usage: `Usage: strict-spec-cli evidence-status <change-name>
+`,
+    arguments: [{ name: "change-name", description: "Active change whose evidence run is reported.", required: true }],
+    flags: [],
+    output: {
+      format: "json",
+      keys: ["changeName", "state", "evidencePath", "pid", "startedAt", "command", "logPath", "outcome", "exitStatus", "finishedAt", "nextCommand"],
+      description: "state is none (no run and no evidence), running (the run record names a live process), interrupted (the run record names a process that is gone), or finished (evidence.yaml exists and no run is recorded), with the recorded outcome passed, failed, or invalid, the exit status and finish time when the record is readable, and the command to run next."
+    },
+    exitCodes: [
+      { code: 0, meaning: "The state was reported." },
+      { code: 1, meaning: "The change name was invalid or the change does not exist." }
+    ],
+    notes: [
+      "finished reports the recorded run only; whether it still matches the current working tree is decided by verify.",
+      "An interrupted run's record is left in place; the next evidence-run replaces it."
     ]
   },
   "config-edit": {
@@ -26717,6 +26747,7 @@ var COMMAND_REGISTRATION_ORDER = [
   "ready",
   "next",
   "evidence-run",
+  "evidence-status",
   "tech-status",
   "spec-edit",
   "tech-edit",
@@ -30771,7 +30802,7 @@ function runGenerate(argv) {
 }
 
 // src/cli/cmd-change.ts
-import { existsSync as existsSync26, rmSync as rmSync4, statSync as statSync14 } from "fs";
+import { existsSync as existsSync26, rmSync as rmSync5, statSync as statSync15 } from "fs";
 import path27 from "path";
 
 // src/apply.ts
@@ -30860,7 +30891,7 @@ import {
   mkdirSync as mkdirSync6,
   readdirSync as readdirSync11,
   readFileSync as readFileSync20,
-  renameSync as renameSync3,
+  renameSync as renameSync4,
   rmdirSync as rmdirSync3,
   unlinkSync,
   writeFileSync as writeFileSync6
@@ -32030,7 +32061,7 @@ function syncRoadmap(rootDir, options = {}) {
 }
 
 // src/verify.ts
-import { existsSync as existsSync23, readdirSync as readdirSync10, readFileSync as readFileSync19, statSync as statSync13 } from "fs";
+import { existsSync as existsSync23, readdirSync as readdirSync10, readFileSync as readFileSync19, statSync as statSync14 } from "fs";
 import path24 from "path";
 
 // src/scenes.ts
@@ -33096,9 +33127,10 @@ function getCitationStatus(rootDir, options = {}) {
 }
 
 // src/regression-evidence.ts
-import { spawnSync } from "child_process";
-import { createHash as createHash2 } from "crypto";
-import { closeSync, existsSync as existsSync22, lstatSync, mkdirSync as mkdirSync5, openSync, readdirSync as readdirSync9, readFileSync as readFileSync18, readlinkSync, readSync, writeFileSync as writeFileSync5 } from "fs";
+import { spawn, spawnSync } from "child_process";
+import { createHash as createHash2, randomUUID } from "crypto";
+import { closeSync, existsSync as existsSync22, lstatSync, mkdirSync as mkdirSync5, openSync, readdirSync as readdirSync9, readFileSync as readFileSync18, readlinkSync, readSync, renameSync as renameSync3, rmSync as rmSync4, statSync as statSync13, writeFileSync as writeFileSync5 } from "fs";
+import os2 from "os";
 import path23 from "path";
 var STRICT_WORKFLOW_DIR9 = ".strict-spec-driven";
 var CONFIG_PATH2 = `${STRICT_WORKFLOW_DIR9}/config.yaml`;
@@ -33246,22 +33278,292 @@ function ensureRuntimeDirectory(rootDir, relativeDirectory) {
     writeFileSync5(ignorePath, `*
 `, "utf8");
 }
-function runRegressionEvidence(rootDir, changeName) {
+var EVIDENCE_RUN_TOKEN_ENV = "STRICT_SPEC_EVIDENCE_RUN_TOKEN";
+var EVIDENCE_RUNTIME_DIR = `${RUNTIME_DIR}/evidence`;
+var RECORD_LOCK_WAIT_MS = 2000;
+var RECORD_LOCK_STALE_MS = 30000;
+var RECORD_LOCK_POLL_MS = 25;
+var RENAME_RETRIES = 20;
+var BOOT_TIME_SLACK_MS = 60000;
+function evidenceLogPath(changeName) {
+  return `${EVIDENCE_RUNTIME_DIR}/${changeName}.log`;
+}
+function runRecordPath(rootDir, changeName) {
+  return path23.join(rootDir, EVIDENCE_RUNTIME_DIR, `${changeName}.run.json`);
+}
+function sleepSync(milliseconds) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+}
+function currentBootTime() {
+  return Date.now() - os2.uptime() * 1000;
+}
+function readRunRecord(rootDir, changeName) {
+  const recordPath = runRecordPath(rootDir, changeName);
+  if (!existsSync22(recordPath))
+    return null;
+  try {
+    const parsed = asRecord6(JSON.parse(readFileSync18(recordPath, "utf8")));
+    if (parsed && typeof parsed.pid === "number" && typeof parsed.token === "string" && typeof parsed.started_at === "string" && typeof parsed.command === "string" && typeof parsed.log_path === "string") {
+      return parsed;
+    }
+  } catch {}
+  return "unreadable";
+}
+function writeRunRecord(rootDir, record) {
+  const recordPath = runRecordPath(rootDir, record.change);
+  const temporaryPath = `${recordPath}.${process.pid}.tmp`;
+  writeFileSync5(temporaryPath, `${JSON.stringify(record, null, 2)}
+`, "utf8");
+  for (let attempt = 0;; attempt += 1) {
+    try {
+      renameSync3(temporaryPath, recordPath);
+      return;
+    } catch (error) {
+      const code = error.code;
+      if ((code === "EPERM" || code === "EBUSY" || code === "EACCES") && attempt < RENAME_RETRIES) {
+        sleepSync(RECORD_LOCK_POLL_MS);
+        continue;
+      }
+      rmSync4(temporaryPath, { force: true });
+      throw error;
+    }
+  }
+}
+function withRunRecordLock(rootDir, changeName, action) {
+  ensureRuntimeDirectory(rootDir, EVIDENCE_RUNTIME_DIR);
+  const lockPath = path23.join(rootDir, EVIDENCE_RUNTIME_DIR, `${changeName}.run.lock`);
+  const deadline = Date.now() + RECORD_LOCK_WAIT_MS;
+  for (;; ) {
+    try {
+      mkdirSync5(lockPath);
+      break;
+    } catch (error) {
+      if (error.code !== "EEXIST")
+        throw error;
+      let lockAge = 0;
+      try {
+        lockAge = Date.now() - statSync13(lockPath).mtimeMs;
+      } catch {
+        continue;
+      }
+      if (lockAge > RECORD_LOCK_STALE_MS) {
+        rmSync4(lockPath, { recursive: true, force: true });
+        continue;
+      }
+      if (Date.now() >= deadline) {
+        throw new Error(`another evidence command is updating the run record for change '${changeName}'; retry, or remove ` + `${toPosix5(path23.relative(rootDir, lockPath))} if no evidence command is running`);
+      }
+      sleepSync(RECORD_LOCK_POLL_MS);
+    }
+  }
+  try {
+    return action();
+  } finally {
+    rmSync4(lockPath, { recursive: true, force: true });
+  }
+}
+function isProcessAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0)
+    return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+function recordLiveness(record) {
+  if (record.error !== undefined)
+    return "gone";
+  if (record.host !== undefined && record.host !== os2.hostname())
+    return "foreign";
+  if (typeof record.boot_time === "number" && currentBootTime() - record.boot_time > BOOT_TIME_SLACK_MS)
+    return "gone";
+  return isProcessAlive(record.pid) ? "alive" : "gone";
+}
+function concurrentRunError(changeName, record, foreign) {
+  const where = foreign ? ` on host '${record.host}', which this host cannot check; if that run is no longer running, remove ${toPosix5(path23.join(EVIDENCE_RUNTIME_DIR, `${changeName}.run.json`))}` : "";
+  return new Error(`an evidence run for change '${changeName}' is already running (pid ${record.pid}, started ${record.started_at})${where}; ` + `check it with 'strict-spec-cli evidence-status ${changeName}' and run evidence-run again once it has finished`);
+}
+function acquireRunRecord(rootDir, changeName, command) {
+  return withRunRecordLock(rootDir, changeName, () => {
+    const existing = readRunRecord(rootDir, changeName);
+    if (existing && existing !== "unreadable") {
+      const liveness = recordLiveness(existing);
+      if (liveness !== "gone")
+        throw concurrentRunError(changeName, existing, liveness === "foreign");
+    }
+    const record = {
+      change: changeName,
+      pid: process.pid,
+      token: randomUUID(),
+      started_at: new Date().toISOString(),
+      command,
+      log_path: evidenceLogPath(changeName),
+      host: os2.hostname(),
+      boot_time: currentBootTime()
+    };
+    writeRunRecord(rootDir, record);
+    return record;
+  });
+}
+function updateOwnRunRecord(rootDir, changeName, token, update) {
+  return withRunRecordLock(rootDir, changeName, () => {
+    const existing = readRunRecord(rootDir, changeName);
+    if (!existing || existing === "unreadable" || existing.token !== token)
+      return false;
+    const next = update(existing);
+    if (next)
+      writeRunRecord(rootDir, next);
+    else
+      rmSync4(runRecordPath(rootDir, changeName), { force: true });
+    return true;
+  });
+}
+function releaseRunRecord(rootDir, changeName, token) {
+  updateOwnRunRecord(rootDir, changeName, token, () => null);
+}
+function failRunRecord(rootDir, changeName, token, error) {
+  updateOwnRunRecord(rootDir, changeName, token, (record) => ({
+    ...record,
+    pid: process.pid,
+    error,
+    finished_at: new Date().toISOString()
+  }));
+}
+function resolveRunTarget(rootDir, changeName) {
   if (changeName === "archive" || !existsSync22(changeDirectory(rootDir, changeName))) {
     throw new Error(`change '${changeName}' not found under ${STRICT_WORKFLOW_DIR9}/changes/`);
   }
   const resolved = resolveRegressionCommand(rootDir);
   if ("problem" in resolved)
     throw new Error(resolved.problem);
-  const logDirectory = `${RUNTIME_DIR}/evidence`;
-  ensureRuntimeDirectory(rootDir, logDirectory);
-  const logPath = `${logDirectory}/${changeName}.log`;
+  return resolved.command;
+}
+function startBackgroundEvidenceRun(rootDir, changeName, invocation) {
+  const command = resolveRunTarget(rootDir, changeName);
+  const record = acquireRunRecord(rootDir, changeName, command);
+  let childPid;
+  try {
+    const logPath = path23.join(rootDir, record.log_path);
+    writeFileSync5(logPath, "", "utf8");
+    const logFd = openSync(logPath, "a");
+    try {
+      const child = spawn(invocation.executable, [...invocation.leadingArgs, "evidence-run", changeName], {
+        cwd: rootDir,
+        detached: true,
+        stdio: ["ignore", logFd, logFd],
+        windowsHide: true,
+        env: { ...process.env, [EVIDENCE_RUN_TOKEN_ENV]: record.token }
+      });
+      child.on("error", () => {
+        return;
+      });
+      childPid = child.pid;
+      child.unref();
+    } finally {
+      closeSync(logFd);
+    }
+  } catch (error) {
+    releaseRunRecord(rootDir, changeName, record.token);
+    throw error;
+  }
+  if (childPid === undefined) {
+    releaseRunRecord(rootDir, changeName, record.token);
+    throw new Error(`could not start a background evidence run for change '${changeName}'`);
+  }
+  const startedChild = childPid;
+  updateOwnRunRecord(rootDir, changeName, record.token, (current) => current.error === undefined ? { ...current, pid: startedChild } : current);
+  return {
+    started: true,
+    changeName,
+    pid: startedChild,
+    startedAt: record.started_at,
+    command,
+    logPath: record.log_path,
+    evidencePath: evidenceArtifactPath(changeName),
+    statusCommand: `strict-spec-cli evidence-status ${changeName}`
+  };
+}
+function readEvidenceStatus(rootDir, changeName) {
+  if (changeName === "archive" || !existsSync22(changeDirectory(rootDir, changeName))) {
+    throw new Error(`change '${changeName}' not found under ${STRICT_WORKFLOW_DIR9}/changes/`);
+  }
+  const evidencePath = evidenceArtifactPath(changeName);
+  const rerun = `strict-spec-cli evidence-run ${changeName}`;
+  const record = readRunRecord(rootDir, changeName);
+  if (record === "unreadable") {
+    return { changeName, state: "interrupted", evidencePath, logPath: evidenceLogPath(changeName), error: "the run record is unreadable", nextCommand: rerun };
+  }
+  if (record) {
+    const recorded = {
+      pid: record.pid,
+      ...record.host !== undefined ? { host: record.host } : {},
+      startedAt: record.started_at,
+      command: record.command,
+      logPath: record.log_path,
+      ...record.error !== undefined ? { error: record.error } : {},
+      ...record.finished_at !== undefined ? { finishedAt: record.finished_at } : {}
+    };
+    return recordLiveness(record) === "gone" ? { changeName, state: "interrupted", evidencePath, ...recorded, nextCommand: rerun } : { changeName, state: "running", evidencePath, ...recorded, nextCommand: `strict-spec-cli evidence-status ${changeName}` };
+  }
+  const outcome = recordedEvidenceOutcome(rootDir, changeName);
+  if (outcome === "absent")
+    return { changeName, state: "none", evidencePath, nextCommand: rerun };
+  const evidence = readRecordedEvidence(rootDir, changeName);
+  return {
+    changeName,
+    state: "finished",
+    evidencePath,
+    outcome,
+    ...evidence ? {
+      command: evidence.project_regression.command,
+      logPath: evidence.project_regression.log_path,
+      exitStatus: evidence.project_regression.exit_status,
+      startedAt: evidence.project_regression.started_at,
+      finishedAt: evidence.project_regression.finished_at
+    } : {}
+  };
+}
+function runRegressionEvidence(rootDir, changeName, options = {}) {
+  if (options.adoptToken === undefined) {
+    const command = resolveRunTarget(rootDir, changeName);
+    const record = acquireRunRecord(rootDir, changeName, command);
+    try {
+      return executeRegressionRun(rootDir, changeName, command);
+    } finally {
+      releaseRunRecord(rootDir, changeName, record.token);
+    }
+  }
+  const token = options.adoptToken;
+  const adopted = updateOwnRunRecord(rootDir, changeName, token, (record) => ({ ...record, pid: process.pid }));
+  if (!adopted) {
+    throw new Error(`the evidence run record for change '${changeName}' no longer belongs to this run; start a new run with 'strict-spec-cli evidence-run ${changeName}'`);
+  }
+  let result;
+  try {
+    result = executeRegressionRun(rootDir, changeName, resolveRunTarget(rootDir, changeName));
+  } catch (error) {
+    failRunRecord(rootDir, changeName, token, error instanceof Error ? error.message : String(error));
+    throw error;
+  }
+  if (result.valid)
+    releaseRunRecord(rootDir, changeName, token);
+  else
+    failRunRecord(rootDir, changeName, token, result.diagnostics.map((diagnostic) => diagnostic.message).join("; ") || "the evidence record could not be written");
+  return result;
+}
+function executeRegressionRun(rootDir, changeName, command) {
+  const resolved = { command };
+  ensureRuntimeDirectory(rootDir, EVIDENCE_RUNTIME_DIR);
+  const logPath = evidenceLogPath(changeName);
   const logFd = openSync(path23.join(rootDir, logPath), "w");
   const before = computeWorkingTreeFingerprint(rootDir);
   const startedAt = new Date().toISOString();
+  const { [EVIDENCE_RUN_TOKEN_ENV]: _ownToken, ...commandEnv } = process.env;
   let exitStatus;
   try {
-    const run = spawnSync(resolved.command, { cwd: rootDir, shell: true, stdio: ["ignore", logFd, logFd], env: process.env });
+    const run = spawnSync(resolved.command, { cwd: rootDir, shell: true, stdio: ["ignore", logFd, logFd], env: commandEnv });
     exitStatus = run.error ? 127 : run.status ?? 1;
   } finally {
     closeSync(logFd);
@@ -34155,7 +34457,7 @@ function verifyChange(rootDir, changeName) {
   let completeTasks = 0;
   let openQuestionCount = 0;
   const specsRoot = path24.join(rootDir, STRICT_WORKFLOW_DIR10, "specs");
-  if (existsSync23(specsRoot) && statSync13(specsRoot).isDirectory()) {
+  if (existsSync23(specsRoot) && statSync14(specsRoot).isDirectory()) {
     for (const entry of readdirSync10(specsRoot, { withFileTypes: true })) {
       if (entry.isDirectory() && FORBIDDEN_SPEC_SUBDIRS.has(entry.name)) {
         allDiagnostics.push({
@@ -34768,7 +35070,7 @@ function archiveChange(rootDir, changeName) {
     regenerateTechIndex(rootDir);
   }
   const archiveDestination = buildArchiveDestination(rootDir, changeName);
-  renameSync3(changeDir, archiveDestination);
+  renameSync4(changeDir, archiveDestination);
   const roadmapSync = syncRoadmapAfterArchive(rootDir);
   const mergedSpecs = Array.from(mergeReports.values()).sort((left, right) => {
     const bySpecPath = left.specPath.localeCompare(right.specPath);
@@ -35045,7 +35347,7 @@ function runList(argv) {
   }
   const rootDir = process.cwd();
   const changesDir = getChangesDir(rootDir);
-  if (!existsSync26(changesDir) || !statSync14(changesDir).isDirectory()) {
+  if (!existsSync26(changesDir) || !statSync15(changesDir).isDirectory()) {
     writeOut(`No .strict-spec-driven/changes/ directory found.
 `);
     return 0;
@@ -35100,13 +35402,13 @@ function runModify(argv) {
     return 0;
   }
   const activeTargetDir = path27.join(getChangesDir(rootDir), target);
-  if (existsSync26(activeTargetDir) && statSync14(activeTargetDir).isDirectory()) {
+  if (existsSync26(activeTargetDir) && statSync15(activeTargetDir).isDirectory()) {
     printChangeArtifacts(rootDir, target, activeTargetDir);
     return 0;
   }
   const archiveRoot = getArchiveDir(rootDir);
   const archivedTargetDir = path27.join(archiveRoot, target);
-  if (existsSync26(archivedTargetDir) && statSync14(archivedTargetDir).isDirectory()) {
+  if (existsSync26(archivedTargetDir) && statSync15(archivedTargetDir).isDirectory()) {
     printChangeArtifacts(rootDir, target, archivedTargetDir);
     return 0;
   }
@@ -35134,13 +35436,13 @@ function runCancel(argv) {
   const rootDir = process.cwd();
   const archiveRoot = getArchiveDir(rootDir);
   const archivedTargetDir = path27.join(archiveRoot, target);
-  if (existsSync26(archivedTargetDir) && statSync14(archivedTargetDir).isDirectory()) {
+  if (existsSync26(archivedTargetDir) && statSync15(archivedTargetDir).isDirectory()) {
     writeError(`cancel is limited to active changes; archived target '${target}' cannot be cancelled`);
     return 1;
   }
   const activeTargetDir = path27.join(getChangesDir(rootDir), target);
-  if (existsSync26(activeTargetDir) && statSync14(activeTargetDir).isDirectory()) {
-    rmSync4(activeTargetDir, { recursive: true, force: true });
+  if (existsSync26(activeTargetDir) && statSync15(activeTargetDir).isDirectory()) {
+    rmSync5(activeTargetDir, { recursive: true, force: true });
     writeOut(`Cancelled: ${normalizeRepoRelativePath2(rootDir, activeTargetDir)}
 `);
     return 0;
@@ -35155,7 +35457,7 @@ function runCancel(argv) {
 }
 
 // src/cli/cmd-workflow.ts
-import { existsSync as existsSync30, statSync as statSync15 } from "node:fs";
+import { existsSync as existsSync30, statSync as statSync16 } from "node:fs";
 import path31 from "node:path";
 
 // src/shared-guidance.ts
@@ -35837,6 +36139,19 @@ function checkProposalReadiness(rootDir, changeName) {
   };
 }
 
+// src/cli/self-invocation.ts
+function cliSelfInvocation() {
+  const modulePath = decodeURIComponent(import.meta.url);
+  if (modulePath.includes("~BUN") || modulePath.includes("$bunfs")) {
+    return { executable: process.execPath, leadingArgs: [] };
+  }
+  const script = process.argv[1];
+  if (!script) {
+    throw new Error("cannot locate the strict-spec-cli script to start a background run; run evidence-run without --background");
+  }
+  return { executable: process.execPath, leadingArgs: [...process.execArgv, script] };
+}
+
 // src/cli/cmd-workflow.ts
 var STRICT_WORKFLOW_STATE_DIR = ".strict-spec-driven";
 var WORKFLOW_CONFIG_RELATIVE_PATH = `${STRICT_WORKFLOW_STATE_DIR}/config.yaml`;
@@ -35939,17 +36254,40 @@ function runEvidenceRun(argv) {
   if (handleHelpRequest("evidence-run", argv))
     return 0;
   const [changeName, ...rest] = argv;
-  if (changeName === undefined || changeName.startsWith("--") || rest.length > 0 || !CHANGE_NAME_PATTERN.test(changeName)) {
+  const background = rest.length === 1 && rest[0] === "--background";
+  if (changeName === undefined || changeName.startsWith("--") || rest.length > 0 && !background || !CHANGE_NAME_PATTERN.test(changeName)) {
     writeUsage(getCommandUsage("evidence-run"));
     return 1;
   }
   try {
-    const result = runRegressionEvidence(process.cwd(), changeName);
+    if (background) {
+      writeJson(startBackgroundEvidenceRun(process.cwd(), changeName, cliSelfInvocation()));
+      return 0;
+    }
+    const adoptToken = process.env[EVIDENCE_RUN_TOKEN_ENV];
+    const result = runRegressionEvidence(process.cwd(), changeName, adoptToken ? { adoptToken } : {});
     writeJson(result);
     return result.passed ? 0 : 1;
   } catch (error) {
     writeError(error instanceof Error ? error.message : String(error));
     writeUsage(getCommandUsage("evidence-run"));
+    return 1;
+  }
+}
+function runEvidenceStatus(argv) {
+  if (handleHelpRequest("evidence-status", argv))
+    return 0;
+  const [changeName, ...rest] = argv;
+  if (changeName === undefined || changeName.startsWith("--") || rest.length > 0 || !CHANGE_NAME_PATTERN.test(changeName)) {
+    writeUsage(getCommandUsage("evidence-status"));
+    return 1;
+  }
+  try {
+    writeJson(readEvidenceStatus(process.cwd(), changeName));
+    return 0;
+  } catch (error) {
+    writeError(error instanceof Error ? error.message : String(error));
+    writeUsage(getCommandUsage("evidence-status"));
     return 1;
   }
 }
@@ -36008,7 +36346,7 @@ function runCheckWorkflowState(argv) {
     return 1;
   }
   const workflowStatePath = path31.join(process.cwd(), STRICT_WORKFLOW_STATE_DIR);
-  if (existsSync30(workflowStatePath) && statSync15(workflowStatePath).isDirectory()) {
+  if (existsSync30(workflowStatePath) && statSync16(workflowStatePath).isDirectory()) {
     if (checkWorkflowConfig(workflowStatePath) !== 0) {
       return 1;
     }
@@ -38465,12 +38803,12 @@ function runRoadmapRefine(argv) {
 }
 
 // src/sops.ts
-import { existsSync as existsSync37, readdirSync as readdirSync14, statSync as statSync17 } from "fs";
+import { existsSync as existsSync37, readdirSync as readdirSync14, statSync as statSync18 } from "fs";
 import path40 from "path";
 import { createHash as createHash3 } from "crypto";
 
 // src/sop-categories.ts
-import { existsSync as existsSync36, readFileSync as readFileSync23, readdirSync as readdirSync13, statSync as statSync16 } from "fs";
+import { existsSync as existsSync36, readFileSync as readFileSync23, readdirSync as readdirSync13, statSync as statSync17 } from "fs";
 import path39 from "path";
 import { fileURLToPath as fileURLToPath4 } from "url";
 var CATEGORY_TEMPLATE_PREFIX = "strict-spec-driven/sop-categories/";
@@ -38492,7 +38830,7 @@ function listSopCategoryIds() {
     }
   }
   const dir = getBundledCategoryDir();
-  if (existsSync36(dir) && statSync16(dir).isDirectory()) {
+  if (existsSync36(dir) && statSync17(dir).isDirectory()) {
     for (const name of readdirSync13(dir)) {
       if (name.endsWith(".yaml")) {
         ids.add(name.slice(0, -".yaml".length));
@@ -38589,7 +38927,7 @@ function makeDiagnostic2(rootDir, message, fieldPath = "$", absolutePath) {
 }
 function listSopFiles(rootDir) {
   const dir = sopsDir(rootDir);
-  if (!existsSync37(dir) || !statSync17(dir).isDirectory()) {
+  if (!existsSync37(dir) || !statSync18(dir).isDirectory()) {
     return [];
   }
   return readdirSync14(dir).filter((name) => name.endsWith(".yaml") && name !== "INDEX.yaml").map((name) => path40.join(dir, name)).sort();
@@ -39491,7 +39829,7 @@ function runSopCategoryShow(argv) {
 import {
   existsSync as existsSync38,
   readdirSync as readdirSync15,
-  statSync as statSync18
+  statSync as statSync19
 } from "fs";
 import path41 from "path";
 import { createHash as createHash4 } from "crypto";
@@ -39536,20 +39874,20 @@ function makeDiagnostic3(rootDir, message, fieldPath = "$", absolutePath) {
   };
 }
 function listLegacyLessonFilesInDir(dir) {
-  if (!existsSync38(dir) || !statSync18(dir).isDirectory()) {
+  if (!existsSync38(dir) || !statSync19(dir).isDirectory()) {
     return [];
   }
   return readdirSync15(dir).filter((name) => name.endsWith(".yaml") && name !== "INDEX.yaml").map((name) => path41.join(dir, name)).sort();
 }
 function listCategorizedLessonFilesInDir(dir, category) {
-  if (!existsSync38(dir) || !statSync18(dir).isDirectory()) {
+  if (!existsSync38(dir) || !statSync19(dir).isDirectory()) {
     return [];
   }
   const categories = category === undefined ? getLessonCategories().sort() : [category];
   const files = [];
   for (const candidateCategory of categories) {
     const categoryDir = path41.join(dir, candidateCategory);
-    if (!existsSync38(categoryDir) || !statSync18(categoryDir).isDirectory())
+    if (!existsSync38(categoryDir) || !statSync19(categoryDir).isDirectory())
       continue;
     files.push(...readdirSync15(categoryDir).filter((name) => name.endsWith(".yaml")).map((name) => path41.join(categoryDir, name)).sort());
   }
@@ -40385,11 +40723,11 @@ function runLessonObsolete(argv) {
 }
 
 // src/maintenance.ts
-import { existsSync as existsSync40, readFileSync as readFileSync25, readdirSync as readdirSync17, statSync as statSync20, writeFileSync as writeFileSync7 } from "fs";
+import { existsSync as existsSync40, readFileSync as readFileSync25, readdirSync as readdirSync17, statSync as statSync21, writeFileSync as writeFileSync7 } from "fs";
 import path43 from "path";
 
 // src/cli-only-yaml-policy.ts
-import { existsSync as existsSync39, readFileSync as readFileSync24, readdirSync as readdirSync16, statSync as statSync19 } from "fs";
+import { existsSync as existsSync39, readFileSync as readFileSync24, readdirSync as readdirSync16, statSync as statSync20 } from "fs";
 import path42 from "path";
 var MAX_EXCERPT_LENGTH = 120;
 function excerptOf(text) {
@@ -40627,7 +40965,7 @@ function scanSourceForUnregisteredWriters(rootDir, relativeDir) {
 }
 function listTypeScriptSources(rootDir, relativeDir) {
   const absolute = path42.join(rootDir, relativeDir);
-  if (!existsSync39(absolute) || !statSync19(absolute).isDirectory())
+  if (!existsSync39(absolute) || !statSync20(absolute).isDirectory())
     return [];
   const files = [];
   for (const entry of readdirSync16(absolute, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -40688,7 +41026,7 @@ function runRoadmapSyncCheck(rootDir) {
 }
 function runSpecsDirectoryStructureCheck(rootDir) {
   const specsDir = path43.join(rootDir, STRICT_WORKFLOW_DIR16, "specs");
-  if (!existsSync40(specsDir) || !statSync20(specsDir).isDirectory())
+  if (!existsSync40(specsDir) || !statSync21(specsDir).isDirectory())
     return [];
   const findings = [];
   for (const entry of readdirSync17(specsDir, { withFileTypes: true })) {
@@ -40786,13 +41124,13 @@ var POLICY_TEXT_SURFACES = [
   { dir: "docs", extensions: [".md"] }
 ];
 function listRootDocuments(rootDir) {
-  if (!existsSync40(rootDir) || !statSync20(rootDir).isDirectory())
+  if (!existsSync40(rootDir) || !statSync21(rootDir).isDirectory())
     return [];
   return readdirSync17(rootDir, { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name.endsWith(".md")).map((entry) => entry.name).sort((a, b) => a.localeCompare(b));
 }
 function listFilesWithExtensions(rootDir, relativeDir, extensions) {
   const absolute = path43.join(rootDir, relativeDir);
-  if (!existsSync40(absolute) || !statSync20(absolute).isDirectory())
+  if (!existsSync40(absolute) || !statSync21(absolute).isDirectory())
     return [];
   const files = [];
   for (const entry of readdirSync17(absolute, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -40971,7 +41309,7 @@ function runMaintenance(rootDir, options = {}) {
 import {
   existsSync as existsSync46,
   readdirSync as readdirSync19,
-  statSync as statSync26,
+  statSync as statSync27,
   writeFileSync as writeFileSync9
 } from "fs";
 import path49 from "path";
@@ -40980,7 +41318,7 @@ import path49 from "path";
 import {
   existsSync as existsSync42,
   readFileSync as readFileSync27,
-  statSync as statSync22
+  statSync as statSync23
 } from "fs";
 import path45 from "path";
 
@@ -41768,7 +42106,7 @@ import {
   mkdirSync as mkdirSync7,
   readdirSync as readdirSync18,
   readFileSync as readFileSync26,
-  statSync as statSync21,
+  statSync as statSync22,
   writeFileSync as writeFileSync8
 } from "fs";
 import path44 from "path";
@@ -41778,7 +42116,7 @@ function toRepoRelativePath2(rootDir, absolutePath) {
   return toPosix3(path44.relative(rootDir, absolutePath));
 }
 function listFilesRecursive2(directoryPath) {
-  if (!existsSync41(directoryPath) || !statSync21(directoryPath).isDirectory()) {
+  if (!existsSync41(directoryPath) || !statSync22(directoryPath).isDirectory()) {
     return [];
   }
   const files = [];
@@ -41816,7 +42154,7 @@ function buildStrictMarkdownTargetPath(rootDir, repoRelativeTargetPath) {
 }
 function listLegacyChangeDirectories(rootDir) {
   const changesRoot = path44.join(rootDir, LEGACY_WORKFLOW_DIR2, "changes");
-  if (!existsSync41(changesRoot) || !statSync21(changesRoot).isDirectory()) {
+  if (!existsSync41(changesRoot) || !statSync22(changesRoot).isDirectory()) {
     return [];
   }
   const directories = [];
@@ -41827,7 +42165,7 @@ function listLegacyChangeDirectories(rootDir) {
     }
     if (entry.name === "archive") {
       const archiveRoot = path44.join(changesRoot, "archive");
-      if (!existsSync41(archiveRoot) || !statSync21(archiveRoot).isDirectory()) {
+      if (!existsSync41(archiveRoot) || !statSync22(archiveRoot).isDirectory()) {
         continue;
       }
       const archiveEntries = readdirSync18(archiveRoot, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
@@ -41884,7 +42222,7 @@ function convertLegacyChangeArtifacts(rootDir, result, handledLegacyFiles) {
     let changeId = fallbackChangeId;
     const legacyProposalPath = path45.join(changeDirectory.legacyDirectoryPath, "proposal.md");
     const repoRelativeProposalPath = `${changeDirectory.repoRelativeDirectory}/proposal.md`;
-    if (existsSync42(legacyProposalPath) && statSync22(legacyProposalPath).isFile()) {
+    if (existsSync42(legacyProposalPath) && statSync23(legacyProposalPath).isFile()) {
       handledLegacyFiles.add(repoRelativeProposalPath);
       try {
         const proposalArtifact = parseLegacyProposal(repoRelativeProposalPath, readFileSync27(legacyProposalPath, "utf8"), fallbackChangeId, changeDirectory.archived);
@@ -41928,7 +42266,7 @@ function convertLegacyChangeArtifacts(rootDir, result, handledLegacyFiles) {
     for (const artifactFile of changeArtifactFiles) {
       const legacyFilePath = path45.join(changeDirectory.legacyDirectoryPath, artifactFile.legacyName);
       const repoRelativeLegacyFilePath = `${changeDirectory.repoRelativeDirectory}/${artifactFile.legacyName}`;
-      if (!existsSync42(legacyFilePath) || !statSync22(legacyFilePath).isFile()) {
+      if (!existsSync42(legacyFilePath) || !statSync23(legacyFilePath).isFile()) {
         continue;
       }
       handledLegacyFiles.add(repoRelativeLegacyFilePath);
@@ -41948,7 +42286,7 @@ function convertLegacyChangeArtifacts(rootDir, result, handledLegacyFiles) {
       }
     }
     const legacyDeltaSpecsRoot = path45.join(changeDirectory.legacyDirectoryPath, "specs");
-    if (existsSync42(legacyDeltaSpecsRoot) && statSync22(legacyDeltaSpecsRoot).isDirectory()) {
+    if (existsSync42(legacyDeltaSpecsRoot) && statSync23(legacyDeltaSpecsRoot).isDirectory()) {
       const deltaSpecFiles = listFilesRecursive2(legacyDeltaSpecsRoot).map((absolutePath) => toRepoRelativePath2(rootDir, absolutePath)).filter((repoRelativePath) => path45.basename(repoRelativePath) !== "README.md").filter((repoRelativePath) => repoRelativePath.endsWith(".md")).sort((left, right) => left.localeCompare(right));
       for (const legacyDeltaSpecPath of deltaSpecFiles) {
         handledLegacyFiles.add(legacyDeltaSpecPath);
@@ -41975,7 +42313,7 @@ function convertLegacyChangeArtifacts(rootDir, result, handledLegacyFiles) {
 import {
   existsSync as existsSync43,
   readFileSync as readFileSync28,
-  statSync as statSync23
+  statSync as statSync24
 } from "fs";
 import path46 from "path";
 
@@ -42285,12 +42623,12 @@ var LEGACY_ROADMAP_DIR = `${LEGACY_WORKFLOW_DIR2}/roadmap`;
 var STRICT_ROADMAP_DIR = `${STRICT_WORKFLOW_DIR17}/roadmap`;
 function convertLegacyRoadmapArtifacts(rootDir, result, handledLegacyFiles) {
   const legacyRoadmapRoot = path46.join(rootDir, LEGACY_ROADMAP_DIR);
-  if (!existsSync43(legacyRoadmapRoot) || !statSync23(legacyRoadmapRoot).isDirectory()) {
+  if (!existsSync43(legacyRoadmapRoot) || !statSync24(legacyRoadmapRoot).isDirectory()) {
     return;
   }
   const legacyIndexPath = `${LEGACY_ROADMAP_DIR}/INDEX.md`;
   const legacyIndexAbsPath = path46.join(legacyRoadmapRoot, "INDEX.md");
-  if (existsSync43(legacyIndexAbsPath) && statSync23(legacyIndexAbsPath).isFile()) {
+  if (existsSync43(legacyIndexAbsPath) && statSync24(legacyIndexAbsPath).isFile()) {
     handledLegacyFiles.add(legacyIndexPath);
     try {
       const content = readFileSync28(legacyIndexAbsPath, "utf8");
@@ -42313,7 +42651,7 @@ function convertLegacyRoadmapArtifacts(rootDir, result, handledLegacyFiles) {
     }
   }
   const legacyMilestonesRoot = path46.join(legacyRoadmapRoot, "milestones");
-  if (!existsSync43(legacyMilestonesRoot) || !statSync23(legacyMilestonesRoot).isDirectory()) {
+  if (!existsSync43(legacyMilestonesRoot) || !statSync24(legacyMilestonesRoot).isDirectory()) {
     return;
   }
   const milestoneFiles = listFilesRecursive2(legacyMilestonesRoot).map((absolutePath) => toRepoRelativePath2(rootDir, absolutePath)).filter((repoRelativePath) => path46.basename(repoRelativePath) !== "README.md").filter((repoRelativePath) => repoRelativePath.endsWith(".md")).sort((left, right) => left.localeCompare(right));
@@ -42344,7 +42682,7 @@ function convertLegacyRoadmapArtifacts(rootDir, result, handledLegacyFiles) {
 function convertLegacySpecsIndex(rootDir, result, handledLegacyFiles) {
   const legacySpecsIndexPath = `${LEGACY_WORKFLOW_DIR2}/specs/INDEX.md`;
   const legacySpecsIndexAbsPath = path46.join(rootDir, LEGACY_WORKFLOW_DIR2, "specs", "INDEX.md");
-  if (!existsSync43(legacySpecsIndexAbsPath) || !statSync23(legacySpecsIndexAbsPath).isFile()) {
+  if (!existsSync43(legacySpecsIndexAbsPath) || !statSync24(legacySpecsIndexAbsPath).isFile()) {
     return;
   }
   handledLegacyFiles.add(legacySpecsIndexPath);
@@ -42383,7 +42721,7 @@ function convertLegacySpecsIndex(rootDir, result, handledLegacyFiles) {
 import {
   existsSync as existsSync44,
   readFileSync as readFileSync29,
-  statSync as statSync24
+  statSync as statSync25
 } from "fs";
 import path47 from "path";
 var SPEC_INDEX_SCHEMA_FILE2 = "templates/strict-spec-driven/schemas/spec-index.yaml";
@@ -42432,7 +42770,7 @@ function regenerateStrictSpecIndex(rootDir) {
 }
 function convertLegacySpecArtifacts(rootDir, result, handledLegacyFiles) {
   const legacySpecsRoot = path47.join(rootDir, LEGACY_WORKFLOW_DIR2, "specs");
-  if (!existsSync44(legacySpecsRoot) || !statSync24(legacySpecsRoot).isDirectory()) {
+  if (!existsSync44(legacySpecsRoot) || !statSync25(legacySpecsRoot).isDirectory()) {
     return false;
   }
   let convertedAny = false;
@@ -42510,7 +42848,7 @@ function sortMigrationResult(result) {
 import {
   existsSync as existsSync45,
   readFileSync as readFileSync30,
-  statSync as statSync25
+  statSync as statSync26
 } from "fs";
 import path48 from "path";
 var LEGACY_CONFIG_PATH = `${LEGACY_WORKFLOW_DIR2}/config.yaml`;
@@ -42545,7 +42883,7 @@ function normalizeLegacyConfigValue(value) {
 }
 function loadStrictConfigFromLegacy(rootDir, errors) {
   const legacyConfigAbsolutePath = path48.join(rootDir, LEGACY_CONFIG_PATH);
-  if (!existsSync45(legacyConfigAbsolutePath) || !statSync25(legacyConfigAbsolutePath).isFile()) {
+  if (!existsSync45(legacyConfigAbsolutePath) || !statSync26(legacyConfigAbsolutePath).isFile()) {
     errors.push(makeDiagnostic4("legacy_config_missing", "Bootstrap migration requires .spec-driven/config.yaml to exist before migrate can initialize strict workflow state.", LEGACY_CONFIG_PATH));
     return null;
   }
@@ -42594,12 +42932,12 @@ function migrateLegacyWorkflow(rootDir, options) {
     errors: [],
     manualFollowUp: []
   };
-  if (!existsSync46(legacyRootAbsolutePath) || !statSync26(legacyRootAbsolutePath).isDirectory()) {
+  if (!existsSync46(legacyRootAbsolutePath) || !statSync27(legacyRootAbsolutePath).isDirectory()) {
     result.errors.push(makeDiagnostic4("legacy_source_missing", "Bootstrap migration requires a .spec-driven/ directory at the repository root.", LEGACY_WORKFLOW_DIR2));
     return sortMigrationResult(result);
   }
   if (existsSync46(strictRootAbsolutePath)) {
-    const strictRootStat = statSync26(strictRootAbsolutePath);
+    const strictRootStat = statSync27(strictRootAbsolutePath);
     if (!strictRootStat.isDirectory()) {
       result.errors.push(makeDiagnostic4("strict_target_conflict", "Cannot migrate into .strict-spec-driven because a non-directory entry already exists at that path.", undefined, STRICT_WORKFLOW_DIR17));
       return sortMigrationResult(result);
@@ -42701,8 +43039,8 @@ function runMaintenanceCommand(argv) {
 
 // src/cli/cmd-mcp-install.ts
 import { execFileSync, execSync } from "child_process";
-import { existsSync as existsSync47, mkdirSync as mkdirSync8, readFileSync as readFileSync31, statSync as statSync27, writeFileSync as writeFileSync10 } from "fs";
-import os2 from "os";
+import { existsSync as existsSync47, mkdirSync as mkdirSync8, readFileSync as readFileSync31, statSync as statSync28, writeFileSync as writeFileSync10 } from "fs";
+import os3 from "os";
 import path50 from "path";
 import { fileURLToPath as fileURLToPath5 } from "url";
 var MCP_INSTALL_CLIENTS = ["claude-code", "codex", "opencode", "copilot", "json"];
@@ -42843,7 +43181,7 @@ function mergeCopilotConfig(existing, name, invocation) {
 }
 function userConfigHome() {
   const xdg = process.env.XDG_CONFIG_HOME;
-  return xdg && xdg.length > 0 ? xdg : path50.join(os2.homedir(), ".config");
+  return xdg && xdg.length > 0 ? xdg : path50.join(os3.homedir(), ".config");
 }
 function resolveFileClientTarget(client, scope, projectRoot, configPath) {
   if (client === "json") {
@@ -42949,7 +43287,7 @@ function runMcpInstall(argv, deps = DEFAULT_DEPS) {
     return 1;
   }
   const projectRoot = path50.resolve(parsed.value.projectRoot ?? process.cwd());
-  if (!existsSync47(projectRoot) || !statSync27(projectRoot).isDirectory()) {
+  if (!existsSync47(projectRoot) || !statSync28(projectRoot).isDirectory()) {
     writeError(`project root '${projectRoot}' is not a directory`);
     return 1;
   }
@@ -42972,12 +43310,12 @@ function runMcpInstall(argv, deps = DEFAULT_DEPS) {
 }
 
 // src/cli/cmd-operations.ts
-import { existsSync as existsSync52, readFileSync as readFileSync36, statSync as statSync32 } from "fs";
+import { existsSync as existsSync52, readFileSync as readFileSync36, statSync as statSync33 } from "fs";
 import { execSync as execSync2 } from "child_process";
 import path55 from "path";
 
 // src/skills.ts
-import { existsSync as existsSync50, readdirSync as readdirSync21, readFileSync as readFileSync34, statSync as statSync30 } from "node:fs";
+import { existsSync as existsSync50, readdirSync as readdirSync21, readFileSync as readFileSync34, statSync as statSync31 } from "node:fs";
 import path53 from "node:path";
 
 // src/skills/handoff.ts
@@ -43686,7 +44024,7 @@ function sortDiagnostics2(diagnostics) {
 }
 
 // src/skills/fs-checks.ts
-import { existsSync as existsSync48, lstatSync as lstatSync2, readFileSync as readFileSync32, readlinkSync as readlinkSync2, statSync as statSync28 } from "node:fs";
+import { existsSync as existsSync48, lstatSync as lstatSync2, readFileSync as readFileSync32, readlinkSync as readlinkSync2, statSync as statSync29 } from "node:fs";
 import path51 from "node:path";
 function validateRequiredSymlink(skillDir, skillName, entryName, expectedTarget, diagnostics) {
   const entryPath = path51.join(skillDir, entryName);
@@ -43707,7 +44045,7 @@ function validateRequiredSymlink(skillDir, skillName, entryName, expectedTarget,
     return;
   }
   const resolved = path51.resolve(skillDir, target);
-  if (!existsSync48(resolved) || !statSync28(resolved).isDirectory()) {
+  if (!existsSync48(resolved) || !statSync29(resolved).isDirectory()) {
     diagnostics.push(makeDiagnostic5(`skill.${entryName}_symlink.broken`, relativeSkillPath, `skill '${skillName}' ${entryName} symlink target does not resolve to a directory`));
   }
 }
@@ -43846,7 +44184,7 @@ function validateLegacyReferences(skillName, content, skillPath, diagnostics) {
 }
 
 // src/skills/package-names.ts
-import { existsSync as existsSync49, readdirSync as readdirSync20, readFileSync as readFileSync33, statSync as statSync29 } from "node:fs";
+import { existsSync as existsSync49, readdirSync as readdirSync20, readFileSync as readFileSync33, statSync as statSync30 } from "node:fs";
 import path52 from "node:path";
 var RETIRED_SKILLS_FILE = "retired-skills.json";
 var byName = (left, right) => left.localeCompare(right);
@@ -43944,7 +44282,7 @@ function validateStrictSkillPackaging(rootDir) {
   const diagnostics = [];
   const skillsRoot = path53.join(rootDir, "skills");
   const relativeSkillsRoot = "skills";
-  if (!existsSync50(skillsRoot) || !statSync30(skillsRoot).isDirectory()) {
+  if (!existsSync50(skillsRoot) || !statSync31(skillsRoot).isDirectory()) {
     diagnostics.push(makeDiagnostic5("skills.directory.missing", relativeSkillsRoot, "skills directory is missing"));
     return {
       valid: false,
@@ -44004,7 +44342,7 @@ function validateStrictSkillPackaging(rootDir) {
 }
 
 // src/cli/tech-status.ts
-import { existsSync as existsSync51, readFileSync as readFileSync35, statSync as statSync31 } from "fs";
+import { existsSync as existsSync51, readFileSync as readFileSync35, statSync as statSync32 } from "fs";
 import path54 from "path";
 var STRICT_TECH_DIR = path54.join(".strict-spec-driven", "tech");
 var EXCLUDED_TECH_BASENAMES2 = new Set(["INDEX.yaml"]);
@@ -44023,7 +44361,7 @@ function getTechStatus(rootDir) {
     strengthCounts: { MUST: 0, SHOULD: 0, MAY: 0 },
     standards: []
   };
-  if (!existsSync51(techDir) || !statSync31(techDir).isDirectory()) {
+  if (!existsSync51(techDir) || !statSync32(techDir).isDirectory()) {
     return empty;
   }
   const standards = [];
@@ -44087,7 +44425,7 @@ function runShip(argv) {
   const archiveRoot = getArchiveDir(rootDir);
   let resolvedArchiveName = null;
   const exactDir = path55.join(archiveRoot, target);
-  if (existsSync52(exactDir) && statSync32(exactDir).isDirectory()) {
+  if (existsSync52(exactDir) && statSync33(exactDir).isDirectory()) {
     resolvedArchiveName = target;
   } else {
     const bareMatches = findArchivedMatchesByBareName(rootDir, target);
@@ -44158,7 +44496,7 @@ function runTechStatus(argv) {
 }
 var ARCHIVE_DATE_PATTERN = /^(\d{4}-\d{2}-\d{2})-(.+)$/;
 function getDirectoryCreationTimeMs(directoryPath) {
-  const stats = statSync32(directoryPath);
+  const stats = statSync33(directoryPath);
   return stats.birthtimeMs > 0 ? stats.birthtimeMs : stats.ctimeMs;
 }
 function runCommitAndPush(argv) {
@@ -45333,7 +45671,7 @@ function runYamlSurfaceShow(argv) {
 }
 
 // src/bundled-asset-mutation.ts
-import { existsSync as existsSync54, mkdtempSync, readFileSync as readFileSync37, readdirSync as readdirSync23, rmSync as rmSync5, statSync as statSync33, writeFileSync as writeFileSync11 } from "fs";
+import { existsSync as existsSync54, mkdtempSync, readFileSync as readFileSync37, readdirSync as readdirSync23, rmSync as rmSync6, statSync as statSync34, writeFileSync as writeFileSync11 } from "fs";
 import { spawnSync as spawnSync2 } from "child_process";
 import { tmpdir } from "os";
 import path57 from "path";
@@ -46205,7 +46543,7 @@ function listEmbeddedAssetFiles(rootDir) {
     const walk = (directory) => {
       for (const entry of readdirSync23(directory).sort()) {
         const full = path57.join(directory, entry);
-        if (statSync33(full).isDirectory()) {
+        if (statSync34(full).isDirectory()) {
           walk(full);
           continue;
         }
@@ -46250,7 +46588,7 @@ function runInventoryChecker(rootDir, assetPath, candidate) {
   const candidatePath = path57.join(mkdtempSync(path57.join(tmpdir(), "strict-spec-inventory-")), "candidate.yaml");
   writeFileSync11(candidatePath, stringifyYamlDocument(candidate), "utf8");
   const completed = spawnSync2("bun", [checkerPath, rootDir, "--candidate", candidatePath], { encoding: "utf8" });
-  rmSync5(path57.dirname(candidatePath), { recursive: true, force: true });
+  rmSync6(path57.dirname(candidatePath), { recursive: true, force: true });
   if (completed.error || typeof completed.stdout !== "string" || completed.stdout.trim() === "") {
     return [issue("$.inventory.check", "the mutation inventory check could not be run, so the candidate inventory cannot be accepted", "inventory-check-unavailable", { artifactPath: assetPath })];
   }
@@ -47088,6 +47426,7 @@ var commands = createCliCommandTable({
   ready: (argv) => runReady(argv),
   next: (argv) => runNext(argv),
   "evidence-run": (argv) => runEvidenceRun(argv),
+  "evidence-status": (argv) => runEvidenceStatus(argv),
   "tech-status": (argv) => runTechStatus(argv),
   "spec-edit": (argv) => runSpecEdit(argv),
   "tech-edit": (argv) => runTechEdit(argv),

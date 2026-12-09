@@ -113,7 +113,8 @@ Subcommands available after `bun run build` (or via installed `node dist/strict-
 | `apply <name>` | Complete the next pending task in a change |
 | `verify <name>` | Validate a change's artifacts and, when it carries a task list, task completion |
 | `citation-status [--spec <id>]` | Report requirement citation coverage and dangling citations; never gates |
-| `evidence-run <name>` | Run the configured regression command and record CLI-executed evidence for a change |
+| `evidence-run <name> [--background]` | Run the configured regression command and record CLI-executed evidence for a change; `--background` returns at once |
+| `evidence-status <name>` | Report whether a change's evidence run is running, finished, or interrupted, with its outcome |
 | `archive <name>` | Merge delta specs and move change to archive |
 | `ship <name>` | Read archived change summary for git commit handoff |
 | `migrate` | Convert `.spec-driven/` bootstrap state to `.strict-spec-driven/` |
@@ -309,6 +310,14 @@ excludes `.strict-spec-driven/`, so marking tasks, recording lessons, and
 archiving keep evidence fresh, while any other edit after the run requires a
 rerun. A project that does not opt in sees no new diagnostic, and `ready` never
 checks evidence.
+
+A full suite can take minutes. `evidence-run <change-name> --background` starts
+the same run as a detached process and returns at once with its pid and log
+path; `evidence-status <change-name>` then reports `running`, `finished` with
+the recorded outcome, or `interrupted` when the process died. Only one run per
+change executes at a time: a second `evidence-run`, foreground or background,
+is refused while the first is alive. The MCP `evidence_run` tool always runs in
+the background, and `evidence_status` polls it.
 
 ## Optional Task List
 

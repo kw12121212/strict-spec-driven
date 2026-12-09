@@ -118,6 +118,13 @@ export const MCP_READ_ONLY_TOOL_INVENTORY: McpCapabilityInventory["tools"] = [
     mutates: false,
   },
   {
+    name: "evidence_status",
+    description: mcpToolDescription("evidence-status"),
+    safety: "read",
+    cliCommand: "evidence-status",
+    mutates: false,
+  },
+  {
     name: "roadmap_status",
     description: mcpToolDescription("roadmap-status"),
     safety: "read",

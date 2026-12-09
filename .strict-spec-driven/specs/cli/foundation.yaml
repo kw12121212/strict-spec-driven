@@ -3427,7 +3427,7 @@ requirements:
         - THEN: it exits non-zero naming the unknown spec id
   cli-evidence-run-records-regression-evidence:
     strength: MUST
-    statement: evidence-run <change-name> MUST run review_evidence.project_regression.command from the repository root through the platform shell, write its combined output to .strict-spec-driven/.runtime/evidence/<change-name>.log inside a self-ignoring .runtime directory, and record in .strict-spec-driven/changes/<change-name>/evidence.yaml the command, exit status, start and finish times, log path, whether the working tree changed while the command ran, and a fingerprint of the working tree computed after the command exits that excludes .strict-spec-driven/ and the generated ARCHITECTURE.md and DESIGN.md; an unreadable file MUST be fingerprinted as a marker rather than aborting the command; it MUST exit 0 only when the command exited 0 and the tree was unchanged during the run, and 1 otherwise while still recording the run, and MUST write nothing and exit non-zero for an unknown change, a missing command, or the scaffold placeholder command, naming the config-edit command that sets one. The command MUST also be exposed as the evidence_run MCP write tool.
+    statement: evidence-run <change-name> MUST run review_evidence.project_regression.command from the repository root through the platform shell, write its combined output to .strict-spec-driven/.runtime/evidence/<change-name>.log inside a self-ignoring .runtime directory, and record in .strict-spec-driven/changes/<change-name>/evidence.yaml the command, exit status, start and finish times, log path, whether the working tree changed while the command ran, and a fingerprint of the working tree computed after the command exits that excludes .strict-spec-driven/ and the generated ARCHITECTURE.md and DESIGN.md; an unreadable file MUST be fingerprinted as a marker rather than aborting the command; run in the foreground it MUST exit 0 only when the command exited 0 and the tree was unchanged during the run, and 1 otherwise while still recording the run; it MUST write nothing and exit non-zero for an unknown change, a missing command, or the scaffold placeholder command, naming the config-edit command that sets one, and for a change whose evidence run is already running. The command MUST also be exposed as the evidence_run MCP write tool.
     scenarios:
       passing-command-recorded:
         - GIVEN: an active change and a configured regression command that exits 0
@@ -3645,3 +3645,67 @@ requirements:
         - GIVEN: an active task-less change whose evidence.yaml is schema-invalid or records another change
         - WHEN: strict-spec-cli list runs
         - THEN: the change is listed with status 'invalid'
+  cli-evidence-run-starts-in-background:
+    strength: MUST
+    statement: evidence-run <change-name> --background MUST validate the change and the configured regression command, start the same run a foreground evidence-run performs as a detached process, and exit zero at once with JSON naming the change, the started process id, the log path, and the evidence-status command, without waiting for the regression command; the detached run MUST record evidence.yaml exactly as a foreground run does.
+    scenarios:
+      background-run-returns-before-the-suite-finishes:
+        - GIVEN: a change and a configured regression command that takes several seconds
+        - WHEN: strict-spec-cli evidence-run <change> --background runs
+        - THEN: it exits zero before the regression command finishes, reporting started true, a pid, the log path, and the evidence-status command
+      background-run-records-evidence:
+        - GIVEN: a background evidence run that was started for a change
+        - WHEN: its regression command finishes
+        - THEN: evidence.yaml records the command, exit status, and fingerprint as a foreground run would, and the run record is removed
+      background-run-validates-before-starting:
+        - GIVEN: a change whose project has no configured regression command
+        - WHEN: strict-spec-cli evidence-run <change> --background runs
+        - THEN: it exits non-zero naming the missing command and starts no process
+  cli-evidence-run-refuses-concurrent-runs:
+    strength: MUST
+    statement: While a run record for a change stands for a running process, evidence-run for that change, foreground or background, MUST exit non-zero with a message naming the running process, its start time, and the evidence-status command, and MUST start no regression command. A record stands for a running process when it records no error, was written since the host's last boot, and names a live pid on this host; a record written on another host MUST be refused naming that host and the record file to remove; every other record MUST be replaced by the new run. Run-record updates MUST be serialized across processes so two starters cannot both take the record.
+    scenarios:
+      second-run-is-refused:
+        - GIVEN: a background evidence run for a change is still running
+        - WHEN: strict-spec-cli evidence-run runs again for that change, with or without --background
+        - THEN: it exits non-zero naming evidence-status and the running process, and no second regression command starts
+      stale-record-is-replaced:
+        - GIVEN: a run record for a change names a process that is no longer running
+        - WHEN: strict-spec-cli evidence-run runs for that change
+        - THEN: the run proceeds and records evidence
+      record-from-before-the-last-boot-is-replaced:
+        - GIVEN: a run record whose boot time precedes the host's last boot names a pid now used by an unrelated process
+        - WHEN: strict-spec-cli evidence-run runs for that change
+        - THEN: the run proceeds and records evidence
+      record-from-another-host-is-refused:
+        - GIVEN: a run record written on another host
+        - WHEN: strict-spec-cli evidence-run runs for that change
+        - THEN: it exits non-zero naming that host and the run record file
+  cli-evidence-status-reports-run-state:
+    strength: MUST
+    statement: evidence-status <change-name> MUST report, without writing any file, the run state of the change as none when no run record and no evidence.yaml exist, running when a run record stands for a running process or was written on another host, interrupted when a run record exists that does not stand for a running process or is unreadable, including the error a background run recorded when it failed after starting, and finished when no run record exists and evidence.yaml does, together with the recorded outcome (passed, failed, or invalid), exit status, and finish time when evidence.yaml is readable.
+    scenarios:
+      status-tracks-a-background-run:
+        - GIVEN: a background evidence run was started for a change
+        - WHEN: strict-spec-cli evidence-status runs while it executes and again after it finishes
+        - THEN: the first report is running with the pid and log path and the second is finished with the recorded outcome
+      status-reports-an-interrupted-run:
+        - GIVEN: a run record names a process that is no longer running
+        - WHEN: strict-spec-cli evidence-status runs
+        - THEN: it reports interrupted, names the evidence-run command to rerun, and leaves the run record in place
+      failed-background-run-reports-its-error:
+        - GIVEN: a background evidence run that failed after starting, for example because the regression command was removed from the config
+        - WHEN: strict-spec-cli evidence-status runs
+        - THEN: it reports interrupted with the recorded error
+  cli-mcp-evidence-tools-do-not-block:
+    strength: MUST
+    statement: The MCP evidence_run tool MUST start a background evidence run and return its result without waiting for the regression command, a read-only evidence_status tool MUST delegate to evidence-status, and the MCP server MUST run delegated strict CLI commands asynchronously so a running command does not prevent it from answering read-only tool calls, while mutating tool calls for one project run one at a time.
+    scenarios:
+      mcp-evidence-run-returns-immediately:
+        - GIVEN: an MCP client calls evidence_run with confirm true for a change
+        - WHEN: the tool handler runs
+        - THEN: it delegates to evidence-run <change> --background and returns the started run's envelope
+      mcp-server-answers-while-a-command-runs:
+        - GIVEN: a delegated mutating strict CLI command is still running for one MCP tool call
+        - WHEN: a read-only MCP tool and a second mutating tool are called
+        - THEN: the read-only call is answered without waiting, and the second mutating call starts only after the first finishes
