@@ -319,7 +319,9 @@ durable checklist; a present task list is still schema-validated, and any
 pending task in it still blocks `verify` and `archive`. Its sections may be
 partial, and the `testing_gates` block is an optional legacy reference: the
 configured regression command, recorded by `evidence-run` where the project opts
-in, is the proof that tests ran.
+in, is the proof that tests ran. `list` reports a change without a task list
+from that record: `proposed` before any run, then `evidence passed` or
+`evidence failed` (the recorded run only; `verify` checks it is still current).
 
 ## Requirement Citations
 

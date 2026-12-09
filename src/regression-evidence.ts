@@ -321,6 +321,37 @@ export function runRegressionEvidence(rootDir: string, changeName: string): Evid
 }
 
 /** The blocking evidence diagnostics verify reports for one change; none unless the project opted in. */
+/**
+ * The change's evidence record when it parses and is schema-valid, otherwise undefined. It reads
+ * only the record: no fingerprint, no command, so listing code can afford it per change.
+ */
+export function readRecordedEvidence(rootDir: string, changeName: string): ChangeEvidenceArtifact | undefined {
+  const artifactPath = evidenceArtifactPath(changeName);
+  const absolutePath = path.join(rootDir, artifactPath);
+  if (!existsSync(absolutePath)) return undefined;
+  try {
+    const parsed = parseYamlDocument<unknown>(readFileSync(absolutePath, "utf8"), { source: artifactPath });
+    return validateArtifact(loadBundledSchemaByArtifactType("change_evidence"), parsed, artifactPath).diagnostics.length === 0
+      ? parsed as ChangeEvidenceArtifact
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The recorded outcome list reports for a change: passed only for a schema-valid record of this
+ * change whose run exited 0 on a tree that did not change during it, the same conditions verify
+ * applies before its freshness check. Freshness against the current tree stays verify's job.
+ */
+export function recordedEvidenceOutcome(rootDir: string, changeName: string): "absent" | "invalid" | "passed" | "failed" {
+  if (!existsSync(path.join(rootDir, evidenceArtifactPath(changeName)))) return "absent";
+  const evidence = readRecordedEvidence(rootDir, changeName);
+  if (!evidence || evidence.change !== changeName) return "invalid";
+  const recorded = evidence.project_regression;
+  return recorded.exit_status === 0 && recorded.tree_changed_during_run !== true ? "passed" : "failed";
+}
+
 export function collectRegressionEvidenceDiagnostics(rootDir: string, changeName: string): EvidenceDiagnostic[] {
   if (!requiresCliEvidence(rootDir)) return [];
   const artifactPath = evidenceArtifactPath(changeName);
@@ -338,15 +369,7 @@ export function collectRegressionEvidenceDiagnostics(rootDir: string, changeName
     }];
   }
 
-  let evidence: ChangeEvidenceArtifact | undefined;
-  try {
-    const parsed = parseYamlDocument<unknown>(readFileSync(absolutePath, "utf8"), { source: artifactPath });
-    if (validateArtifact(loadBundledSchemaByArtifactType("change_evidence"), parsed, artifactPath).diagnostics.length === 0) {
-      evidence = parsed as ChangeEvidenceArtifact;
-    }
-  } catch {
-    evidence = undefined;
-  }
+  const evidence = readRecordedEvidence(rootDir, changeName);
   if (!evidence) {
     return [{
       source: "regression_evidence_invalid",

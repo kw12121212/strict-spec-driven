@@ -33319,6 +33319,27 @@ function runRegressionEvidence(rootDir, changeName) {
     diagnostics
   };
 }
+function readRecordedEvidence(rootDir, changeName) {
+  const artifactPath = evidenceArtifactPath(changeName);
+  const absolutePath = path23.join(rootDir, artifactPath);
+  if (!existsSync22(absolutePath))
+    return;
+  try {
+    const parsed = parseYamlDocument(readFileSync18(absolutePath, "utf8"), { source: artifactPath });
+    return validateArtifact(loadBundledSchemaByArtifactType("change_evidence"), parsed, artifactPath).diagnostics.length === 0 ? parsed : undefined;
+  } catch {
+    return;
+  }
+}
+function recordedEvidenceOutcome(rootDir, changeName) {
+  if (!existsSync22(path23.join(rootDir, evidenceArtifactPath(changeName))))
+    return "absent";
+  const evidence = readRecordedEvidence(rootDir, changeName);
+  if (!evidence || evidence.change !== changeName)
+    return "invalid";
+  const recorded = evidence.project_regression;
+  return recorded.exit_status === 0 && recorded.tree_changed_during_run !== true ? "passed" : "failed";
+}
 function collectRegressionEvidenceDiagnostics(rootDir, changeName) {
   if (!requiresCliEvidence(rootDir))
     return [];
@@ -33335,15 +33356,7 @@ function collectRegressionEvidenceDiagnostics(rootDir, changeName) {
       actual: "no evidence.yaml"
     }];
   }
-  let evidence;
-  try {
-    const parsed = parseYamlDocument(readFileSync18(absolutePath, "utf8"), { source: artifactPath });
-    if (validateArtifact(loadBundledSchemaByArtifactType("change_evidence"), parsed, artifactPath).diagnostics.length === 0) {
-      evidence = parsed;
-    }
-  } catch {
-    evidence = undefined;
-  }
+  const evidence = readRecordedEvidence(rootDir, changeName);
   if (!evidence) {
     return [{
       source: "regression_evidence_invalid",
@@ -34869,7 +34882,16 @@ function readActiveChangeStatus(rootDir, changeName) {
       }
     }
     if (!existsSync25(tasksPath)) {
-      return "proposed";
+      switch (recordedEvidenceOutcome(rootDir, changeName)) {
+        case "absent":
+          return "proposed";
+        case "passed":
+          return "evidence passed";
+        case "failed":
+          return "evidence failed";
+        case "invalid":
+          return "invalid";
+      }
     }
     const tasksArtifact = parseYamlDocument(readFileSync21(tasksPath, "utf8"));
     let total = 0;
@@ -35693,8 +35715,14 @@ function checkDeterministicQuestionGateEvidence(rootDir, changeName) {
   }
   return diagnostics;
 }
-function suggestionsForDiagnostics(rootDir, changeName, diagnostics) {
+function suggestionsForDiagnostics(rootDir, changeName, diagnostics, cleanStep = "review") {
   const suggestions = [];
+  if (diagnostics.length === 0 && cleanStep === "apply") {
+    suggestions.push({
+      command: `/strict-spec-apply ${changeName}`,
+      reason: "Implement the change now that its proposal is ready; review follows once verify is clean."
+    });
+  }
   const openQuestionIds = readOpenQuestionIds(rootDir, changeName);
   for (const questionId of openQuestionIds) {
     suggestions.push({
@@ -35733,7 +35761,7 @@ function suggestionsForDiagnostics(rootDir, changeName, diagnostics) {
       reason: "Rerun strict verification after fixing reported artifact or workflow diagnostics."
     });
   }
-  if (diagnostics.length === 0) {
+  if (diagnostics.length === 0 && cleanStep === "review") {
     suggestions.push({
       command: `/strict-spec-review ${changeName}`,
       reason: "Perform skill-driven code review after the change verifies cleanly."
@@ -35790,7 +35818,7 @@ function checkProposalReadiness(rootDir, changeName) {
     const bKey = [b.source, b.artifactPath, b.fieldPath, b.message].join("|");
     return aKey.localeCompare(bKey);
   });
-  const suggestions = suggestionsForDiagnostics(rootDir, changeName, diagnostics);
+  const suggestions = suggestionsForDiagnostics(rootDir, changeName, diagnostics, "apply");
   if (hasMissingDeltaSpecDiagnostic) {
     suggestions.push({
       command: `strict-spec-cli generate ${changeName} delta-spec --target-spec <spec-id> ...`,

@@ -5,7 +5,7 @@ schema_file: ../../templates/strict-spec-driven/schemas/planned-change.yaml
 planned_change:
   id: report-task-less-change-progress
   milestone: lane-and-evidence-followups
-status: planned
+status: complete
 summary: Make ready, list, and the propose skill describe a change without a task list accurately.
 details: 'Confirmed by the operator on 2026-12-09 (post-milestone review items 2, 3, 5). Problem: ready on a ready change suggests ''/strict-spec-review <change>'' because suggestionsForDiagnostics in src/workflow-state.ts falls back to review whenever diagnostics are empty, so a change that has not been implemented yet is pointed at review; list (src/cli/changes.ts readActiveChangeStatus) reports ''proposed'' forever for a change without tasks.yaml; and skills/strict-spec-propose step 4 is headed ''Generate proposal.yaml, design.yaml, and questions.yaml'' although a light change needs only the proposal. Outcome: ready suggests ''/strict-spec-apply <change>'' instead of review (next keeps its review suggestion once verify is clean); list and modify report a task-less change as ''proposed'' with no evidence record, ''evidence passed'' when evidence.yaml records exit_status 0, and ''evidence failed'' otherwise, reading only the record and never fingerprinting; changes with a task list keep task-count statuses and open questions keep ''blocked''; the propose step heading names the proposal and the lane-required files. Non-goals: no change to verify, to next, or to the evidence record format. Tests cite the new or modified requirements.'
 depends_on: []

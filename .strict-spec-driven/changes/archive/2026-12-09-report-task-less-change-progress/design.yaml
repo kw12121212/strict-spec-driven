@@ -1,0 +1,23 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: report-task-less-change-progress
+approach:
+  - In checkProposalReadiness, drop the review suggestion suggestionsForDiagnostics adds for empty diagnostics and append '/strict-spec-apply <change>' with a reason naming implementation as the next step.
+  - 'In readActiveChangeStatus, when tasks.yaml is absent and no question is open, ask regression-evidence.ts recordedEvidenceOutcome, which reads the record through the same schema validation verify uses: absent maps to ''proposed'', a schema-valid record of this change that exited 0 on an unchanged tree to ''evidence passed'', any other valid record of this change to ''evidence failed'', and an unparsable, schema-invalid, or other-change record to ''invalid''.'
+decisions:
+  ready-points-at-implementation:
+    decision: A ready change is pointed at the apply skill, never at review.
+    rationale: ready is the proposal-handoff gate; implementation always follows it, and review is reached through next once verify is clean.
+  status-from-recorded-evidence:
+    decision: A task-less change's list status comes from the evidence record alone, without fingerprinting.
+    rationale: list scans every active change and must stay cheap and side-effect free; verify already judges freshness.
+  list-shares-verify-record-checks:
+    decision: list and verify read the evidence record through one schema-validating reader and agree on what counts as a passing run, except freshness.
+    rationale: A list status of 'evidence passed' for a run verify rejects as unstable or invalid would mislead the operator.
+alternatives:
+  - option: Fingerprint the tree in list to report stale evidence.
+    reason: A git invocation per active change makes list slow and duplicates verify's job.
+risks:
+  - '''evidence passed'' can be stale after later edits; verify still blocks archive in that case.'

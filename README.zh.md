@@ -254,7 +254,7 @@ strict-spec-cli evidence-run <change-name>
 
 ## 可选的任务列表
 
-`tasks.yaml` 是可选的。没有任务列表的变更同样可以通过 `verify`、`ready` 和 `archive`，对这样的变更运行 `apply` 会明确提示它没有任务列表。只有当工作跨多个会话、或需要一份持久的清单时，才用 `generate <change-name> tasks` 写任务列表；一旦存在，它仍会被按 schema 校验，其中任何未完成的任务仍会阻止 `verify` 和 `archive`。任务分组可以不齐全，`testing_gates` 只是可选的旧式引用：证明测试跑过的是配置好的回归命令——在启用的项目中由 `evidence-run` 记录。
+`tasks.yaml` 是可选的。没有任务列表的变更同样可以通过 `verify`、`ready` 和 `archive`，对这样的变更运行 `apply` 会明确提示它没有任务列表。只有当工作跨多个会话、或需要一份持久的清单时，才用 `generate <change-name> tasks` 写任务列表；一旦存在，它仍会被按 schema 校验，其中任何未完成的任务仍会阻止 `verify` 和 `archive`。任务分组可以不齐全，`testing_gates` 只是可选的旧式引用：证明测试跑过的是配置好的回归命令——在启用的项目中由 `evidence-run` 记录。`list` 依据这份记录显示没有任务列表的变更：尚未运行时为 `proposed`，之后为 `evidence passed` 或 `evidence failed`（只反映记录下的那次运行；它是否仍对应当前代码由 `verify` 判断）。
 
 ## 需求引用
 

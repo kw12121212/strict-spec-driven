@@ -3629,3 +3629,35 @@ requirements:
         - GIVEN: a design.yaml recording two risks that both contain 'fingerprint'
         - WHEN: generate design supplies --remove-risk 'fingerprint'
         - THEN: the command exits non-zero naming both recorded risks and leaves design.yaml unchanged
+  cli-ready-suggests-implementation-when-ready:
+    strength: MUST
+    statement: When the ready proposal-handoff command reports a change ready, its suggestions MUST name '/strict-spec-apply <change-name>' as the next step and MUST NOT suggest '/strict-spec-review <change-name>', because implementation follows proposal handoff; the next command's suggestions are unaffected.
+    scenarios:
+      ready-change-is-pointed-at-implementation:
+        - GIVEN: a change whose ready check reports no diagnostics
+        - WHEN: strict-spec-cli ready runs for that change
+        - THEN: the suggestions include '/strict-spec-apply <change-name>' and do not include '/strict-spec-review <change-name>'
+  cli-list-reports-task-less-change-progress:
+    strength: MUST
+    statement: The list command and the change listing of modify MUST report an active change that has no tasks.yaml and no open question as 'proposed' when it has no evidence.yaml; as 'evidence passed' when its evidence.yaml is schema-valid, names that change, records project_regression.exit_status 0, and does not record tree_changed_during_run true; as 'evidence failed' when a schema-valid record for that change records any other exit status or a tree that changed during the run; and as 'invalid' when the record is unparsable, schema-invalid, or names another change. It MUST read only the recorded evidence, without fingerprinting the working tree or running any command.
+    scenarios:
+      task-less-change-without-evidence-is-proposed:
+        - GIVEN: an active change with proposal.yaml, no tasks.yaml, no open question, and no evidence.yaml
+        - WHEN: strict-spec-cli list runs
+        - THEN: the change is listed with status 'proposed'
+      passing-evidence-is-reported:
+        - GIVEN: an active task-less change whose schema-valid evidence.yaml records exit_status 0 and no tree change during the run
+        - WHEN: strict-spec-cli list runs
+        - THEN: the change is listed with status 'evidence passed'
+      failing-evidence-is-reported:
+        - GIVEN: an active task-less change whose evidence.yaml records exit_status 1
+        - WHEN: strict-spec-cli list runs
+        - THEN: the change is listed with status 'evidence failed'
+      unstable-run-is-not-passing:
+        - GIVEN: an active task-less change whose evidence.yaml records exit_status 0 and tree_changed_during_run true
+        - WHEN: strict-spec-cli list runs
+        - THEN: the change is listed with status 'evidence failed'
+      unusable-record-is-invalid:
+        - GIVEN: an active task-less change whose evidence.yaml is schema-invalid or records another change
+        - WHEN: strict-spec-cli list runs
+        - THEN: the change is listed with status 'invalid'
