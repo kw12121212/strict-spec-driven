@@ -43,6 +43,7 @@ Each procedure below is owned by the skill named beside it, whose guidance is
 authoritative; follow it at the step that needs it, however the running harness
 loads it.
 
+- change-lane: owned by `strict-spec-propose`
 - requirement-interrogation: owned by `strict-spec-propose`
 - change-intake-gate: owned by `strict-spec-propose`
 - spec-artifact-routing: owned by `strict-spec-propose`
@@ -85,7 +86,10 @@ run `init` from this skill.
    route the investigation to `strict-spec-brainstorm`.
 
 4. **Propose or resume a narrow change** — `propose` a short kebab-case name,
-   usually `fix-…`; resume a populated change without regenerating it.
+   usually `fix-…`; resume a populated change without regenerating it. Choose
+   the lane through the delegated change-lane procedure: a fix restoring
+   behavior a spec already states, or a purely internal defect, is light; one
+   that corrects a requirement is full.
 
 5. **Plan the fix** — every artifact stays scoped to the bug.
    - The proposal states observed and expected behavior, the spec or contract
@@ -97,14 +101,14 @@ run `init` from this skill.
      anchored ahead of the production fix. Either way a technical-only fix
      still covers reproduction evidence, validation commands, `ready`/`verify`,
      and archive or archive-merge checks.
-   - The seeded requirement questions go through the delegated
+   - A full-lane fix's seeded requirement questions go through the delegated
      requirement-interrogation procedure; `open` empties only once
      reproduction, scope, expected behavior, and regression validation are
      clear.
    - Delta specs follow the delegated spec-artifact-routing and
      delta-artifact-authoring procedures, preferring `MODIFIED` when the bug
-     corrects an existing requirement; `specs/` stays empty only for a purely
-     internal defect.
+     corrects an existing requirement; `specs/` stays empty only for a light
+     fix.
 
 6. **Run the proposal checkpoint** — check every change artifact against the
    bug, its reproduction evidence, expected behavior, main specs, standards,

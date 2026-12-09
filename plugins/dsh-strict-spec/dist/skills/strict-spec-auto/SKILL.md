@@ -41,6 +41,7 @@ loaded however the running harness provides. Delegation moves where a procedure
 is stated, never whether it runs; a delegated procedure that cannot be followed
 stops the run exactly as an inline one would.
 
+- change-lane: owned by `strict-spec-propose`
 - requirement-interrogation: owned by `strict-spec-propose`
 - scene-first-routing: owned by `strict-spec-propose`
 - change-intake-gate: owned by `strict-spec-propose`
@@ -79,10 +80,12 @@ run `init` from this skill.
 
 2. **Interrogate the need** — confirm the change is scoped inside this
    repository with a concrete definition of done, or stop and suggest
-   `strict-spec-brainstorm`. Then follow the delegated
+   `strict-spec-brainstorm`. Decide the lane through the delegated
+   change-lane procedure; for a full-lane change follow the delegated
    requirement-interrogation procedure: the one checkpoint where the run stops,
    answered by the requester or replayed roadmap detail and never by repository
-   evidence. After it the run continues unattended through archive.
+   evidence. After it — or at once for a light change — the run continues
+   unattended through archive, returning here if a light change must upgrade.
 
 3. **Propose or resume the change** — scaffold a new change with `propose` and
    author it through the delegated scene-first-routing, change-intake-gate,

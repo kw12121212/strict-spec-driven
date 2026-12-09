@@ -57,7 +57,7 @@ export interface DedicatedView<B> {
 
 /** The proposal view body: identity, motivation, scope, and roadmap link. */
 export interface ProposalBody {
-  readonly change?: { readonly id?: string; readonly status?: string };
+  readonly change?: { readonly id?: string; readonly status?: string; readonly lane?: string };
   readonly what: readonly string[];
   readonly why: readonly string[];
   readonly in: readonly string[];
@@ -81,7 +81,7 @@ export function proposalView(data: unknown): DedicatedView<ProposalBody> {
   const body: ProposalBody = {
     change: change === undefined
       ? undefined
-      : { id: stringField(change, "id"), status: stringField(change, "status") },
+      : { id: stringField(change, "id"), status: stringField(change, "status"), lane: stringField(change, "lane") },
     what: stringEntries(soleValue(summary, "what")),
     why: stringEntries(soleValue(summary, "why")),
     in: stringEntries(soleValue(scope, "in")),

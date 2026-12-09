@@ -54,6 +54,23 @@ propose / brainstorm / bugfix / roadmap-recommend
 - Scope moves mid-flight go through `/strict-spec-modify`, never by editing
   artifacts directly.
 
+## Light and Full Lanes
+
+Every change is in one of two lanes, decided before it is authored by one
+question: does any main-spec requirement or scene change?
+
+- **Light** — no: a refactor, tooling, script, skill-guidance, or
+  standards-only change, or a fix restoring behavior a spec already states.
+  Record it with `generate <change-name> proposal --lane light`. It needs only
+  a proposal; `design.yaml` and `questions.yaml` are written only for a real
+  trade-off or open decision, and no requirement questions are seeded.
+- **Full** — yes, or unsure: the default whenever no lane is recorded. The
+  requirement questions are seeded and must be answered, and the change
+  carries a design.
+- A light change that gains a delta spec or delta scene is blocked by `ready`
+  and `verify` until `generate <change-name> proposal --lane full` upgrades it,
+  which seeds the requirement questions open for the requester to answer.
+
 ## How the Roadmap Connects to Changes
 
 1. `/strict-roadmap-plan` writes milestones and their planned changes.
@@ -80,7 +97,8 @@ error) is an answer, not a failure: report the blocker; never force it with
   exist before any production edit; code reading alone is not evidence.
 - **Minimal fix**: no adjacent refactor, rename, or cleanup rides along.
 - **Spec impact**: usually a `MODIFIED` requirement correcting the contract the
-  bug violated; a purely internal defect records that no spec changes.
+  bug violated (full lane); a fix restoring behavior a spec already states is
+  a light change.
 - **Evidence**: the targeted regression fails before and passes after, then the
   full regression passes.
 - **Lesson**: it must declare whether the gap that let the bug through deserves
@@ -91,8 +109,9 @@ goes to `/strict-spec-brainstorm` or `/strict-spec-propose`.
 
 ## Rules That Hold on Every Path
 
-- Ask the requester the requirement questions — especially what must not
-  change — and never answer them from repository evidence.
+- For a full-lane change, ask the requester the requirement questions —
+  especially what must not change — and never answer them from repository
+  evidence.
 - Write strict YAML only through the owning CLI command.
 - Archive only with a passing `verify`, direct review evidence, and a passing
   complete regression.

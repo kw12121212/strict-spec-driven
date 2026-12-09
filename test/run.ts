@@ -27,6 +27,7 @@ import { runOptionalTaskListSuite } from "./suites/optional-task-list.js";
 import { runAuthoringOverheadSuite } from "./suites/authoring-overhead.js";
 import { runSharedGuidanceSuite } from "./suites/shared-guidance.js";
 import { runMilestoneSelectorSuite } from "./suites/milestone-selector.js";
+import { runChangeLanesSuite } from "./suites/change-lanes.js";
 import { runMappingReferenceSweepSuite, runMappingRemovalSuite, runSpecTechAuthoringSuite } from "./suites/spec-tech-authoring.js";
 import { runYamlAuthoringProtocolSuite } from "./suites/yaml-authoring-protocol.js";
 import { runYamlOperationMatrixSuite } from "./suites/yaml-operation-matrix.js";
@@ -49,6 +50,7 @@ async function main(): Promise<void> {
   await runAuthoringOverheadSuite(context);
   await runSharedGuidanceSuite(context);
   await runMilestoneSelectorSuite(context);
+  await runChangeLanesSuite(context);
   await runOperationsSuite(context);
   await runArchitectureDocumentSuite(context);
   await runArchitectureAuthoringSuite(context);

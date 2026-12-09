@@ -201,6 +201,10 @@ export type DelegableObligation = {
 };
 
 export const DELEGABLE_OBLIGATIONS: Record<string, DelegableObligation> = {
+  "change-lane": {
+    element: "the decision between the light and full change lane",
+    anchor: "Change Lane",
+  },
   "requirement-interrogation": {
     element: "the requirement-interrogation guidance",
     anchor: "Requirement Interrogation",

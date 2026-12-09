@@ -1,0 +1,40 @@
+schema: strict-spec-driven/delta-scene/v1
+schema_version: 1
+artifact_type: delta_scene
+schema_file: templates/strict-spec-driven/schemas/delta-scene.yaml
+target_scene: roadmap-backed-change-reaches-archive
+operations:
+  ADDED:
+    exception_flows:
+      light-change-gains-requirement-impact:
+        trigger: A light-lane change gains a delta spec or a delta scene while it is authored or implemented.
+        steps:
+          upgrade-before-handoff:
+            action: Ready and verify refuse the change with a change_lane diagnostic naming the upgrade command; the agent upgrades it to the full lane, which seeds the canonical requirement questions open, and the operator answers them before implementation continues.
+            covered_by:
+              - spec_id: cli-foundation
+                requirement_id: cli-change-lanes-light-and-full
+              - spec_id: contracts-yaml-artifacts
+                requirement_id: proposal-skills-requirement-interrogation-pass
+  MODIFIED:
+    main_flow:
+      scaffold:
+        action: The agent asks the recommendation command to create the change container, which names it exactly after the recommended planned change id, and then authors its proposal through named CLI arguments, recording the light lane when the change alters no main-spec requirement or scene, and its design and questions, which a light change records only for a real trade-off or decision, adding a task list only when the work spans sessions, with the roadmap milestone and planned change recorded on the proposal.
+        covered_by:
+          - spec_id: cli-foundation
+            requirement_id: cli-propose-populates-artifacts-from-structured-input
+          - spec_id: cli-foundation
+            requirement_id: cli-propose-generation-uses-named-arguments
+          - spec_id: cli-foundation
+            requirement_id: cli-propose-roadmap-backed-guidance
+          - spec_id: roadmap-domain-behavior
+            requirement_id: roadmap-recommend-create-reserves-recommended-change
+          - spec_id: cli-foundation
+            requirement_id: cli-generate-proposal-infers-roadmap-link
+          - spec_id: cli-foundation
+            requirement_id: cli-roadmap-backed-guidance-creates-change-through-recommend
+          - spec_id: cli-foundation
+            requirement_id: cli-change-task-list-is-optional
+          - spec_id: cli-foundation
+            requirement_id: cli-change-lanes-light-and-full
+  REMOVED: {}

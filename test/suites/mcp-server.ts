@@ -657,7 +657,7 @@ export async function runMcpServerSuite(context: TestContext): Promise<void> {
     context.assert(
       roadmapPromptMessages?.[0]?.content.text.includes("strict-roadmap-recommend") === true
         && roadmapPromptMessages?.[0]?.content.text.includes("roadmap-recommend") === true
-        && roadmapPromptMessages?.[0]?.content.text.includes("generate proposal, design, questions, and delta-spec artifacts") === true,
+        && roadmapPromptMessages?.[0]?.content.text.includes("then design, questions, and delta-spec artifacts as the lane requires") === true,
       "MCP protocol prompts/get renders roadmap-backed propose guidance",
     );
     await transport.close();

@@ -189,9 +189,11 @@ Standalone planned-change files use a canonical, CLI-owned filename: `<milestone
 
 ## Requirement Interrogation
 
-Every path that starts from a human request — `/strict-spec-brainstorm`,
+Every full-lane path that starts from a human request — `/strict-spec-brainstorm`,
 `/strict-spec-propose`, `/strict-spec-bugfix`, `/strict-spec-auto` — interrogates
-the *need* before the change-intake gate interrogates the *solution*. It runs
+the *need* before the change-intake gate interrogates the *solution*; a
+light-lane change, which alters no main-spec requirement or scene, skips it
+until it is upgraded. It runs
 first because a well-scoped change built against a misread need is still the
 wrong change.
 
@@ -202,7 +204,10 @@ planned-change and milestone detail may answer them.
 
 The first `generate <change-name> questions ...` invocation seeds five canonical
 questions into `questions.yaml` as open entries, so a newly authored change is
-blocked until they are answered:
+blocked until they are answered. A change recorded in the light lane
+(`generate <change-name> proposal --lane light`, for work that changes no
+main-spec requirement or scene) is seeded with none until it is upgraded to
+the full lane; see WORKFLOW_GUIDE.md:
 
 | Question id | Asks | A sufficient answer contains |
 |---|---|---|

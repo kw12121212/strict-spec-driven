@@ -1,0 +1,18 @@
+schema: strict-spec-driven/change-evidence/v1
+schema_version: 1
+artifact_type: change_evidence
+schema_file: templates/strict-spec-driven/schemas/change-evidence.yaml
+change: split-changes-into-light-and-full-lanes
+project_regression:
+  command: bun scripts/coverage-gate.ts --threshold 78
+  exit_status: 0
+  started_at: '2026-12-09T04:42:03.787Z'
+  finished_at: '2026-12-09T04:51:09.254Z'
+  log_path: .strict-spec-driven/.runtime/evidence/split-changes-into-light-and-full-lanes.log
+  fingerprint:
+    method: git-worktree
+    digest: sha256:ef7cca491e1465de9f31faec8801275efcf67ee11a3722c49992bf6761aa336a
+    excludes:
+      - .strict-spec-driven/
+      - ARCHITECTURE.md
+      - DESIGN.md

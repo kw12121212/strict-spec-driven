@@ -46,6 +46,11 @@ export type GenerateChangeArtifactResult = {
   ready?: boolean;
   /** Task ids deleted by `--remove`; present only when a tasks invocation removed something. */
   removedTasks?: string[];
+  /**
+   * Further artifacts committed in the same mutation, such as the questions.yaml a light-to-full
+   * lane upgrade seeds; present only when one was written.
+   */
+  companionArtifacts?: Array<{ artifact: GeneratableArtifact; artifactPath: string; replaced: boolean }>;
   /** Artifact kind written, from the YAML mutation surface. */
   artifactKind?: string;
   /** Bundled schema key describing the written artifact; inspect it with `schema-show`. */
@@ -229,6 +234,7 @@ function buildProposalArtifact(changeName: string, input: GenerationInputRecord)
   const summary = asRecord(input.summary, "$.summary");
   const scope = asRecord(input.scope, "$.scope");
   const status = asOptionalString(input.status, "$.status") ?? "proposed";
+  const lane = asOptionalString(input.lane, "$.lane");
   const artifact: GenerationInputRecord = {
     schema: "strict-spec-driven/change-proposal/v1",
     schema_version: 1,
@@ -237,6 +243,7 @@ function buildProposalArtifact(changeName: string, input: GenerationInputRecord)
     change: {
       id: changeName,
       status,
+      ...(lane === undefined ? {} : { lane }),
     },
     summary: {
       what: asStringArray(summary.what, "$.summary.what", { minItems: 1 }),
@@ -748,12 +755,16 @@ function buildTarget(
 }
 
 
+/** A further artifact written in the same committed mutation as the one a call authors. */
+export type CompanionArtifactWrite = { artifact: "questions"; input: GenerationInputRecord };
+
 function writeGeneratedArtifact(
   rootDir: string,
   changeName: string,
   artifact: GeneratableArtifact,
   input: GenerationInputRecord,
   inputLabel: string,
+  companions: readonly CompanionArtifactWrite[] = [],
 ): GenerateChangeArtifactResult {
   // Authoring is the operation that brings a change into existence: whichever call runs first
   // reserves the container, and every path this call created is unwound if anything below rejects,
@@ -768,6 +779,7 @@ function writeGeneratedArtifact(
       artifact,
       input,
       inputLabel,
+      companions,
     );
   } catch (error) {
     unwindChangeContainer(reservation);
@@ -782,6 +794,7 @@ function writeGeneratedArtifactIntoContainer(
   artifact: GeneratableArtifact,
   input: GenerationInputRecord,
   inputLabel: string,
+  companions: readonly CompanionArtifactWrite[] = [],
 ): GenerateChangeArtifactResult {
   const target = buildTarget(rootDir, changeDir, changeName, artifact, input);
   const artifactPath = normalizeRepoRelativePath(rootDir, target.absolutePath);
@@ -817,28 +830,53 @@ function writeGeneratedArtifactIntoContainer(
     throw new Error(formatGenerationDiagnostics(artifact, inputLabel, preWriteDiagnostics, target.artifactType));
   }
 
+  const companionTargets = companions.map((companion) => {
+    const companionTarget = buildTarget(rootDir, changeDir, changeName, companion.artifact, companion.input);
+    const companionPath = normalizeRepoRelativePath(rootDir, companionTarget.absolutePath);
+    const companionDiagnostics = validateGeneratedArtifact(companionTarget.artifactType, companionTarget.artifact, companionPath);
+    if (companionDiagnostics.length > 0) {
+      throw new Error(formatGenerationDiagnostics(companion.artifact, inputLabel, companionDiagnostics, companionTarget.artifactType));
+    }
+    return {
+      artifact: companion.artifact,
+      target: companionTarget,
+      artifactPath: companionPath,
+      replaced: existsSync(companionTarget.absolutePath),
+    };
+  });
+
+  // Every artifact of one call is committed in a single mutation, so a companion write can never
+  // land without the write that required it, or the reverse.
+  const mutationFor = (
+    artifactName: GeneratableArtifact,
+    mutationTarget: GeneratedTarget,
+    isReplace: boolean,
+  ) => ({
+    artifactFamily: "strict-change" as const,
+    artifactId: `${changeName}/${artifactName}`,
+    schemaId: mutationTarget.artifactType,
+    familyRoot: changeDir,
+    absolutePath: mutationTarget.absolutePath,
+    operation: isReplace ? "update" as const : "create" as const,
+    candidate: mutationTarget.artifact,
+    validateCandidate: (candidate: unknown, context: { artifactPath: string }) => validateGeneratedArtifact(
+      mutationTarget.artifactType,
+      candidate,
+      context.artifactPath,
+    ).map((entry) => ({
+      code: entry.source,
+      fieldPath: entry.fieldPath,
+      message: entry.message,
+      expected: entry.expected,
+      actual: entry.actual,
+    })),
+  });
   const mutation = commitYamlMutation({
     rootDir,
-    mutations: [{
-      artifactFamily: "strict-change",
-      artifactId: `${changeName}/${artifact}`,
-      schemaId: target.artifactType,
-      familyRoot: changeDir,
-      absolutePath: target.absolutePath,
-      operation: replaced ? "update" : "create",
-      candidate: target.artifact,
-      validateCandidate: (candidate, context) => validateGeneratedArtifact(
-        target.artifactType,
-        candidate,
-        context.artifactPath,
-      ).map((entry) => ({
-        code: entry.source,
-        fieldPath: entry.fieldPath,
-        message: entry.message,
-        expected: entry.expected,
-        actual: entry.actual,
-      })),
-    }],
+    mutations: [
+      mutationFor(artifact, target, replaced),
+      ...companionTargets.map((companion) => mutationFor(companion.artifact, companion.target, companion.replaced)),
+    ],
   });
   if (!mutation.valid) {
     throw new Error([
@@ -851,6 +889,14 @@ function writeGeneratedArtifactIntoContainer(
   const diagnostics = validateGeneratedArtifact(target.artifactType, writtenArtifact, artifactPath);
   if (diagnostics.length > 0) {
     throw new Error(`written ${artifact} artifact is invalid: ${formatDiagnostics(diagnostics)}`);
+  }
+
+  for (const companion of companionTargets) {
+    const writtenCompanion = parseYamlDocument<unknown>(readFileSync(companion.target.absolutePath, "utf8"), { source: companion.artifactPath });
+    const companionDiagnostics = validateGeneratedArtifact(companion.target.artifactType, writtenCompanion, companion.artifactPath);
+    if (companionDiagnostics.length > 0) {
+      throw new Error(`written ${companion.artifact} artifact is invalid: ${formatDiagnostics(companionDiagnostics)}`);
+    }
   }
 
   const identifiers = resolveYamlArtifactIdentifiers(target.artifactType);
@@ -880,6 +926,15 @@ function writeGeneratedArtifactIntoContainer(
     replaced,
     valid: true,
     diagnostics: [],
+    ...(companionTargets.length === 0
+      ? {}
+      : {
+        companionArtifacts: companionTargets.map((companion) => ({
+          artifact: companion.artifact,
+          artifactPath: companion.artifactPath,
+          replaced: companion.replaced,
+        })),
+      }),
     ...identifiers,
   };
 }
@@ -889,6 +944,7 @@ export function generateChangeArtifactFromInput(
   changeName: string,
   artifact: GeneratableArtifact,
   input: GenerationInputRecord,
+  companions: readonly CompanionArtifactWrite[] = [],
 ): GenerateChangeArtifactResult {
-  return writeGeneratedArtifact(rootDir, changeName, artifact, input, "command input");
+  return writeGeneratedArtifact(rootDir, changeName, artifact, input, "command input", companions);
 }

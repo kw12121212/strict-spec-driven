@@ -45,6 +45,12 @@ json_schema:
             - proposed
             - active
             - complete
+        lane:
+          description: Optional change lane. light marks a change that alters no main-spec requirement or scene; absent means full.
+          type: string
+          enum:
+            - light
+            - full
     summary:
       type: object
       additionalProperties: false

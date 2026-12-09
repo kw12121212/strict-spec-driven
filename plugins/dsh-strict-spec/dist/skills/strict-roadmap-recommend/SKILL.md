@@ -26,6 +26,7 @@ ready: strict-spec-cli ready <change-name>
 
 Each owner's guidance is authoritative; follow it at the step that needs it.
 
+- change-lane: owned by `strict-spec-propose`
 - change-intake-gate: owned by `strict-spec-propose`
 - spec-artifact-routing: owned by `strict-spec-propose`
 - task-list-authoring: owned by `strict-spec-propose`
@@ -69,8 +70,9 @@ run `init` from this skill.
    the delegated change-intake-gate records a `questions.yaml.open` entry,
    worded in the `preferred_human_language` that check-workflow-state reports.
 
-4. **Populate the change** — proposal, design, and questions, then delta
-   artifacts and, for work spanning sessions, an optional task list through the
+4. **Populate the change** — the proposal with the lane the delegated
+   change-lane procedure decides, the design and questions that lane requires,
+   then delta artifacts and, for work spanning sessions, an optional task list through the
    delegated task-list-authoring, spec-artifact-routing, and
    delta-artifact-authoring procedures; link the
    proposal with `--milestone` and `--planned-change`. Summarize the milestone,

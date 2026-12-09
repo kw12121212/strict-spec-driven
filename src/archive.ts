@@ -9,6 +9,7 @@ import {
   writeFileSync,
 } from "fs";
 import path from "path";
+import { readChangeLane } from "./change-lane.js";
 import { syncRoadmap, type RoadmapSyncResult } from "./roadmap.js";
 import { ROADMAP_DIR } from "./roadmap/model.js";
 import {
@@ -731,8 +732,11 @@ export function archiveChange(rootDir: string, changeName: string): ArchiveResul
     throw new Error(formatVerificationFailure(verifyResult));
   }
 
-  // tasks.yaml is optional; verifyChange above already validated it when present.
-  const requiredArtifacts = ["proposal.yaml", "design.yaml", "questions.yaml"];
+  // tasks.yaml is optional, and so are design.yaml and questions.yaml for a light-lane change;
+  // verifyChange above already validated each one present.
+  const requiredArtifacts = readChangeLane(rootDir, changeName) === "light"
+    ? ["proposal.yaml"]
+    : ["proposal.yaml", "design.yaml", "questions.yaml"];
   for (const artifactName of requiredArtifacts) {
     const artifactPath = path.join(changeDir, artifactName);
     if (!existsSync(artifactPath)) {

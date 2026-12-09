@@ -1,0 +1,125 @@
+schema: strict-spec-driven/delta-spec/v1
+schema_version: 1
+artifact_type: delta_spec
+schema_file: templates/strict-spec-driven/schemas/delta-spec.yaml
+target_spec: cli-foundation
+operations:
+  ADDED:
+    cli-change-lanes-light-and-full:
+      strength: MUST
+      statement: 'The system MUST let a change record its lane as change.lane light or full on proposal.yaml through generate <change> proposal --lane, keep the recorded lane when the flag is absent, reject any other value, and treat a proposal without the field as full. A light-lane change MUST be one that alters no main-spec requirement or scene: verify and ready MUST report a blocking change_lane diagnostic for each delta spec under specs/ or delta scene under scenes/ a light change holds, naming the upgrade command strict-spec-cli generate <change> proposal --lane full. That upgrade MUST record lane full and, in the same committed write, append every canonical requirement question absent from questions.yaml as open while keeping each question already recorded. For a light change, design.yaml and questions.yaml MUST be optional for verify, ready, and archive and validated in full when present, ready MUST treat the lane as the explicit no-delta-spec decision, and archive MUST require only proposal.yaml.'
+      scenarios:
+        light-change-needs-only-a-proposal:
+          - GIVEN: a change whose proposal.yaml records lane light and which holds no design.yaml, questions.yaml, delta spec, or delta scene
+          - WHEN: ready, verify, and archive run for it
+          - THEN: ready and verify report no missing-artifact, missing-delta-spec, or requirement_intake diagnostic, and archive moves the change into the archive
+        light-change-with-requirement-impact-is-blocked:
+          - GIVEN: a light-lane change that holds a delta spec or a delta scene
+          - WHEN: ready or verify runs
+          - THEN: the command exits non-zero with a change_lane diagnostic naming the delta file and the command strict-spec-cli generate <change> proposal --lane full
+        upgrade-seeds-missing-requirement-questions:
+          - GIVEN: a light-lane change whose questions.yaml records one non-requirement question
+          - WHEN: generate <change> proposal --lane full runs
+          - THEN: proposal.yaml records lane full, questions.yaml keeps the recorded question and gains the five canonical requirement questions as open, and ready then reports their requirement_intake diagnostics
+        unrecorded-lane-keeps-full-gates:
+          - GIVEN: a change whose proposal.yaml records no lane
+          - WHEN: verify and ready run without design.yaml or questions.yaml
+          - THEN: both report the missing required artifacts exactly as before, and generate questions seeds the canonical requirement questions
+        invalid-lane-is-rejected:
+          - GIVEN: any change
+          - WHEN: generate <change> proposal --lane medium runs
+          - THEN: the command exits non-zero naming light and full as the accepted values and writes nothing
+  MODIFIED:
+    cli-verify-reads-active-change-artifacts:
+      strength: MUST
+      statement: The system MUST provide a verify subcommand that reads the planning artifacts proposal.yaml, design.yaml, and questions.yaml, tasks.yaml when the change carries one, and any delta spec files under specs/ from a named active strict change directory under .strict-spec-driven/changes/<name>/; for a change whose proposal records lane light, design.yaml and questions.yaml are read when present and are not required.
+      scenarios:
+        verify-locates-artifacts-for-an-existing-change:
+          - GIVEN: '''.strict-spec-driven/changes/<name>/'' exists with planning artifacts'
+          - WHEN: '''strict-spec-driven verify <name>'' is executed'
+          - THEN: the command reads and parses each planning artifact present in the change directory
+        verify-rejects-missing-change:
+          - GIVEN: '''.strict-spec-driven/changes/<name>/'' does not exist'
+          - WHEN: '''strict-spec-driven verify <name>'' is executed'
+          - THEN: the command exits non-zero with an error on stderr indicating the change was not found
+        verify-accepts-light-change-without-design-or-questions:
+          - GIVEN: a change whose proposal records lane light and which holds neither design.yaml nor questions.yaml
+          - WHEN: '''strict-spec-driven verify <name>'' is executed'
+          - THEN: the command reports no missing-artifact diagnostic for either file
+    cli-propose-seeds-requirement-questions:
+      strength: MUST
+      statement: Creating questions.yaml for a full-lane change, one whose proposal records lane full or no lane, MUST seed exactly five canonical open requirement questions carrying the language-neutral ids requirement-problem, requirement-outcome, requirement-trigger, requirement-non-goals, and requirement-interpretation, each with kind requirement and each carrying self-explanatory context that states why the question is asked, what a sufficient answer contains, a concrete worked example of one, and what the answer changes downstream; a seeded entry whose context is only a restatement of the question does not satisfy this requirement. Creating questions.yaml for a light-lane change MUST seed none of them. The seeded text is the canonical English baseline, and proposal-oriented skills restate it in the configured preferred_human_language when asking the requester.
+      scenarios:
+        propose-seeds-five-canonical-open-requirement-questions:
+          - GIVEN: a full-lane change with no questions.yaml
+          - WHEN: strict-spec-cli generate <name> questions first creates questions.yaml
+          - THEN: the created questions.yaml contains the five canonical requirement ids as open entries with kind requirement
+        seeded-questions-carry-self-explanatory-context:
+          - GIVEN: a full-lane change whose questions.yaml was seeded and is read by a requester unfamiliar with the strict workflow
+          - WHEN: the seeded requirement questions are inspected
+          - THEN: each entry's context states why the question is asked, what a sufficient answer contains, a worked example, and what the answer changes, rather than restating the question
+        seeded-questions-block-a-fresh-scaffold:
+          - GIVEN: a full-lane change whose seeded requirement questions are still open
+          - WHEN: strict-spec-driven ready <name> runs
+          - THEN: the command exits non-zero and reports the unanswered requirement questions rather than reporting the fresh scaffold as ready
+        light-change-seeds-no-requirement-questions:
+          - GIVEN: a change whose proposal records lane light and which has no questions.yaml
+          - WHEN: strict-spec-cli generate <name> questions records one open question
+          - THEN: the created questions.yaml holds only that question and no requirement-kind entry
+    cli-ready-requirement-intake-diagnostics:
+      strength: MUST
+      statement: The ready proposal-handoff command MUST emit requirement_intake diagnostics and exit non-zero while any canonical requirement question is absent from questions.yaml, still open, resolved with answered_by assumption, or resolved without an answered_by attribution, and each diagnostic MUST name the canonical requirement id, the artifact field path, what the unanswered question is asking for, and the command that resolves it. For a light-lane change, which is never seeded, a canonical id absent from questions.yaml MUST NOT be reported, while every canonical question it does record MUST be checked exactly as for a full-lane change.
+      scenarios:
+        ready-blocks-on-assumption-answered-requirements:
+          - GIVEN: a change whose canonical requirement questions are resolved but at least one carries answered_by assumption
+          - WHEN: strict-spec-driven ready <name> runs
+          - THEN: the command exits non-zero with a requirement_intake diagnostic naming the assumed requirement id and the resolving command
+        ready-blocks-on-unattributed-requirement-answer:
+          - GIVEN: a change whose canonical requirement question is resolved but carries no answered_by field
+          - WHEN: strict-spec-driven ready <name> runs
+          - THEN: the command exits non-zero with a requirement_intake diagnostic reporting the missing attribution
+        ready-blocks-on-missing-canonical-requirement-id:
+          - GIVEN: a full-lane change whose questions.yaml omits one of the five canonical requirement ids entirely
+          - WHEN: strict-spec-driven ready <name> runs
+          - THEN: the command exits non-zero with a requirement_intake diagnostic naming the missing canonical id and what it asks for
+        ready-proceeds-on-human-answered-requirements:
+          - GIVEN: a change whose five canonical requirement questions are all resolved with answered_by human or roadmap and whose other proposal readiness evidence is present
+          - WHEN: strict-spec-driven ready <name> runs
+          - THEN: the command exits zero without requirement_intake diagnostics
+        ready-skips-requirement-intake-for-light-change:
+          - GIVEN: a light-lane change whose questions.yaml holds no canonical requirement question
+          - WHEN: strict-spec-driven ready <name> runs
+          - THEN: the command reports no requirement_intake diagnostic
+        light-change-keeps-recorded-requirement-answers-honest:
+          - GIVEN: a change whose canonical requirement questions are all resolved with answered_by assumption and whose proposal is then recorded as lane light
+          - WHEN: strict-spec-driven ready <name> runs
+          - THEN: the command still exits non-zero with a requirement_intake diagnostic for each assumed answer
+    cli-requirement-questions-remain-enforceable-workflow-state:
+      strength: MUST
+      statement: The system MUST preserve the canonical requirement questions of a full-lane change as enforceable workflow state created through structured command input, so that removing placeholder change artifacts does not remove the requirement-interrogation gate and those questions remain unremovable and continue to block implementation handoff until they are answered; upgrading a light-lane change to full MUST create them, and recording light on a change that already holds them MUST NOT remove them.
+      scenarios:
+        requirement-questions-exist-after-structured-authoring:
+          - GIVEN: a full-lane change whose questions artifact has been authored through the supported command
+          - WHEN: the questions artifact is read
+          - THEN: the canonical requirement questions are present as open workflow state
+        downgrade-keeps-recorded-requirement-questions:
+          - GIVEN: a change holding open canonical requirement questions
+          - WHEN: generate <name> proposal --lane light runs
+          - THEN: questions.yaml is unchanged, no supported flag removes a requirement-kind question, and the open questions still block ready
+    cli-question-gate-readiness-validation:
+      strength: MUST
+      statement: The ready proposal-handoff command MUST emit deterministic proposal_readiness diagnostics when machine-checkable change-intake evidence is missing from existing proposal, design, question, or delta-spec artifacts, including empty included scope, empty out-of-scope scope, empty unchanged behavior, missing design decisions, or missing delta specs when neither an explicit no-delta-spec design decision nor a recorded light lane is present, while leaving semantic product judgment outside CLI validation.
+      scenarios:
+        readiness-rejects-missing-checklist-evidence:
+          - GIVEN: a strict change has valid YAML planning artifacts but missing deterministic change-intake evidence such as empty scope lists, no unchanged behavior, no design decisions, or no delta spec and no explicit no-delta-spec design decision
+          - WHEN: strict-spec-driven ready <change-name> runs
+          - THEN: the command exits non-zero and emits proposal_readiness diagnostics that point to the missing artifact field
+        readiness-allows-explicit-empty-spec-decision:
+          - GIVEN: a strict change has no open questions and records included scope, out-of-scope scope, unchanged behavior, at least one design decision whose stable id explicitly declares no delta spec is needed, and no delta spec files
+          - WHEN: strict-spec-driven ready <change-name> runs
+          - THEN: the command exits zero without a missing-delta-spec proposal_readiness diagnostic
+        readiness-allows-light-lane-without-delta-spec:
+          - GIVEN: a light-lane change with included scope, out-of-scope scope, unchanged behavior, no design.yaml, and no delta spec files
+          - WHEN: strict-spec-driven ready <change-name> runs
+          - THEN: the command exits zero without a missing-delta-spec proposal_readiness diagnostic
+  REMOVED: {}

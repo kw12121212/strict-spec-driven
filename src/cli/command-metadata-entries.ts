@@ -398,6 +398,13 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
         repeatSemantics: "Appends unique values in the order supplied.",
       },
       {
+        name: "--lane",
+        arity: "value",
+        valueLabel: "<light|full>",
+        description:
+          "Proposal artifact only: the change lane, kept when omitted and absent (meaning full) until first supplied. light marks a change that alters no main-spec requirement or scene: questions.yaml seeds no requirement questions and design.yaml and questions.yaml become optional, while a delta spec or delta scene blocks verify and ready. --lane full on a light change upgrades it, seeding every missing canonical requirement question open in the same write.",
+      },
+      {
         name: "--milestone",
         arity: "value",
         valueLabel: "<id>",
@@ -890,8 +897,8 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
     ],
     output: {
       format: "json",
-      keys: ["changeName", "artifact", "artifactPath", "replaced", "valid", "diagnostics", "ready"],
-      description: "A JSON result describing the write.",
+      keys: ["changeName", "artifact", "artifactPath", "replaced", "valid", "diagnostics", "ready", "companionArtifacts"],
+      description: "A JSON result describing the write. companionArtifacts lists further artifacts committed in the same write, such as the questions.yaml a light-to-full lane upgrade seeds, and is present only when one was written.",
     },
     exitCodes: [
       { code: 0, meaning: "The artifact was written." },
@@ -900,7 +907,7 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
     notes: [
       TASK_GROUP_GUIDANCE,
       "The change need not exist yet. The first successful generate call creates the change container and the artifact it authors in one atomic operation, and a rejected or failed call removes every path it created, so a failed first write leaves no change behind and a failed later write leaves the existing change untouched.",
-      "A target artifact that does not exist is created from typed defaults merged with the supplied named arguments; no placeholder file is ever written. Creating questions.yaml seeds the requirement-interrogation set open, which is workflow-required state rather than placeholder content.",
+      "A target artifact that does not exist is created from typed defaults merged with the supplied named arguments; no placeholder file is ever written. Creating questions.yaml seeds the requirement-interrogation set open, which is workflow-required state rather than placeholder content; a change whose proposal records lane light is created with none.",
       "valid reports write success; ready (tasks only) reports completeness. A ready: false result is a successful write, not a failure, and is resolved by adding the missing tasks rather than by rebuilding the list.",
       "Restating an existing (section, task id) is a field-level merge: it overwrites only the fields supplied, so status and command survive a text-only edit.",
       "Use the --flag=value form when a value begins with a dash, such as task text naming a CLI flag.",

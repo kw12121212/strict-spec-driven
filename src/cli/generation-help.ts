@@ -35,6 +35,7 @@ export const GENERATE_FLAG_ARTIFACTS: Record<string, readonly GenerateArtifact[]
   "--in": ["proposal"],
   "--out": ["proposal"],
   "--unchanged": ["proposal"],
+  "--lane": ["proposal"],
   "--milestone": ["proposal"],
   "--planned-change": ["proposal"],
   "--roadmap-milestone": ["proposal"],

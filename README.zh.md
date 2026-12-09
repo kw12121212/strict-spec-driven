@@ -177,16 +177,18 @@ Skills 是通过 `install.sh` 安装的 Agent Skills 包。在 Claude Code 中�
 
 ## 需求拷问
 
-每一条从人类请求开始的路径——`/strict-spec-brainstorm`、`/strict-spec-propose`、
+每一条从人类请求开始的完整档路径——`/strict-spec-brainstorm`、`/strict-spec-propose`、
 `/strict-spec-bugfix`、`/strict-spec-auto`——都会先拷问**需求**，再由变更接收问题门去拷问
-**方案**。它排在前面，是因为一个范围划得很干净、却建立在误读需求之上的变更，依然是错的变更。
+**方案**；不改动任何主规范需求或场景的轻量档变更在升级之前跳过这一步。它排在前面，是因为一个范围划得很干净、却建立在误读需求之上的变更，依然是错的变更。
 
 需求类答案**永远不从仓库证据中获取**。代码能说明系统做了什么，说明不了一个人想要什么。
 只有请求者自己的话（包括他在当前请求里已经说过的内容），或者回放的路线图 planned-change
 与里程碑详情，才能回答这些问题。
 
 第一次运行 `generate <change-name> questions ...` 时会把五条固定问题作为 open 条目写入
-`questions.yaml`，因此刚开始编写的变更会被阻断：
+`questions.yaml`，因此刚开始编写的变更会被阻断。记录为轻量档的变更
+（`generate <change-name> proposal --lane light`，用于不改动任何主规范需求或场景的工作）
+在升级到完整档之前不会被注入这些问题；详见 WORKFLOW_GUIDE.zh.md：
 
 | 问题 id | 问什么 | 怎样才算答完整 |
 |---|---|---|

@@ -40,6 +40,7 @@ Each procedure below is owned by the skill named beside it, whose guidance is
 authoritative; follow it at the step that needs it, however the running harness
 loads it.
 
+- change-lane: owned by `strict-spec-propose`
 - requirement-interrogation: owned by `strict-spec-propose`
 - scene-first-routing: owned by `strict-spec-propose`
 - change-intake-gate: owned by `strict-spec-propose`
@@ -71,9 +72,10 @@ run `init` from this skill.
    repository already answers.
 
 3. **Converge until decision-ready** — through discussion, settle:
-   - the problem, outcome, trigger, non-goals, and intended reading, asked with
-     the delegated requirement-interrogation procedure; only the requester can
-     answer them
+   - the lane, decided with the delegated change-lane procedure, and for a
+     full-lane change the problem, outcome, trigger, non-goals, and intended
+     reading, asked with the delegated requirement-interrogation procedure;
+     only the requester can answer them
    - the situation, asked with the delegated scene-first-routing procedure
      before any requirement is discussed
    - scope in and out, unchanged behavior, tradeoffs, and risks, with
@@ -83,14 +85,15 @@ run `init` from this skill.
    - what still needs a human answer before implementation
 
 4. **Confirm the proposal summary** — present the kebab-case change name (the
-   user's, if given), goal and scope, expected spec areas or the technical-only
+   user's, if given), the lane, goal and scope, expected spec areas or the technical-only
    rationale for none, settled decisions, and open questions. Scaffold nothing
    until the user explicitly confirms; on revisions, keep brainstorming and
    re-summarize.
 
 5. **Scaffold and populate** — after confirmation, `propose <change-name>`,
-   then generate the proposal, design, and questions from the confirmed
-   summary (`strict-spec-cli generate <change-name> <artifact> --help --json`); for work spanning
+   then generate the proposal with its lane, and the design and questions a
+   full-lane change requires or a light one has a trade-off or decision for,
+   from the confirmed summary (`strict-spec-cli generate <change-name> <artifact> --help --json`); for work spanning
    sessions, populate the optional `tasks.yaml` with the delegated
    task-list-authoring procedure; author the delta scene
    (after `scene-status`), delta specs, and delta tech with the delegated

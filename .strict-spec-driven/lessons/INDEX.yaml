@@ -55,6 +55,11 @@ categories:
       status: promoted
       occurrences: 2
       path: .strict-spec-driven/lessons/architecture/a-new-verify-gate-triggered-without-an-opt-in-bl-84881f.yaml
+    an-opt-in-relaxation-can-launder-state-recorded-b5c989:
+      title: An opt-in relaxation can launder state recorded under the stricter gate
+      status: active
+      occurrences: 1
+      path: .strict-spec-driven/lessons/architecture/an-opt-in-relaxation-can-launder-state-recorded-b5c989.yaml
   documentation:
     adding-cli-mutation-guidance-to-a-document-enrol-18d554:
       title: Adding CLI-mutation guidance to a document enrolls it in the mutation inventory

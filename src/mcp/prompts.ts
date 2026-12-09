@@ -58,7 +58,7 @@ export const MCP_PROMPT_DEFINITIONS: McpPromptDefinition[] = [
         `Roadmap proposal hint: ${roadmapItem}. Pass it unchanged as roadmap-recommend --milestone, which resolves it to one milestone or refuses it with the candidates listed, and treat the scripted recommendation as authoritative.`,
         args.summary ? `Requested change summary: ${args.summary}.` : "Derive proposal scope from the selected roadmap planned change when no extra summary is supplied.",
         "Read only the selected milestone and standalone planned-change context, scaffold exactly one recommended planned change, and link milestone and planned_change metadata in proposal.yaml.",
-        "Run check-workflow-state first, generate proposal, design, questions, and delta-spec artifacts with named arguments, then run ready and verify.",
+        "Run check-workflow-state first, generate the proposal with named arguments (--lane light when no main-spec requirement or scene changes), then design, questions, and delta-spec artifacts as the lane requires, then run ready and verify.",
         "Keep the workflow in proposal stage and do not auto-invoke strict-spec-auto.",
       ].join("\n");
     }
@@ -67,7 +67,7 @@ export const MCP_PROMPT_DEFINITIONS: McpPromptDefinition[] = [
         ? `Use strict-spec-propose to create a strict YAML proposal for ${args.change}.`
         : "Use strict-spec-propose to create a strict YAML proposal.",
       args.summary ? `Requested change summary: ${args.summary}.` : "Derive the change name and scope from the user request when none is supplied.",
-      "Run check-workflow-state first, generate proposal, design, questions, and delta-spec artifacts with named arguments, and keep open questions in questions.yaml.",
+      "Run check-workflow-state first, generate the proposal with named arguments (--lane light when no main-spec requirement or scene changes), then design, questions, and delta-spec artifacts as the lane requires, and keep open questions in questions.yaml.",
       "Run ready before implementation; do not treat proposal work as permission to change code.",
     ].join("\n");
   }),

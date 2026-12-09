@@ -1,6 +1,6 @@
 ---
 name: strict-spec-propose
-description: Propose a new strict change from a user request, standalone or scoped to a named roadmap milestone. Use to scaffold proposal.yaml, design.yaml, questions.yaml, an optional tasks.yaml, and optional delta artifacts under .strict-spec-driven/changes/<name>/, sourcing the planned change from roadmap-recommend when the request names a milestone and stopping at proposal validation either way.
+description: Propose a new strict change from a user request, standalone or scoped to a named roadmap milestone. Use to scaffold proposal.yaml, the design.yaml and questions.yaml its change lane requires, an optional tasks.yaml, and optional delta artifacts under .strict-spec-driven/changes/<name>/, sourcing the planned change from roadmap-recommend when the request names a milestone and stopping at proposal validation either way.
 metadata:
   skill_id: strict_spec_propose
   author: strict-spec-driven
@@ -37,18 +37,28 @@ language of user-facing text, and before this skill's first write of
 `strict-spec-cli yaml-authoring-protocol <artifact-kind>` for that kind and
 follow it.
 
+## Change Lane
+
+Decide the lane first: does any main-spec requirement or scene change? If not
+(refactor, tooling, script, skill guidance, standards, or a fix restoring
+specified behavior), record `generate <change-name> proposal --lane light`:
+only a proposal is needed, design and questions only for a real trade-off or
+decision, and skip the interrogation below; if so or unsure, leave it full. A
+light change gaining a delta spec or scene is blocked until
+`generate <change-name> proposal --lane full` seeds its requirement questions.
+
 ## Requirement Interrogation
 
 Interrogate the need before the intake gate interrogates the solution: a
 well-scoped change built against a misread need is still the wrong change.
 
-`propose` seeds five open requirement questions — `requirement-problem`,
-`requirement-outcome`, `requirement-trigger`, `requirement-non-goals`, and
-`requirement-interpretation` — that block a fresh change until answered. They
-are **never answered from repository evidence**: code shows what the system
-does, not what a person wants. Only the requester's own words or replayed
-roadmap planned-change and milestone detail answer them, and nothing the
-requester already said is asked again. Resolve each through
+A full-lane change's `questions.yaml` is created with five open requirement
+questions — `requirement-problem`, `requirement-outcome`, `requirement-trigger`,
+`requirement-non-goals`, and `requirement-interpretation` — that block a fresh
+change until answered. They are **never answered from repository evidence**:
+code shows what the system does, not what a person wants. Only the requester's
+own words or replayed roadmap planned-change and milestone detail answer them,
+and nothing the requester already said is asked again. Resolve each through
 `generate <change-name> questions` with the `--answered-by` source; leave the
 rest open for the skill that surfaces them.
 
@@ -110,8 +120,8 @@ satisfy artifact shape.
 
 - A delta spec exists only when a main-spec requirement changes — usually
   user-observable behavior. A purely technical change leaves `specs/` empty and
-  records the explicit empty-spec decision in `design.yaml` under an id
-  `ready` accepts (`no-delta-spec`; its diagnostic lists the others).
+  records the light lane (or, in a full lane, `no-delta-spec` in `design.yaml`;
+  the `ready` diagnostic lists the other accepted ids).
 - Every MUST requirement a delta spec ADDs or MODIFIES needs a test that cites
   it (token grammar: `citation-status --help`); plan that test, since `verify`
   blocks an uncited one in a project that configures citations.

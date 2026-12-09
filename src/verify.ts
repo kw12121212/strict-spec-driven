@@ -9,6 +9,7 @@ import {
 import { collectSceneCoverageDiagnostics } from "./scenes.js";
 import { collectCitationDiagnostics } from "./requirement-citations.js";
 import { collectRegressionEvidenceDiagnostics } from "./regression-evidence.js";
+import { checkChangeLane, readChangeLane } from "./change-lane.js";
 
 const STRICT_WORKFLOW_DIR = ".strict-spec-driven";
 const FORBIDDEN_SPEC_SUBDIRS = new Set([".strict-spec-driven", "changes", "archive"]);
@@ -1020,11 +1021,14 @@ export function verifyChange(
   // authoring command, which is the only way the artifact can come into existence.
   // The task list is optional: a change records one only for work that spans sessions, so its
   // absence is not a diagnostic, while a present task list is checked in full.
+  // A light-lane change alters no requirement, so its design and questions are recorded only for a
+  // real trade-off or decision and are optional, though still checked in full when present.
+  const fullLane = readChangeLane(rootDir, changeName) === "full";
   const artifactConfigs: [string, string, string, boolean][] = [
     ["change_proposal", "proposal.yaml", "proposal", true],
-    ["change_design", "design.yaml", "design", true],
+    ["change_design", "design.yaml", "design", fullLane],
     ["task_list", "tasks.yaml", "tasks", false],
-    ["question_list", "questions.yaml", "questions", true],
+    ["question_list", "questions.yaml", "questions", fullLane],
   ];
 
   for (const [artifactType, fileName, generateArtifactName, required] of artifactConfigs) {
@@ -1082,6 +1086,7 @@ export function verifyChange(
   allDiagnostics.push(...checkUnresolvableDeltaTargets(rootDir, changeDir));
 
   allDiagnostics.push(...checkExclusiveActiveTargets(rootDir, changeName));
+  allDiagnostics.push(...checkChangeLane(rootDir, changeName));
   allDiagnostics.push(...collectCitationDiagnostics(rootDir, changeName));
   allDiagnostics.push(...collectRegressionEvidenceDiagnostics(rootDir, changeName));
 

@@ -4429,7 +4429,7 @@ context.assert(
 );
 context.assert(
   readFileSync(path.join(ROOT, "skills", "strict-spec-propose", "SKILL.md"), "utf8").includes(
-    "Use to scaffold proposal.yaml, design.yaml, questions.yaml, an optional tasks.yaml, and optional delta artifacts",
+    "Use to scaffold proposal.yaml, the design.yaml and questions.yaml its change lane requires, an optional tasks.yaml, and optional delta artifacts",
   ),
   "the propose description still names the same artifacts after the actor was dropped",
 );
