@@ -1,0 +1,21 @@
+schema: strict-spec-driven/delta-spec/v1
+schema_version: 1
+artifact_type: delta_spec
+schema_file: templates/strict-spec-driven/schemas/delta-spec.yaml
+target_spec: cli-foundation
+operations:
+  ADDED:
+    cli-generate-removals-match-recorded-entries:
+      strength: MUST
+      statement: The generate proposal and generate design commands MUST match each substring removal flag only against the list entries recorded before the invocation and MUST append the invocation's new entries after applying the removals, so a single invocation can replace a recorded entry, including the sole required summary entry, with a new entry that contains the removal substring; a removal substring matching zero or several recorded entries MUST still fail naming the candidates and leave the artifact unchanged.
+      scenarios:
+        replacement-sharing-the-substring-succeeds:
+          - GIVEN: a proposal.yaml whose summary.what records exactly one entry containing the text 'measured 2203'
+          - WHEN: generate proposal supplies --remove-what 'measured 2203' and a new --what entry that also contains 'measured 2203'
+          - THEN: the command exits zero, the recorded entry is removed, and the new entry is the only summary.what entry containing that text
+        ambiguous-recorded-match-still-fails:
+          - GIVEN: a design.yaml recording two risks that both contain 'fingerprint'
+          - WHEN: generate design supplies --remove-risk 'fingerprint'
+          - THEN: the command exits non-zero naming both recorded risks and leaves design.yaml unchanged
+  MODIFIED: {}
+  REMOVED: {}

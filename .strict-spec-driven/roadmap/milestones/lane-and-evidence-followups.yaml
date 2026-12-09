@@ -1,0 +1,38 @@
+schema: strict-spec-driven/roadmap-milestone/v2
+schema_version: 2
+artifact_type: roadmap_milestone
+schema_file: ../schemas/roadmap-milestone.yaml
+milestone:
+  lane-and-evidence-followups:
+    title: Follow-ups from the contract-and-evidence-gates milestone
+order: 1100
+goal: 'Close the five small defects the contract-and-evidence-gates milestone surfaced: misleading next-step and status reporting for changes without a task list, a stale propose step heading, generate removals that match entries appended in the same call, and a main-spec requirement whose implementation was removed in August.'
+scope:
+  in:
+    - ready suggests implementing the change with strict-spec-apply instead of review once the proposal is ready, for every lane.
+    - list and modify report a task-less change's status from its recorded regression evidence.
+    - strict-spec-propose step 4 heading names proposal.yaml plus only the files the change lane requires.
+    - generate proposal and design, and roadmap-generate milestone, apply substring removals to recorded entries before appending the invocation's new entries.
+    - Remove the main-spec requirement cli-verify-detects-scaffold-placeholder-content, whose detection and seeding were removed by replace-change-scaffold-with-lazy-generation on 2026-08-05.
+  out:
+    - Making the MCP evidence_run tool asynchronous; discussed separately with the operator.
+    - Computing a working-tree fingerprint or running any command from list.
+done_criteria:
+  - ready on a ready change suggests /strict-spec-apply <change> and no longer suggests review.
+  - list reports evidence passed or evidence failed for a task-less change with an evidence record, and proposed without one.
+  - A single generate invocation can remove an old entry and append a new entry that contains the removal substring.
+  - The main specs no longer carry cli-verify-detects-scaffold-placeholder-content.
+  - validate-skills reports zero diagnostics and bun scripts/coverage-gate.ts --threshold 78 passes for the final state.
+intake_questions:
+  - id: status-without-tasks
+    question: What status should list report for a change with no task list?
+    context: tasks.yaml is optional now, so task counts cannot express progress for a change without one.
+    impact: Decides whether list output distinguishes a freshly proposed change from one with passing regression evidence.
+    recommendation: 'Derive it from the recorded regression evidence: no record keeps proposed, a passing record reports evidence passed, a failing record reports evidence failed; never run git or the regression command from list.'
+planned_changes: {}
+dependencies:
+  - Builds on the complete contract-and-evidence-gates milestone.
+risks: []
+status: proposed
+notes:
+  - 'Operator instruction on 2026-12-09: fix the small follow-ups first (items 2-6 of the post-milestone review), then discuss item 1 (MCP evidence_run blocking).'

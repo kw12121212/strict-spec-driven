@@ -30422,7 +30422,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-approach",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Design artifact only: drops the one approach entry containing this substring. These entries carry no ids, so the match must resolve to exactly one entry; zero or several exit non-zero and name the candidates.",
+        description: "Design artifact only: drops the one approach entry containing this substring. These entries carry no ids, so the match must resolve to exactly one entry; zero or several exit non-zero and name the candidates. It matches only entries recorded before this invocation; new entries are appended afterwards.",
         repeatable: true,
         repeatSemantics: "Each value removes one entry, applied in the order supplied."
       },
@@ -30438,7 +30438,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-alternative",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Design artifact only: drops the one alternative whose option text contains this substring, and must match exactly one.",
+        description: "Design artifact only: drops the one alternative whose option text contains this substring, and must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.",
         repeatable: true,
         repeatSemantics: "Each value removes one entry, applied in the order supplied."
       },
@@ -30446,7 +30446,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-risk",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Design artifact only: drops the one risk containing this substring, and must match exactly one.",
+        description: "Design artifact only: drops the one risk containing this substring, and must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.",
         repeatable: true,
         repeatSemantics: "Each value removes one entry, applied in the order supplied."
       },
@@ -30454,7 +30454,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-what",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Proposal artifact only: remove the one summary.what entry containing this substring; at least one must remain.",
+        description: "Proposal artifact only: remove the one summary.what entry containing this substring. It matches only entries recorded before this invocation and new entries are appended afterwards, so the sole entry may be replaced in the same call; the resulting summary.what must keep at least one entry.",
         repeatable: true,
         repeatSemantics: "Each value removes one unambiguous entry."
       },
@@ -30462,7 +30462,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-why",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Proposal artifact only: remove the one summary.why entry containing this substring; at least one must remain.",
+        description: "Proposal artifact only: remove the one summary.why entry containing this substring. It matches only entries recorded before this invocation and new entries are appended afterwards, so the sole entry may be replaced in the same call; the resulting summary.why must keep at least one entry.",
         repeatable: true,
         repeatSemantics: "Each value removes one unambiguous entry."
       },
@@ -30470,7 +30470,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-in",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Proposal artifact only: drops the one in-scope entry containing this substring, and must match exactly one.",
+        description: "Proposal artifact only: drops the one in-scope entry containing this substring, and must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.",
         repeatable: true,
         repeatSemantics: "Each value removes one entry, applied in the order supplied."
       },
@@ -30478,7 +30478,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-out",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Proposal artifact only: drops the one out-of-scope entry containing this substring, and must match exactly one.",
+        description: "Proposal artifact only: drops the one out-of-scope entry containing this substring, and must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.",
         repeatable: true,
         repeatSemantics: "Each value removes one entry, applied in the order supplied."
       },
@@ -30486,7 +30486,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-unchanged",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Proposal artifact only: drops the one unchanged-behavior entry containing this substring, and must match exactly one.",
+        description: "Proposal artifact only: drops the one unchanged-behavior entry containing this substring, and must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.",
         repeatable: true,
         repeatSemantics: "Each value removes one entry, applied in the order supplied."
       },
@@ -31942,7 +31942,7 @@ var COMMAND_METADATA_ENTRIES = {
       "  A supplied scalar field replaces the recorded value; no confirming flag is needed.",
       "  List fields always append unique values. No flag replaces a list, so editing one field can never discard unrelated recorded content.",
       "  Intake questions merge by id; restating an id replaces just that question, and naming one id twice in a single invocation with conflicting content is reported.",
-      "  Removing a recorded entry requires naming it: --remove-scope-in, --remove-scope-out, --remove-done, --remove-dependency, --remove-risk and --remove-note take a substring that must match exactly one entry, while --remove-intake-question and --remove-depends-on take an id matched exactly, so an id that is a prefix of another id still removes only itself.",
+      "  Removing a recorded entry requires naming it: --remove-scope-in, --remove-scope-out, --remove-done, --remove-dependency, --remove-risk and --remove-note take a substring that must match exactly one entry, while --remove-intake-question and --remove-depends-on take an id matched exactly, so an id that is a prefix of another id still removes only itself. Substring removals match only entries recorded before the invocation, and the invocation's new entries are appended afterwards, so a replacement may share the removal substring.",
       "  planned-change writes the artifact at its canonical filename <milestone-id>-<planned-change-id>.yaml under roadmap/planned-changes/ (the milestone prefix is not duplicated when the id already starts with it); callers never choose filenames."
     ].join(`
 `) + `
@@ -31984,12 +31984,12 @@ var COMMAND_METADATA_ENTRIES = {
       { name: "--remove-label", arity: "value", valueLabel: "<text>", description: "Removes the one label matching this value.", repeatable: true, repeatSemantics: "Each value removes one label." },
       { name: "--external-ref", arity: "value", valueLabel: '"label|target"', description: "Upserts an external reference by label.", repeatable: true, repeatSemantics: "Repeated values upsert distinct labels." },
       { name: "--remove-external-ref", arity: "value", valueLabel: "<label>", description: "Removes the external reference with this label.", repeatable: true, repeatSemantics: "Each value removes one reference." },
-      { name: "--remove-scope-in", arity: "value", valueLabel: "<substring>", description: "Drops the one in-scope entry containing this substring; must match exactly one.", repeatable: true, repeatSemantics: "Each value removes one entry." },
-      { name: "--remove-scope-out", arity: "value", valueLabel: "<substring>", description: "Drops the one out-of-scope entry containing this substring; must match exactly one.", repeatable: true, repeatSemantics: "Each value removes one entry." },
-      { name: "--remove-done", arity: "value", valueLabel: "<substring>", description: "Drops the one done criterion containing this substring; must match exactly one.", repeatable: true, repeatSemantics: "Each value removes one entry." },
-      { name: "--remove-dependency", arity: "value", valueLabel: "<substring>", description: "Drops the one dependency containing this substring; must match exactly one.", repeatable: true, repeatSemantics: "Each value removes one entry." },
-      { name: "--remove-risk", arity: "value", valueLabel: "<substring>", description: "Drops the one risk containing this substring; must match exactly one.", repeatable: true, repeatSemantics: "Each value removes one entry." },
-      { name: "--remove-note", arity: "value", valueLabel: "<substring>", description: "Drops the one note containing this substring; must match exactly one.", repeatable: true, repeatSemantics: "Each value removes one entry." },
+      { name: "--remove-scope-in", arity: "value", valueLabel: "<substring>", description: "Drops the one in-scope entry containing this substring; must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.", repeatable: true, repeatSemantics: "Each value removes one entry." },
+      { name: "--remove-scope-out", arity: "value", valueLabel: "<substring>", description: "Drops the one out-of-scope entry containing this substring; must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.", repeatable: true, repeatSemantics: "Each value removes one entry." },
+      { name: "--remove-done", arity: "value", valueLabel: "<substring>", description: "Drops the one done criterion containing this substring; must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.", repeatable: true, repeatSemantics: "Each value removes one entry." },
+      { name: "--remove-dependency", arity: "value", valueLabel: "<substring>", description: "Drops the one dependency containing this substring; must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.", repeatable: true, repeatSemantics: "Each value removes one entry." },
+      { name: "--remove-risk", arity: "value", valueLabel: "<substring>", description: "Drops the one risk containing this substring; must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.", repeatable: true, repeatSemantics: "Each value removes one entry." },
+      { name: "--remove-note", arity: "value", valueLabel: "<substring>", description: "Drops the one note containing this substring; must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.", repeatable: true, repeatSemantics: "Each value removes one entry." },
       { name: "--remove-intake-question", arity: "value", valueLabel: "<id>", description: "Drops the intake question with this id, leaving its siblings unchanged.", repeatable: true, repeatSemantics: "Each value removes one question." },
       { name: "--remove-depends-on", arity: "value", valueLabel: "<planned-change-id>", description: "Drops this planned-change dependency.", repeatable: true, repeatSemantics: "Each value removes one entry." }
     ],

@@ -23951,7 +23951,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-approach",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Design artifact only: drops the one approach entry containing this substring. These entries carry no ids, so the match must resolve to exactly one entry; zero or several exit non-zero and name the candidates.",
+        description: "Design artifact only: drops the one approach entry containing this substring. These entries carry no ids, so the match must resolve to exactly one entry; zero or several exit non-zero and name the candidates. It matches only entries recorded before this invocation; new entries are appended afterwards.",
         repeatable: true,
         repeatSemantics: "Each value removes one entry, applied in the order supplied."
       },
@@ -23967,7 +23967,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-alternative",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Design artifact only: drops the one alternative whose option text contains this substring, and must match exactly one.",
+        description: "Design artifact only: drops the one alternative whose option text contains this substring, and must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.",
         repeatable: true,
         repeatSemantics: "Each value removes one entry, applied in the order supplied."
       },
@@ -23975,7 +23975,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-risk",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Design artifact only: drops the one risk containing this substring, and must match exactly one.",
+        description: "Design artifact only: drops the one risk containing this substring, and must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.",
         repeatable: true,
         repeatSemantics: "Each value removes one entry, applied in the order supplied."
       },
@@ -23983,7 +23983,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-what",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Proposal artifact only: remove the one summary.what entry containing this substring; at least one must remain.",
+        description: "Proposal artifact only: remove the one summary.what entry containing this substring. It matches only entries recorded before this invocation and new entries are appended afterwards, so the sole entry may be replaced in the same call; the resulting summary.what must keep at least one entry.",
         repeatable: true,
         repeatSemantics: "Each value removes one unambiguous entry."
       },
@@ -23991,7 +23991,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-why",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Proposal artifact only: remove the one summary.why entry containing this substring; at least one must remain.",
+        description: "Proposal artifact only: remove the one summary.why entry containing this substring. It matches only entries recorded before this invocation and new entries are appended afterwards, so the sole entry may be replaced in the same call; the resulting summary.why must keep at least one entry.",
         repeatable: true,
         repeatSemantics: "Each value removes one unambiguous entry."
       },
@@ -23999,7 +23999,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-in",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Proposal artifact only: drops the one in-scope entry containing this substring, and must match exactly one.",
+        description: "Proposal artifact only: drops the one in-scope entry containing this substring, and must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.",
         repeatable: true,
         repeatSemantics: "Each value removes one entry, applied in the order supplied."
       },
@@ -24007,7 +24007,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-out",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Proposal artifact only: drops the one out-of-scope entry containing this substring, and must match exactly one.",
+        description: "Proposal artifact only: drops the one out-of-scope entry containing this substring, and must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.",
         repeatable: true,
         repeatSemantics: "Each value removes one entry, applied in the order supplied."
       },
@@ -24015,7 +24015,7 @@ var COMMAND_METADATA_ENTRIES = {
         name: "--remove-unchanged",
         arity: "value",
         valueLabel: "<substring>",
-        description: "Proposal artifact only: drops the one unchanged-behavior entry containing this substring, and must match exactly one.",
+        description: "Proposal artifact only: drops the one unchanged-behavior entry containing this substring, and must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.",
         repeatable: true,
         repeatSemantics: "Each value removes one entry, applied in the order supplied."
       },
@@ -25471,7 +25471,7 @@ var COMMAND_METADATA_ENTRIES = {
       "  A supplied scalar field replaces the recorded value; no confirming flag is needed.",
       "  List fields always append unique values. No flag replaces a list, so editing one field can never discard unrelated recorded content.",
       "  Intake questions merge by id; restating an id replaces just that question, and naming one id twice in a single invocation with conflicting content is reported.",
-      "  Removing a recorded entry requires naming it: --remove-scope-in, --remove-scope-out, --remove-done, --remove-dependency, --remove-risk and --remove-note take a substring that must match exactly one entry, while --remove-intake-question and --remove-depends-on take an id matched exactly, so an id that is a prefix of another id still removes only itself.",
+      "  Removing a recorded entry requires naming it: --remove-scope-in, --remove-scope-out, --remove-done, --remove-dependency, --remove-risk and --remove-note take a substring that must match exactly one entry, while --remove-intake-question and --remove-depends-on take an id matched exactly, so an id that is a prefix of another id still removes only itself. Substring removals match only entries recorded before the invocation, and the invocation's new entries are appended afterwards, so a replacement may share the removal substring.",
       "  planned-change writes the artifact at its canonical filename <milestone-id>-<planned-change-id>.yaml under roadmap/planned-changes/ (the milestone prefix is not duplicated when the id already starts with it); callers never choose filenames."
     ].join(`
 `) + `
@@ -25513,12 +25513,12 @@ var COMMAND_METADATA_ENTRIES = {
       { name: "--remove-label", arity: "value", valueLabel: "<text>", description: "Removes the one label matching this value.", repeatable: true, repeatSemantics: "Each value removes one label." },
       { name: "--external-ref", arity: "value", valueLabel: '"label|target"', description: "Upserts an external reference by label.", repeatable: true, repeatSemantics: "Repeated values upsert distinct labels." },
       { name: "--remove-external-ref", arity: "value", valueLabel: "<label>", description: "Removes the external reference with this label.", repeatable: true, repeatSemantics: "Each value removes one reference." },
-      { name: "--remove-scope-in", arity: "value", valueLabel: "<substring>", description: "Drops the one in-scope entry containing this substring; must match exactly one.", repeatable: true, repeatSemantics: "Each value removes one entry." },
-      { name: "--remove-scope-out", arity: "value", valueLabel: "<substring>", description: "Drops the one out-of-scope entry containing this substring; must match exactly one.", repeatable: true, repeatSemantics: "Each value removes one entry." },
-      { name: "--remove-done", arity: "value", valueLabel: "<substring>", description: "Drops the one done criterion containing this substring; must match exactly one.", repeatable: true, repeatSemantics: "Each value removes one entry." },
-      { name: "--remove-dependency", arity: "value", valueLabel: "<substring>", description: "Drops the one dependency containing this substring; must match exactly one.", repeatable: true, repeatSemantics: "Each value removes one entry." },
-      { name: "--remove-risk", arity: "value", valueLabel: "<substring>", description: "Drops the one risk containing this substring; must match exactly one.", repeatable: true, repeatSemantics: "Each value removes one entry." },
-      { name: "--remove-note", arity: "value", valueLabel: "<substring>", description: "Drops the one note containing this substring; must match exactly one.", repeatable: true, repeatSemantics: "Each value removes one entry." },
+      { name: "--remove-scope-in", arity: "value", valueLabel: "<substring>", description: "Drops the one in-scope entry containing this substring; must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.", repeatable: true, repeatSemantics: "Each value removes one entry." },
+      { name: "--remove-scope-out", arity: "value", valueLabel: "<substring>", description: "Drops the one out-of-scope entry containing this substring; must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.", repeatable: true, repeatSemantics: "Each value removes one entry." },
+      { name: "--remove-done", arity: "value", valueLabel: "<substring>", description: "Drops the one done criterion containing this substring; must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.", repeatable: true, repeatSemantics: "Each value removes one entry." },
+      { name: "--remove-dependency", arity: "value", valueLabel: "<substring>", description: "Drops the one dependency containing this substring; must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.", repeatable: true, repeatSemantics: "Each value removes one entry." },
+      { name: "--remove-risk", arity: "value", valueLabel: "<substring>", description: "Drops the one risk containing this substring; must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.", repeatable: true, repeatSemantics: "Each value removes one entry." },
+      { name: "--remove-note", arity: "value", valueLabel: "<substring>", description: "Drops the one note containing this substring; must match exactly one. It matches only entries recorded before this invocation; new entries are appended afterwards.", repeatable: true, repeatSemantics: "Each value removes one entry." },
       { name: "--remove-intake-question", arity: "value", valueLabel: "<id>", description: "Drops the intake question with this id, leaving its siblings unchanged.", repeatable: true, repeatSemantics: "Each value removes one question." },
       { name: "--remove-depends-on", arity: "value", valueLabel: "<planned-change-id>", description: "Drops this planned-change dependency.", repeatable: true, repeatSemantics: "Each value removes one entry." }
     ],
@@ -29216,6 +29216,13 @@ function removeOneBySubstring(entries, needle, flagName, describe) {
   }
   return entries.filter((entry) => entry !== matched[0]);
 }
+function removeThenAppend(recorded, flags, removeFlag, addFlag) {
+  let kept = uniqueStrings(recorded);
+  for (const needle of values(flags, removeFlag)) {
+    kept = removeOneBySubstring(kept, needle, removeFlag, (entry) => entry);
+  }
+  return uniqueStrings([...kept, ...values(flags, addFlag)]);
+}
 function removeKeyedItem(collection, id) {
   delete collection[id];
 }
@@ -29288,33 +29295,15 @@ function existingProposalInput(rootDir, changeName) {
 function buildProposalInput(rootDir, changeName, flags) {
   ensureAllowedFlags(flags, [...PROPOSAL_ARGUMENTS]);
   const existing = existingProposalInput(rootDir, changeName);
-  let what = uniqueStrings([...existing.what, ...values(flags, "what")]);
-  let why = uniqueStrings([...existing.why, ...values(flags, "why")]);
-  for (const needle of values(flags, "remove-what")) {
-    what = removeOneBySubstring(what, needle, "remove-what", (entry) => entry);
-  }
-  for (const needle of values(flags, "remove-why")) {
-    why = removeOneBySubstring(why, needle, "remove-why", (entry) => entry);
-  }
+  const what = removeThenAppend(existing.what, flags, "remove-what", "what");
+  const why = removeThenAppend(existing.why, flags, "remove-why", "why");
   if (what.length === 0)
     throw new Error("proposal summary requires at least one --what entry");
   if (why.length === 0)
     throw new Error("proposal summary requires at least one --why entry");
-  const removedIn = values(flags, "remove-in");
-  const removedOut = values(flags, "remove-out");
-  const removedUnchanged = values(flags, "remove-unchanged");
-  let scopeIn = uniqueStrings([...existing.in, ...values(flags, "in")]);
-  let scopeOut = uniqueStrings([...existing.out, ...values(flags, "out")]);
-  let unchanged = uniqueStrings([...existing.unchanged, ...values(flags, "unchanged")]);
-  for (const needle of removedIn) {
-    scopeIn = removeOneBySubstring(scopeIn, needle, "remove-in", (entry) => entry);
-  }
-  for (const needle of removedOut) {
-    scopeOut = removeOneBySubstring(scopeOut, needle, "remove-out", (entry) => entry);
-  }
-  for (const needle of removedUnchanged) {
-    unchanged = removeOneBySubstring(unchanged, needle, "remove-unchanged", (entry) => entry);
-  }
+  const scopeIn = removeThenAppend(existing.in, flags, "remove-in", "in");
+  const scopeOut = removeThenAppend(existing.out, flags, "remove-out", "out");
+  const unchanged = removeThenAppend(existing.unchanged, flags, "remove-unchanged", "unchanged");
   const input = {
     summary: { what, why },
     scope: {
@@ -29392,8 +29381,8 @@ function buildDesignInput(rootDir, changeName, flags) {
   ensureAllowedFlags(flags, [...DESIGN_ARGUMENTS]);
   const session = newWriteSession();
   const input = existingDesignInput(rootDir, changeName);
-  let approach = uniqueStrings([...Array.isArray(input.approach) ? input.approach : [], ...values(flags, "approach")]);
-  let risks = uniqueStrings([...Array.isArray(input.risks) ? input.risks : [], ...values(flags, "risk")]);
+  const approach = removeThenAppend(Array.isArray(input.approach) ? input.approach : [], flags, "remove-approach", "approach");
+  const risks = removeThenAppend(Array.isArray(input.risks) ? input.risks : [], flags, "remove-risk", "risk");
   const decisions = isRecord3(input.decisions) ? input.decisions : {};
   const decisionIds = values(flags, "decision");
   const decisionTexts = values(flags, "decision-text");
@@ -29412,6 +29401,9 @@ function buildDesignInput(rootDir, changeName, flags) {
   }
   input.decisions = decisions;
   let alternatives = Array.isArray(input.alternatives) ? input.alternatives : [];
+  for (const needle of values(flags, "remove-alternative")) {
+    alternatives = removeOneBySubstring(alternatives, needle, "remove-alternative", (entry) => typeof entry.option === "string" ? entry.option : "");
+  }
   const alternativeOptions = values(flags, "alternative");
   const reasons = values(flags, "reason");
   if (alternativeOptions.length !== reasons.length) {
@@ -29422,15 +29414,6 @@ function buildDesignInput(rootDir, changeName, flags) {
     if (!alternatives.some((alternative) => deepEqual(alternative, item))) {
       alternatives = [...alternatives, item];
     }
-  }
-  for (const needle of values(flags, "remove-approach")) {
-    approach = removeOneBySubstring(approach, needle, "remove-approach", (entry) => entry);
-  }
-  for (const needle of values(flags, "remove-risk")) {
-    risks = removeOneBySubstring(risks, needle, "remove-risk", (entry) => entry);
-  }
-  for (const needle of values(flags, "remove-alternative")) {
-    alternatives = removeOneBySubstring(alternatives, needle, "remove-alternative", (entry) => typeof entry.option === "string" ? entry.option : "");
   }
   input.approach = approach;
   input.risks = risks;
@@ -36271,7 +36254,7 @@ function appendUnique3(existing, additions) {
   return uniqueStrings2([...existing, ...additions]);
 }
 function mergeList(existing, additions, removals, flagName) {
-  let merged = appendUnique3(existing, additions);
+  let merged = uniqueStrings2(existing);
   for (const needle of removals) {
     const matched = merged.filter((entry) => entry.includes(needle));
     if (matched.length === 0) {
@@ -36282,7 +36265,7 @@ function mergeList(existing, additions, removals, flagName) {
     }
     merged = merged.filter((entry) => entry !== matched[0]);
   }
-  return merged;
+  return appendUnique3(merged, additions);
 }
 function mergeIdList(existing, additions, removals, flagName) {
   let merged = appendUnique3(existing, additions);

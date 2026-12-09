@@ -246,6 +246,18 @@ function removeOneBySubstring<T>(
   return entries.filter((entry) => entry !== matched[0]);
 }
 
+/**
+ * Applies each substring removal to the recorded entries, then appends the invocation's new unique
+ * entries. Removals never see the new entries, so a replacement may share the removal substring.
+ */
+function removeThenAppend(recorded: string[], flags: FlagMap, removeFlag: string, addFlag: string): string[] {
+  let kept = uniqueStrings(recorded);
+  for (const needle of values(flags, removeFlag)) {
+    kept = removeOneBySubstring(kept, needle, removeFlag, (entry) => entry);
+  }
+  return uniqueStrings([...kept, ...values(flags, addFlag)]);
+}
+
 /** Removes a keyed item by id, reporting a no-op rather than failing when it is already absent. */
 function removeKeyedItem(collection: GenerationInputRecord, id: string): void {
   delete collection[id];
@@ -361,32 +373,15 @@ function buildProposalInput(rootDir: string, changeName: string, flags: FlagMap)
   ensureAllowedFlags(flags, [...PROPOSAL_ARGUMENTS]);
 
   const existing = existingProposalInput(rootDir, changeName);
-  let what = uniqueStrings([...existing.what, ...values(flags, "what")]);
-  let why = uniqueStrings([...existing.why, ...values(flags, "why")]);
-  for (const needle of values(flags, "remove-what")) {
-    what = removeOneBySubstring(what, needle, "remove-what", (entry) => entry);
-  }
-  for (const needle of values(flags, "remove-why")) {
-    why = removeOneBySubstring(why, needle, "remove-why", (entry) => entry);
-  }
+  // Removals match the recorded entries only and new entries are appended afterwards, so one call
+  // can replace an entry with reworded text that still contains the removal substring.
+  const what = removeThenAppend(existing.what, flags, "remove-what", "what");
+  const why = removeThenAppend(existing.why, flags, "remove-why", "why");
   if (what.length === 0) throw new Error("proposal summary requires at least one --what entry");
   if (why.length === 0) throw new Error("proposal summary requires at least one --why entry");
-  const removedIn = values(flags, "remove-in");
-  const removedOut = values(flags, "remove-out");
-  const removedUnchanged = values(flags, "remove-unchanged");
-
-  let scopeIn = uniqueStrings([...existing.in, ...values(flags, "in")]);
-  let scopeOut = uniqueStrings([...existing.out, ...values(flags, "out")]);
-  let unchanged = uniqueStrings([...existing.unchanged, ...values(flags, "unchanged")]);
-  for (const needle of removedIn) {
-    scopeIn = removeOneBySubstring(scopeIn, needle, "remove-in", (entry) => entry);
-  }
-  for (const needle of removedOut) {
-    scopeOut = removeOneBySubstring(scopeOut, needle, "remove-out", (entry) => entry);
-  }
-  for (const needle of removedUnchanged) {
-    unchanged = removeOneBySubstring(unchanged, needle, "remove-unchanged", (entry) => entry);
-  }
+  const scopeIn = removeThenAppend(existing.in, flags, "remove-in", "in");
+  const scopeOut = removeThenAppend(existing.out, flags, "remove-out", "out");
+  const unchanged = removeThenAppend(existing.unchanged, flags, "remove-unchanged", "unchanged");
 
   const input: GenerationInputRecord = {
     summary: { what, why },
@@ -501,8 +496,8 @@ function buildDesignInput(rootDir: string, changeName: string, flags: FlagMap): 
   const session = newWriteSession();
 
   const input = existingDesignInput(rootDir, changeName);
-  let approach = uniqueStrings([...(Array.isArray(input.approach) ? input.approach as string[] : []), ...values(flags, "approach")]);
-  let risks = uniqueStrings([...(Array.isArray(input.risks) ? input.risks as string[] : []), ...values(flags, "risk")]);
+  const approach = removeThenAppend(Array.isArray(input.approach) ? input.approach as string[] : [], flags, "remove-approach", "approach");
+  const risks = removeThenAppend(Array.isArray(input.risks) ? input.risks as string[] : [], flags, "remove-risk", "risk");
 
   const decisions = isRecord(input.decisions) ? input.decisions : {};
   const decisionIds = values(flags, "decision");
@@ -523,6 +518,14 @@ function buildDesignInput(rootDir: string, changeName: string, flags: FlagMap): 
   input.decisions = decisions;
 
   let alternatives = Array.isArray(input.alternatives) ? input.alternatives as GenerationInputRecord[] : [];
+  for (const needle of values(flags, "remove-alternative")) {
+    alternatives = removeOneBySubstring(
+      alternatives,
+      needle,
+      "remove-alternative",
+      (entry) => typeof entry.option === "string" ? entry.option : "",
+    );
+  }
   const alternativeOptions = values(flags, "alternative");
   const reasons = values(flags, "reason");
   if (alternativeOptions.length !== reasons.length) {
@@ -533,21 +536,6 @@ function buildDesignInput(rootDir: string, changeName: string, flags: FlagMap): 
     if (!alternatives.some((alternative) => deepEqual(alternative, item))) {
       alternatives = [...alternatives, item];
     }
-  }
-
-  for (const needle of values(flags, "remove-approach")) {
-    approach = removeOneBySubstring(approach, needle, "remove-approach", (entry) => entry);
-  }
-  for (const needle of values(flags, "remove-risk")) {
-    risks = removeOneBySubstring(risks, needle, "remove-risk", (entry) => entry);
-  }
-  for (const needle of values(flags, "remove-alternative")) {
-    alternatives = removeOneBySubstring(
-      alternatives,
-      needle,
-      "remove-alternative",
-      (entry) => typeof entry.option === "string" ? entry.option : "",
-    );
   }
 
   input.approach = approach;

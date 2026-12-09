@@ -308,16 +308,24 @@ requirements:
         - THEN: the command exits zero, completes the move, and reports non-blocking warnings naming the stale change proposal roadmap linkage and the order-inverting dependency without modifying any artifact under the changes directory
   roadmap-milestone-entries-are-individually-removable:
     strength: MUST
-    statement: 'The system MUST let a single recorded roadmap entry be removed by naming it: roadmap-generate milestone MUST accept removal flags targeting one scope entry, done criterion, dependency, risk, note, or intake question, and roadmap-generate planned-change MUST accept a removal flag targeting one depends_on entry. Each removal MUST leave every sibling entry unchanged, MUST be reported, and MUST succeed as a reported no-op when the named entry is already absent.'
+    statement: 'The system MUST let a single recorded roadmap entry be removed by naming it: roadmap-generate milestone MUST accept removal flags targeting one scope entry, done criterion, dependency, risk, note, or intake question, and roadmap-generate planned-change MUST accept a removal flag targeting one depends_on entry. Each removal MUST leave every sibling entry unchanged. A substring removal of a scope entry, done criterion, dependency, risk, or note MUST match only the entries recorded before the invocation, with the invocation''s new entries appended afterwards, and MUST exit non-zero naming the flag when it matches no recorded entry or several. An intake-question removal naming an id the milestone does not record MUST succeed without changing the milestone.'
     scenarios:
       removing-one-risk-leaves-siblings:
         - GIVEN: a strict roadmap milestone records several risks
         - WHEN: roadmap-generate milestone supplies a removal flag naming exactly one risk
         - THEN: only that risk is removed, the remaining risks are preserved in order, the roadmap index is synchronized, and the command exits zero
-      removing-an-absent-entry-is-a-no-op:
-        - GIVEN: a strict roadmap milestone does not record a given note
-        - WHEN: roadmap-generate milestone supplies a removal flag naming that note
-        - THEN: the command exits zero, reports the removal as a no-op, and leaves the milestone unchanged
+      replacement-sharing-the-substring-succeeds:
+        - GIVEN: a strict roadmap milestone records one risk containing 'slow suite'
+        - WHEN: roadmap-generate milestone supplies --remove-risk 'slow suite' and a new --risk containing 'slow suite'
+        - THEN: the original risk is removed, the new risk is recorded, and the command exits zero
+      substring-removal-matching-nothing-fails:
+        - GIVEN: a strict roadmap milestone does not record a note containing a given substring
+        - WHEN: roadmap-generate milestone supplies --remove-note with that substring
+        - THEN: the command exits non-zero naming the flag and leaves the milestone unchanged
+      absent-intake-question-removal-is-a-no-op:
+        - GIVEN: a strict roadmap milestone does not record an intake question with a given id
+        - WHEN: roadmap-generate milestone supplies --remove-intake-question with that id
+        - THEN: the command exits zero and leaves the recorded intake questions unchanged
   roadmap-complete-cli-mutation-coverage:
     strength: MUST
     statement: The system MUST expose every lifecycle-permitted roadmap milestone, standalone planned-change, and roadmap-index creation, scalar update, additive collection update, exact named removal, reorder, move, pause, resume, reopen, canonical rename, reconciliation, and archive operation through structured roadmap CLI arguments; MUST commit each primary artifact together with affected indexes and references atomically; MUST preserve completed historical work through archive rather than physical deletion; and MUST reject invalid or lifecycle-forbidden mutations deterministically without partial writes.
