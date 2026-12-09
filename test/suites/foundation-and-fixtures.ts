@@ -1989,8 +1989,9 @@ try {
   const nonFlagGenerate = cli(["generate", changeName, "proposal", "proposal.json"], { cwd: generateTempDir });
   context.assert(nonFlagGenerate.status !== 0, "generate rejects positional JSON input");
   context.assert(
-    nonFlagGenerate.stderr.includes("Usage:") && !nonFlagGenerate.stderr.includes("<input-json>"),
-    "generate positional input failure prints named-argument usage only",
+    nonFlagGenerate.stderr.includes("Valid invocation: strict-spec-cli generate <change-name> proposal --what")
+      && !nonFlagGenerate.stderr.includes("<input-json>"),
+    "generate positional input failure prints a named-argument invocation only",
     `stderr: ${nonFlagGenerate.stderr.trim()}`,
   );
   context.assert(!existsSync(proposalPath), "generate positional input creates no artifact");

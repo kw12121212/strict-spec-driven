@@ -1,0 +1,30 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: reduce-cli-authoring-overhead
+  status: proposed
+summary:
+  what:
+    - Let generate <change-name> <artifact> --help [--json] return only that artifact's flags, usage, examples, notes, required schema fields, and artifact surface, keeping generate --help as the full listing, and make roadmap-generate milestone|planned-change --help [--json] answer with selector-scoped help instead of failing with missing value for --help.
+    - Mark each yaml-authoring-protocol step required or on-demand, with schema resolution and example inspection on demand when command help leaves a shape question open, and make every generate and roadmap-generate usage error name the offending argument and carry one valid invocation plus the scoped help command.
+    - Make bundled-asset edits (schema-edit, template-edit, sample-edit, fixture-edit) preserve comments, blank lines, and scalar styles, accept asset keys in the forms their help and template-list print, and then reword the init scaffold's two task rules deferred by make-change-task-list-optional.
+  why:
+    - Every artifact write starts by reading 37846 bytes of generate help, the protocol presents two optional lookups as mandatory, and a usage error states what is wrong without what is right, so agents spend most authoring turns on discovery; template-edit additionally destroys the scaffold's user-facing guidance comments on any edit.
+scope:
+  in:
+    - Artifact-scoped generate help, selector-scoped roadmap-generate help, and their before/after byte sizes.
+    - Required and on-demand protocol step marking in the protocol command output and the AGENTS.md protocol paragraph.
+    - Usage errors with a valid invocation for generate and roadmap-generate.
+    - Comment-preserving bundled-asset edits through the yaml package, listed asset key forms, and the scaffold task-rule rewording.
+  out:
+    - Changing which arguments generate or roadmap-generate accept, or the artifacts they write.
+    - Moving shared skill guidance into check-workflow-state, which report-shared-guidance-from-workflow-state owns.
+unchanged_behavior:
+  - generate --help and generate --help --json still list every generate flag, and every accepted argument stays documented.
+  - Every write still validates the complete candidate and commits through the atomic YAML mutation boundary, and workflow-state writes keep their current serialization.
+  - The protocol keeps its seven steps, their order, and the stop-rather-than-edit boundary.
+roadmap:
+  milestone: contract-and-evidence-gates
+  planned_change: reduce-cli-authoring-overhead

@@ -83,7 +83,7 @@ run `init` from this skill.
      recorded by addressing the task by id through `generate <change-name>
      tasks` rather than by running `apply` again, and a task that must run
      before existing pending work is placed with its `--before`/`--after`
-     anchors rather than appended (`strict-spec-cli generate --help --json`).
+     anchors rather than appended (`strict-spec-cli generate <change-name> tasks --help --json`).
    - `apply` mutates `tasks.yaml`; read the file, never `apply`, for status.
 
 5. **Reconcile the delta artifacts with what was built** — the delta specs and

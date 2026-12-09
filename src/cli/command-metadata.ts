@@ -226,7 +226,18 @@ function formatDefinitionList(rows: Array<[string, string]>, indent = "  "): str
 }
 
 export function formatCommandHelp(commandName: string): string {
-  const metadata = getCommandMetadata(commandName);
+  return formatHelpFromMetadata(getCommandMetadata(commandName));
+}
+
+export type HelpScope = {
+  /** List only the artifact surface entries writing one of these artifact types. */
+  artifactTypes?: readonly string[];
+  /** Extra lines printed after the notes and before the --json footer. */
+  trailingLines?: readonly string[];
+};
+
+/** Text help for any metadata, including a slice of one command scoped to an artifact or selector. */
+export function formatHelpFromMetadata(metadata: CliCommandMetadata, scope: HelpScope = {}): string {
   const lines: string[] = [metadata.usage.replace(/\n$/, ""), "", metadata.summary];
 
   if (metadata.arguments.length > 0) {
@@ -261,7 +272,8 @@ export function formatCommandHelp(commandName: string): string {
   lines.push("", "Exit codes:");
   lines.push(...formatDefinitionList(metadata.exitCodes.map((exit) => [String(exit.code), exit.meaning])));
 
-  const artifactSurface = getCommandArtifactSurface(commandName);
+  const artifactSurface = getCommandArtifactSurface(metadata.name).filter((entry) =>
+    scope.artifactTypes === undefined || entry.artifactTypes.some((type) => scope.artifactTypes!.includes(type)));
   if (artifactSurface.length > 0) {
     const cache = getArtifactCacheContext();
     lines.push("", "Artifacts written:");
@@ -284,6 +296,8 @@ export function formatCommandHelp(commandName: string): string {
       lines.push(`  ${note}`);
     }
   }
+
+  if (scope.trailingLines && scope.trailingLines.length > 0) lines.push("", ...scope.trailingLines);
 
   lines.push("", "Add --json to this help request for machine-readable help.");
   return lines.join("\n") + "\n";

@@ -24,6 +24,7 @@ import { runSopsSuite } from "./suites/sops.js";
 import { runRequirementCitationSuite } from "./suites/requirement-citations.js";
 import { runRegressionEvidenceSuite } from "./suites/regression-evidence.js";
 import { runOptionalTaskListSuite } from "./suites/optional-task-list.js";
+import { runAuthoringOverheadSuite } from "./suites/authoring-overhead.js";
 import { runMappingReferenceSweepSuite, runMappingRemovalSuite, runSpecTechAuthoringSuite } from "./suites/spec-tech-authoring.js";
 import { runYamlAuthoringProtocolSuite } from "./suites/yaml-authoring-protocol.js";
 import { runYamlOperationMatrixSuite } from "./suites/yaml-operation-matrix.js";
@@ -43,6 +44,7 @@ async function main(): Promise<void> {
   await runRequirementCitationSuite(context);
   await runRegressionEvidenceSuite(context);
   await runOptionalTaskListSuite(context);
+  await runAuthoringOverheadSuite(context);
   await runOperationsSuite(context);
   await runArchitectureDocumentSuite(context);
   await runArchitectureAuthoringSuite(context);

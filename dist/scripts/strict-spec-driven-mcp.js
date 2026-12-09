@@ -21411,8 +21411,8 @@ rules:
     - Implement only what is in scope in proposal.yaml — if scope needs to expand, use strict-spec-modify first, never expand silently
     - When a requirement or task is ambiguous, ask the user before proceeding — do not assume or guess
     - Delta specs must reflect what was actually built, not the original plan
-    - Mark tasks done immediately upon completion — never batch at the end
-    - Every change must include test tasks (validation + unit tests at minimum)
+    - When a change carries a task list, mark each task done immediately upon completion — never batch at the end
+    - Prove every change with the complete project regression command; a task list is optional and written only for work that spans sessions
   code:
     - Read existing code before modifying it
     - Implement only what the current task requires — no speculative features
@@ -30161,7 +30161,6 @@ function getBundledDir2(...segments) {
   return path4.join(thisDir, "..", "templates", ...segments);
 }
 var BUNDLED_SCAFFOLD_DIR = getBundledDir2("strict-spec-driven", "scaffold");
-
 // src/propose-generation.ts
 var TASK_SECTION_NAMES = ["Implementation", "Testing", "Verification"];
 var TASK_SECTION_SELECTORS = TASK_SECTION_NAMES.map((section) => ({

@@ -12,9 +12,15 @@ import { buildSeededRequirementQuestions } from "../requirement-questions.js";
 import { loadRoadmap } from "../roadmap/load.js";
 import { parseYamlDocument } from "../yaml.js";
 import { commitYamlMutation } from "../yaml-mutation.js";
-import { CHANGE_NAME_PATTERN, handleHelpRequest } from "./argv.js";
+import { CHANGE_NAME_PATTERN, handleHelpRequest, resolveHelpRequest } from "./argv.js";
 import { getCommandUsage } from "./command-metadata.js";
-import { writeError, writeJson, writeUsage } from "./output.js";
+import {
+  buildGenerateArtifactHelpPayload,
+  formatGenerateArtifactHelp,
+  GENERATE_ARTIFACTS,
+  generateErrorGuidance,
+} from "./generation-help.js";
+import { writeError, writeHelp, writeJson, writeUsage } from "./output.js";
 
 const STRICT_WORKFLOW_DIR = ".strict-spec-driven";
 const BOOLEAN_FLAGS = new Set(["delete"]);
@@ -2160,25 +2166,44 @@ function buildInputFromNamedArgs(
 
 export function runGenerate(argv: string[]): number {
   const [changeName, artifact, firstInputArg, ...extraArgs] = argv;
-  if (handleHelpRequest("generate", argv)) {
+  // `generate <change-name> --help` (the artifact not chosen yet) answers with the full listing,
+  // which names every artifact and its scoped help, rather than refusing '--help' as an artifact.
+  if (handleHelpRequest("generate", argv) || handleHelpRequest("generate", argv.slice(1))) {
     return 0;
   }
-  if (!changeName || !artifact || !firstInputArg) {
+  if (!changeName || !artifact) {
     writeUsage(usage());
-    return 1;
-  }
-  if (!CHANGE_NAME_PATTERN.test(changeName)) {
-    writeError("change name must be kebab-case (lowercase letters, numbers, and hyphens)");
+    process.stderr.write(generateErrorGuidance(artifact));
     return 1;
   }
   if (!isGeneratableArtifact(artifact)) {
-    writeError("artifact must be one of: proposal, design, questions, tasks, delta-spec, delta-tech, delta-scene");
+    writeError(`unsupported artifact '${artifact}'; artifact must be one of: ${GENERATE_ARTIFACTS.join(", ")}`);
+    process.stderr.write("Artifact help: strict-spec-cli generate <change-name> <artifact> --help\n");
+    return 1;
+  }
+  // `generate <change-name> <artifact> --help [--json]` answers with that artifact's slice of the
+  // help, so the change name is never validated or touched for a help request.
+  const helpRequest = resolveHelpRequest([firstInputArg, ...extraArgs].filter((token) => token !== undefined));
+  if (firstInputArg !== undefined && helpRequest.requested) {
+    if (helpRequest.json) writeJson(buildGenerateArtifactHelpPayload(artifact));
+    else writeHelp(formatGenerateArtifactHelp(artifact));
+    return 0;
+  }
+  if (!firstInputArg) {
+    writeError(`generate ${artifact} needs at least one named argument`);
+    process.stderr.write(generateErrorGuidance(artifact));
+    return 1;
+  }
+  if (!CHANGE_NAME_PATTERN.test(changeName)) {
+    writeError(`change name '${changeName}' must be kebab-case (lowercase letters, numbers, and hyphens)`);
+    process.stderr.write(generateErrorGuidance(artifact));
     return 1;
   }
 
   try {
     if (!firstInputArg.startsWith("--")) {
-      writeUsage(usage());
+      writeError(`unexpected positional argument '${firstInputArg}'; generate takes only named arguments after the artifact`);
+      process.stderr.write(generateErrorGuidance(artifact));
       return 1;
     }
 
@@ -2197,6 +2222,7 @@ export function runGenerate(argv: string[]): number {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     writeError(message);
+    process.stderr.write(generateErrorGuidance(artifact));
     return 1;
   }
 }

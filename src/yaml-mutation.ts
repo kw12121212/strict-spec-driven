@@ -11,6 +11,7 @@ import {
 } from "fs";
 import path from "path";
 import { resolveYamlArtifactIdentifiers, type YamlArtifactIdentifiers } from "./yaml-mutation-surface.js";
+import { isDeepStrictEqual } from "node:util";
 import { parseYamlDocument, stringifyYamlDocument } from "./yaml.js";
 
 export type YamlMutationOperation = "create" | "update" | "delete";
@@ -51,6 +52,12 @@ export type YamlMutationRequest = {
    * into the artifact families themselves.
    */
   content?: string;
+  /**
+   * A caller-chosen text form of `candidate`, such as one that keeps the asset's comments. It is
+   * used only when it parses to a value deep-equal to `candidate`, and is validated like any other
+   * serialization, so it can change formatting but never the data that is written.
+   */
+  preferredSerialization?: string;
   validateCandidate?: (
     candidate: unknown,
     context: { artifactPath: string; schemaId: string },
@@ -362,6 +369,16 @@ function rollbackEntries(
   return diagnostics;
 }
 
+/** The preferred serialization when it reads back as exactly the candidate; otherwise undefined. */
+function preferredSerializationFor(preferred: string | undefined, candidate: unknown, artifactPath: string): string | undefined {
+  if (preferred === undefined) return undefined;
+  try {
+    return isDeepStrictEqual(parseYamlDocument<unknown>(preferred, { source: artifactPath }), candidate) ? preferred : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Validate and commit one artifact-aware YAML mutation transaction.
  *
@@ -487,7 +504,8 @@ export function commitYamlMutation(options: CommitYamlMutationOptions): YamlMuta
         ));
       } else {
         try {
-          serializedCandidate = stringifyYamlDocument(request.candidate);
+          serializedCandidate = preferredSerializationFor(request.preferredSerialization, request.candidate, artifactPath)
+            ?? stringifyYamlDocument(request.candidate);
           const serializedArtifact = parseYamlDocument<unknown>(serializedCandidate, { source: artifactPath });
           validatedCandidate = serializedArtifact;
           for (const issue of request.validateCandidate(serializedArtifact, { artifactPath, schemaId: request.schemaId })) {

@@ -96,7 +96,7 @@ run `init` from this skill.
 
 5. **Scaffold and populate** — after confirmation, `propose <change-name>`,
    then generate the proposal, design, and questions from the confirmed
-   summary (`strict-spec-cli generate --help --json`); for work spanning
+   summary (`strict-spec-cli generate <change-name> <artifact> --help --json`); for work spanning
    sessions, populate the optional `tasks.yaml` with the delegated
    task-list-authoring procedure; author the delta scene
    (after `scene-status`), delta specs, and delta tech with the delegated

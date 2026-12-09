@@ -8,8 +8,13 @@ import { resolveYamlArtifactIdentifiers } from "./yaml-mutation-surface.js";
 
 const STRICT_WORKFLOW_DIR = ".strict-spec-driven";
 
-export const GENERATABLE_ARTIFACTS = ["proposal", "design", "questions", "tasks", "delta-spec", "delta-tech", "delta-scene"] as const;
-export type GeneratableArtifact = (typeof GENERATABLE_ARTIFACTS)[number];
+export {
+  GENERATABLE_ARTIFACT_TYPES,
+  GENERATABLE_ARTIFACTS,
+  isGeneratableArtifact,
+  type GeneratableArtifact,
+} from "./generatable-artifacts.js";
+import { type GeneratableArtifact } from "./generatable-artifacts.js";
 
 export const TASK_SECTION_NAMES = ["Implementation", "Testing", "Verification"] as const;
 export const TASK_SECTION_SELECTORS = TASK_SECTION_NAMES.map((section) => ({
@@ -742,9 +747,6 @@ function buildTarget(
   }
 }
 
-export function isGeneratableArtifact(value: string): value is GeneratableArtifact {
-  return (GENERATABLE_ARTIFACTS as readonly string[]).includes(value);
-}
 
 function writeGeneratedArtifact(
   rootDir: string,

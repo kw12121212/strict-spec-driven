@@ -27,9 +27,16 @@ import {
   MAX_ACTIVE_CHANGE_COUNT,
   type StrictChangeScaffoldResult,
 } from "../scaffold.js";
-import { handleHelpRequest } from "./argv.js";
+import { handleHelpRequest, resolveHelpRequest } from "./argv.js";
+import {
+  buildRoadmapGenerateSelectorHelpPayload,
+  formatRoadmapGenerateSelectorHelp,
+  isRoadmapGenerateSelector,
+  ROADMAP_GENERATE_SELECTORS,
+  roadmapGenerateErrorGuidance,
+} from "./generation-help.js";
 import { getCommandUsage } from "./command-metadata.js";
-import { writeError, writeJson, writeOut, writeUsage } from "./output.js";
+import { writeError, writeHelp, writeJson, writeOut, writeUsage } from "./output.js";
 
 const ROADMAP_RECOMMEND_USAGE = getCommandUsage("roadmap-recommend");
 const ROADMAP_ARCHIVE_USAGE = getCommandUsage("roadmap-archive");
@@ -339,9 +346,19 @@ export function runRoadmapGenerate(argv: string[]): number {
     return 0;
   }
   const [selector, ...rest] = argv;
-  if (selector !== "milestone" && selector !== "planned-change") {
+  if (!isRoadmapGenerateSelector(selector)) {
+    if (selector !== undefined) writeError(`selector '${selector}' is not one of: ${ROADMAP_GENERATE_SELECTORS.join(", ")}`);
     writeUsage(ROADMAP_GENERATE_USAGE);
+    process.stderr.write(roadmapGenerateErrorGuidance(selector));
     return 1;
+  }
+  // `roadmap-generate <selector> --help [--json]` answers with that selector's slice of the help
+  // instead of parsing --help as a field flag.
+  const selectorHelp = resolveHelpRequest(rest);
+  if (selectorHelp.requested) {
+    if (selectorHelp.json) writeJson(buildRoadmapGenerateSelectorHelpPayload(selector));
+    else writeHelp(formatRoadmapGenerateSelectorHelp(selector));
+    return 0;
   }
 
   if (selector === "planned-change") {
@@ -350,17 +367,19 @@ export function runRoadmapGenerate(argv: string[]): number {
       plannedChangeInput = buildRoadmapPlannedChangeAuthorInput(rest);
     } catch (error) {
       writeError(error instanceof Error ? error.message : String(error));
-      writeUsage(ROADMAP_GENERATE_USAGE);
+      process.stderr.write(roadmapGenerateErrorGuidance(selector));
       return 1;
     }
     try {
       const plannedChangeResult = generateRoadmapPlannedChange(process.cwd(), plannedChangeInput);
       writeJson(plannedChangeResult);
+      if (!plannedChangeResult.valid) process.stderr.write(roadmapGenerateErrorGuidance(selector));
       return plannedChangeResult.valid ? 0 : 1;
     } catch (error) {
       // An unresolvable removal is reported as a deterministic failure; it throws before any write,
       // so the planned change is left byte-identical.
       writeError(error instanceof Error ? error.message : String(error));
+      process.stderr.write(roadmapGenerateErrorGuidance(selector));
       return 1;
     }
   }
@@ -370,18 +389,20 @@ export function runRoadmapGenerate(argv: string[]): number {
     input = buildRoadmapMilestoneAuthorInput(rest);
   } catch (error) {
     writeError(error instanceof Error ? error.message : String(error));
-    writeUsage(ROADMAP_GENERATE_USAGE);
+    process.stderr.write(roadmapGenerateErrorGuidance(selector));
     return 1;
   }
 
   try {
     const result = generateRoadmapMilestone(process.cwd(), input);
     writeJson(result);
+    if (!result.valid) process.stderr.write(roadmapGenerateErrorGuidance(selector));
     return result.valid ? 0 : 1;
   } catch (error) {
     // An unresolvable removal is reported as a deterministic failure; it throws before any write,
     // so the milestone is left byte-identical.
     writeError(error instanceof Error ? error.message : String(error));
+    process.stderr.write(roadmapGenerateErrorGuidance(selector));
     return 1;
   }
 }

@@ -51,7 +51,7 @@ run `init` from this skill.
    spec index, and the target main specs.
 
 4. **Apply targeted edits through `generate`** — read
-   `strict-spec-cli generate --help --json` for each artifact's named, removal,
+   `strict-spec-cli generate <change-name> <artifact> --help --json` for each artifact's named, removal,
    and deletion arguments, and change only the entries the edit names.
    - Delta specs and delta tech keep their `target_spec` or `target_standard`
      identity, so each delta file stays aligned with its main spec path.

@@ -198,7 +198,7 @@ run `init` from this skill.
    work spans sessions or needs a durable checklist; otherwise skip this step.
    `verify` and `archive` never require a task list, and the configured
    regression command — recorded by `evidence-run` where the project opts in —
-   is the proof that tests ran. Read `strict-spec-cli generate --help --json`
+   is the proof that tests ran. Read `strict-spec-cli generate <change-name> tasks --help --json`
    first; it owns the argument semantics. Each task is one
    `generate <change-name> tasks` invocation opened
    by a valueless section selector — `--implementation`, `--testing`, or
@@ -218,8 +218,9 @@ run `init` from this skill.
    operation for it, so the files mirror the main spec paths; prefer `MODIFIED`
    when correcting an existing requirement. Scenarios and requirements are
    added incrementally and removed by id through the same command, never
-   rebuilt. Delta tech takes the same shape: one invocation per altered
-   standard (`schema-show delta-tech`).
+   rebuilt (`strict-spec-cli generate <change-name> delta-spec --help --json`).
+   Delta tech takes the same shape: one invocation per altered standard
+   (`schema-show delta-tech`).
 
 8. **Run the proposal checkpoint** — before validation, self-check every change
    artifact against the request, main specs, standards, and project

@@ -75,11 +75,14 @@ manual editing is not technically blocked; the policy governs AI mutation
 workflows.
 
 The canonical statement of the protocol is the `strict-spec-cli
-yaml-authoring-protocol` command. Follow its ordered steps: read the owning
-command's `--help --json`, resolve the schema with `schema-list`/`schema-show`,
-inspect the registered example with `sample-list`/`sample-show`, translate
+yaml-authoring-protocol` command. Follow its ordered steps. The required steps
+are: read the owning command's `--help --json` (for `generate`, the
+artifact-scoped `generate <change-name> <artifact> --help --json`), translate
 confirmed facts into documented named arguments, execute the owning command,
 inspect the structured result, and run the artifact's validation command.
+Resolving the schema with `schema-list`/`schema-show` and inspecting the
+registered example with `sample-list`/`sample-show` are on-demand steps, taken
+when the help leaves a field, enum, or nesting question open.
 Discover each artifact family's mutation surface with `yaml-surface-list` and
 `yaml-surface-show <kind>`.
 

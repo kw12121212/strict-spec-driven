@@ -1309,7 +1309,7 @@ context.assert(
   // identity, and places tasks with the positional anchors rather than appending them.
   context.assert(
     carriesStepLabel(modifySkillContent, "Apply targeted edits through `generate`")
-      && ["`strict-spec-cli generate --help --json`", "`target_spec`", "`target_standard`", "`--before`", "`--after`"]
+      && ["`strict-spec-cli generate <change-name> <artifact> --help --json`", "`target_spec`", "`target_standard`", "`--before`", "`--after`"]
         .every((identifier) => normalizedModifySkillContent.includes(identifier)),
     "strict-spec-modify edits through generate, preserves delta target identity, and places tasks by anchor",
   );
@@ -1324,7 +1324,7 @@ context.assert(
   context.assert(
     carriesStepLabel(proposeSkillContent, "Generate strict YAML delta specs only when specs change")
       && normalizedProposeSkillContent.includes("`generate <change-name> delta-spec`")
-      && normalizedProposeSkillContent.includes("`strict-spec-cli generate --help --json`"),
+      && normalizedProposeSkillContent.includes("`strict-spec-cli generate <change-name> delta-spec --help --json`"),
     "strict-spec-propose keeps the delta-spec authoring step and points at generate help for its semantics",
   );
   context.assert(
