@@ -3,11 +3,13 @@ import { COMMAND_REGISTRATION_ORDER } from "../cli/registry.js";
 import { findHarnessMechanismHandoffs, findNamedAiProducts } from "./handoff.js";
 import { findUnpackagedSkillReferences } from "./references.js";
 import {
-  AUTHORING_PROTOCOL_HEADING,
   findProseMutationFlags,
+  headingOffsets,
   isMutationCapableSkill,
   loadPolicyRegistry,
+  RETIRED_GUIDANCE_HEADINGS,
   scanTextForPolicyViolations,
+  SHARED_GUIDANCE_HEADING,
 } from "../cli-only-yaml-policy.js";
 import { YAML_AUTHORING_PROTOCOL_STEPS } from "../yaml-authoring-protocol.js";
 import {
@@ -26,8 +28,7 @@ import {
   hasStrictSkillNamePrefix,
   PLANNING_STRICT_SKILL_EXPECTATIONS,
   ROADMAP_STRICT_SKILL_EXPECTATIONS,
-  PREFERRED_HUMAN_LANGUAGE_HEADING,
-  PREFERRED_HUMAN_LANGUAGE_IDENTIFIERS,
+  SHARED_GUIDANCE_IDENTIFIERS,
   REQUIREMENT_INTERROGATION_HEADING,
   REQUIREMENT_INTERROGATION_SKILLS,
   REVIEW_INDEPENDENCE_HEADING,
@@ -405,9 +406,17 @@ function skillSection(content: string, heading: string): string | undefined {
   return next === -1 ? content.slice(start) : content.slice(start, next);
 }
 
-/** The authoring-protocol section of a skill, or undefined when the skill carries none. */
-function authoringProtocolSection(content: string): string | undefined {
-  return skillSection(content, AUTHORING_PROTOCOL_HEADING);
+/** A section opened by a line holding exactly `heading`, or undefined when the skill carries none. */
+function anchoredSection(content: string, heading: string): string | undefined {
+  const start = headingOffsets(content, heading)[0];
+  if (start === undefined) return undefined;
+  const next = content.indexOf("\n## ", start + heading.length);
+  return next === -1 ? content.slice(start) : content.slice(start, next);
+}
+
+/** The shared-guidance section of a skill, or undefined when the skill carries none. */
+function sharedGuidanceSection(content: string): string | undefined {
+  return anchoredSection(content, SHARED_GUIDANCE_HEADING);
 }
 
 /**
@@ -422,8 +431,8 @@ const PROSE_ABBREVIATIONS = ["e.g.", "i.e.", "etc.", "vs.", "cf."];
 /**
  * Counts sentences in prose, ignoring the dots inside inline code spans and prose abbreviations.
  *
- * The guidance names `.strict-spec-driven/config.yaml` and `preferred_human_language`, so a naive
- * split on periods reports four sentences for a one-sentence rule; an abbreviation such as `e.g.`
+ * The shared guidance names `strict-spec-cli check-workflow-state` and dotted artifact kinds, so a
+ * naive split on periods miscounts a one-sentence rule; an abbreviation such as `e.g.`
  * inside that same sentence reports two, which would fail the single-sentence rule with a message
  * pointing at the wrong cause. Masking both is sufficient here and is deliberately not offered as a
  * general-purpose sentence splitter.
@@ -437,49 +446,75 @@ function countProseSentences(text: string): number {
 }
 
 /**
- * Requires every bundled skill to carry the preferred-human-language guidance as one sentence that
- * names the config file and its field. Those two are identifiers, so the sentence around them is
- * free to change, and the sentence bound is what stops the guidance from growing back into a
- * paragraph copied into every skill.
+ * Requires every bundled skill to carry its shared guidance as one sentence naming
+ * check-workflow-state, whose output reports the preferred human language and the YAML authoring
+ * protocol pointer. The command is an identifier, so the sentence around it is free to change, and
+ * the sentence bound is what stops the guidance from growing back into a paragraph copied into every
+ * skill; a retired per-skill section is reported for the same reason.
  */
-function validatePreferredHumanLanguageGuidance(
+function validateSharedGuidance(
   content: string,
   skillPath: string,
   diagnostics: SkillPackagingDiagnostic[],
 ): void {
-  const section = skillSection(content, PREFERRED_HUMAN_LANGUAGE_HEADING);
+  for (const heading of RETIRED_GUIDANCE_HEADINGS) {
+    if (anchoredSection(content, heading) === undefined) continue;
+    diagnostics.push(
+      makeDiagnostic(
+        "skill.shared_guidance.retired_section",
+        skillPath,
+        `the ${heading.replace(/^## /, "")} section is retired; state the guidance in the one Shared Guidance sentence, which points at check-workflow-state`,
+        SHARED_GUIDANCE_HEADING,
+        heading,
+      ),
+    );
+  }
+
+  const section = sharedGuidanceSection(content);
   if (section === undefined) {
     diagnostics.push(
       makeDiagnostic(
-        "skill.preferred_human_language.section.missing",
+        "skill.shared_guidance.section.missing",
         skillPath,
-        "every bundled strict skill must carry a preferred human language section",
-        PREFERRED_HUMAN_LANGUAGE_HEADING,
+        "every bundled strict skill must carry a shared guidance section",
+        SHARED_GUIDANCE_HEADING,
       ),
     );
     return;
   }
-
-  for (const identifier of PREFERRED_HUMAN_LANGUAGE_IDENTIFIERS) {
-    if (section.includes(identifier)) continue;
+  const occurrences = headingOffsets(content, SHARED_GUIDANCE_HEADING).length;
+  if (occurrences > 1) {
     diagnostics.push(
       makeDiagnostic(
-        "skill.preferred_human_language.element.missing",
+        "skill.shared_guidance.duplicate",
         skillPath,
-        `preferred human language guidance must name ${identifier}`,
+        "a skill carries exactly one shared guidance section",
+        "1 section",
+        `${occurrences} sections`,
+      ),
+    );
+  }
+
+  const normalized = normalizeWhitespace(section);
+  for (const identifier of SHARED_GUIDANCE_IDENTIFIERS) {
+    if (normalized.includes(identifier)) continue;
+    diagnostics.push(
+      makeDiagnostic(
+        "skill.shared_guidance.element.missing",
+        skillPath,
+        `shared guidance must name ${identifier}, which reports the preferred human language and the YAML authoring protocol`,
         identifier,
       ),
     );
   }
 
-  const body = section.slice(PREFERRED_HUMAN_LANGUAGE_HEADING.length);
-  const sentenceCount = countProseSentences(body);
+  const sentenceCount = countProseSentences(section.slice(SHARED_GUIDANCE_HEADING.length));
   if (sentenceCount > 1) {
     diagnostics.push(
       makeDiagnostic(
-        "skill.preferred_human_language.not_single_sentence",
+        "skill.shared_guidance.not_single_sentence",
         skillPath,
-        "preferred human language guidance must be stated as a single sentence, not a restated paragraph; fold any skill-specific rider into that sentence",
+        "shared guidance must be stated as a single sentence, not a restated paragraph; fold any skill-specific rider into that sentence",
         "1 sentence",
         `${sentenceCount} sentences`,
       ),
@@ -488,13 +523,12 @@ function validatePreferredHumanLanguageGuidance(
 }
 
 /**
- * Requires a mutation-capable skill to point at the protocol rather than restate it.
- *
- * The pointed-at command renders the ordered steps, the validation command, and the no-fallback
- * boundary bound to the artifact kind, so the skill needs only to name the command and the kinds it
- * writes; restating a step is reported because a copy goes stale while the command stays current.
+ * Requires a mutation-capable skill to name, in its shared guidance, the authoring-protocol command
+ * and the artifact kinds it writes, so the protocol can be run for them before the first write;
+ * restating a protocol step is reported because a copy goes stale while the command stays current.
  * Scope comes from the mutation inventory rather than from the guidance text, so this check cannot
- * be satisfied by deleting the very text it governs.
+ * be satisfied by deleting the very text it governs. A missing section is reported by
+ * validateSharedGuidance.
  */
 function validateAuthoringProtocolPointer(
   content: string,
@@ -503,19 +537,8 @@ function validateAuthoringProtocolPointer(
 ): void {
   if (!isMutationCapableSkill(content)) return;
 
-  const section = authoringProtocolSection(content);
-  if (section === undefined) {
-    diagnostics.push(
-      makeDiagnostic(
-        "skill.authoring_protocol.section.missing",
-        skillPath,
-        "mutation-capable skill must carry a CLI-only YAML authoring pointer section",
-        AUTHORING_PROTOCOL_HEADING,
-      ),
-    );
-    return;
-  }
-
+  const section = sharedGuidanceSection(content);
+  if (section === undefined) return;
   const normalized = normalizeWhitespace(section);
 
   if (!normalized.includes(AUTHORING_PROTOCOL_POINTER_COMMAND)) {
@@ -523,7 +546,7 @@ function validateAuthoringProtocolPointer(
       makeDiagnostic(
         "skill.authoring_protocol.pointer.missing",
         skillPath,
-        "mutation-capable skill must name the command that renders the live authoring protocol",
+        "mutation-capable skill must name, in its shared guidance, the command that renders the live authoring protocol",
         `${AUTHORING_PROTOCOL_POINTER_COMMAND} <artifact-kind>`,
       ),
     );
@@ -536,7 +559,7 @@ function validateAuthoringProtocolPointer(
       makeDiagnostic(
         "skill.authoring_protocol.artifact_kind.missing",
         skillPath,
-        "mutation-capable skill must name the artifact kinds it writes, so the pointer command can be run for them",
+        "mutation-capable skill must name, in its shared guidance, the artifact kinds it writes, so the authoring protocol can be run for them",
         "an artifact kind registered in inventory/yaml-mutation-surfaces.yaml",
       ),
     );
@@ -548,7 +571,7 @@ function validateAuthoringProtocolPointer(
       makeDiagnostic(
         "skill.authoring_protocol.step.restated",
         skillPath,
-        `mutation-capable skill must not restate protocol step '${step.id}', which the pointer command renders bound to the artifact kind`,
+        `mutation-capable skill must not restate protocol step '${step.id}', which strict-spec-cli yaml-authoring-protocol renders bound to the artifact kind`,
         `${AUTHORING_PROTOCOL_POINTER_COMMAND} <artifact-kind>`,
         step.title,
       ),
@@ -559,7 +582,7 @@ function validateAuthoringProtocolPointer(
 /**
  * Rejects guidance that tells an agent to mutate repository-owned YAML outside the CLI. Only
  * mutation-capable packages are checked, and membership comes from the mutation inventory rather
- * than from the guidance text, so deleting a skill's protocol section fails this check instead of
+ * than from the guidance text, so deleting a skill's shared-guidance section fails this check instead of
  * reclassifying the package as exempt.
  */
 function validateCliOnlyYamlPolicy(
@@ -776,7 +799,7 @@ export function validateCommandSection(
   validateRoadmapSkillContent(skillName, content, normalizedCommands, skillPath, diagnostics);
   validatePlanningSkillContent(skillName, content, normalizedCommands, skillPath, diagnostics);
   validateStrictWorkflowStateGuidance(skillName, normalizedCommands, skillPath, diagnostics);
-  validatePreferredHumanLanguageGuidance(content, skillPath, diagnostics);
+  validateSharedGuidance(content, skillPath, diagnostics);
   validateJudgmentSections(skillName, content, skillPath, diagnostics);
   validateTaskListAuthoring(content, normalizedCommands, skillPath, diagnostics);
   validateCliOnlyYamlPolicy(skillName, content, normalizedCommands, skillPath, diagnostics);

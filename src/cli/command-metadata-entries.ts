@@ -105,20 +105,49 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
   "check-workflow-state": {
     name: "check-workflow-state",
     group: "workflow",
-    summary: "Report whether .strict-spec-driven/ exists and its config.yaml validates.",
-    mcpDescription: "Check whether strict workflow state exists.",
+    summary: "Report whether .strict-spec-driven/ exists and its config.yaml validates, and the guidance every strict skill shares.",
+    mcpDescription: "Check whether strict workflow state exists, and report the preferred human language and the YAML authoring protocol pointer.",
     usage: "Usage: strict-spec-cli check-workflow-state\n",
     arguments: [],
     flags: [],
     output: {
       format: "text",
-      description: "A confirmation line on stdout, or a missing-state error plus remediation hint on stderr.",
+      description: "A confirmation line on stdout followed by the preferred human language (from preferred_human_language in config.yaml, English when unset) and a pointer to yaml-authoring-protocol with its stop-rather-than-edit rule; or a missing-state error plus remediation hint on stderr.",
     },
     exitCodes: [
       { code: 0, meaning: "Workflow state exists and its config validates." },
       { code: 1, meaning: "Workflow state is missing or config.yaml is invalid." },
     ],
-    notes: ["Run this before any other workflow command; run /strict-spec-init when it reports missing state."],
+    notes: [
+      "Run this before any other workflow command; run /strict-spec-init when it reports missing state.",
+      "Skills do not restate the language or authoring-protocol guidance; they point here, so its lines are the guidance to follow.",
+    ],
+  },
+
+  "evidence-run": {
+    name: "evidence-run",
+    group: "change",
+    summary: "Run the configured project regression command for a change and record its outcome as change evidence.",
+    mcpDescription: "Performs the configured project regression command for one change and writes its evidence.yaml through the atomic YAML boundary; the command runs project code and may take minutes.",
+    usage: "Usage: strict-spec-cli evidence-run <change-name>\n",
+    arguments: [{ name: "change-name", description: "Active change whose evidence.yaml records the run.", required: true }],
+    flags: [],
+    output: {
+      format: "json",
+      keys: ["valid", "changeName", "passed", "exitStatus", "command", "logPath", "evidencePath", "fingerprint", "treeChangedDuringRun", "diagnostics"],
+      description: "The recorded run: whether the command passed, its exit status, the log path, the evidence artifact path, and the working-tree fingerprint taken after the command exited.",
+    },
+    exitCodes: [
+      { code: 0, meaning: "The regression command exited 0 and passing evidence was recorded." },
+      { code: 1, meaning: "The regression command failed and the failure was recorded, or the change, the configured command, or the evidence write was invalid and nothing was recorded." },
+    ],
+    notes: [
+      "Runs review_evidence.project_regression.command from the repository root through the platform shell, the same trust level as a package test script, and refuses a missing command or the scaffold REPLACE WITH placeholder.",
+      "Combined output is written to .strict-spec-driven/.runtime/evidence/<change-name>.log; the .runtime directory carries an ignore file so logs are never committed.",
+      "The fingerprint covers git-listed files in a work tree (tracked plus untracked-but-not-ignored), otherwise a walk skipping .git and node_modules, and excludes .strict-spec-driven/ and the documents rendered from it (ARCHITECTURE.md, DESIGN.md), so workflow writes keep evidence fresh while any other edit makes it stale.",
+      "The tree is fingerprinted before and after the run; a run during which it changed is recorded with tree_changed_during_run and never counts as passing, and evidence recorded with a command other than the configured one is stale.",
+      "When review_evidence.project_regression.require_cli_evidence is true, verify and archive require passing evidence whose fingerprint matches the current tree.",
+    ],
   },
 
   "config-edit": {
@@ -140,7 +169,10 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
       { name: "--coverage-include", arity: "value", valueLabel: "<glob>", description: "Append one coverage include path without duplicates.", repeatable: true, repeatSemantics: "Repeated values append uniquely." },
       { name: "--coverage-exclude", arity: "value", valueLabel: "<glob>", description: "Append one coverage exclusion without duplicates.", repeatable: true, repeatSemantics: "Repeated values append uniquely." },
       { name: "--maintenance-check", arity: "value", valueLabel: "<type>", description: "Upsert one maintenance check by type.", repeatable: true, repeatSemantics: "Each type creates or preserves one keyed check." },
-      ...["rule", "coverage-include", "coverage-exclude", "maintenance-check"].map((name) => ({ name: `--remove-${name}`, arity: "value" as const, valueLabel: name === "rule" ? "<category>:<text>" : "<value>", description: `Remove only the exact named ${name.replaceAll("-", " ")}.`, repeatable: true, repeatSemantics: "Each occurrence removes one exact entry." })),
+      { name: "--require-regression-evidence", arity: "boolean", description: "Set review_evidence.project_regression.require_cli_evidence to true, so verify and archive require evidence that evidence-run recorded against the current working tree." },
+      { name: "--remove-require-regression-evidence", arity: "boolean", description: "Remove review_evidence.project_regression.require_cli_evidence, so verify stops requiring CLI-executed regression evidence." },
+      { name: "--citation-test-glob", arity: "value", valueLabel: "<glob>", description: "Append one requirement_citations.test_globs entry naming test sources that verify and citation-status scan for [req:<spec-id>#<requirement-id>] citations; supports *, ** and ?, must be repository-relative without .. segments, and the scan skips node_modules, .git, and dist.", repeatable: true, repeatSemantics: "Repeated values append uniquely." },
+      ...["rule", "coverage-include", "coverage-exclude", "maintenance-check", "citation-test-glob"].map((name) => ({ name: `--remove-${name}`, arity: "value" as const, valueLabel: name === "rule" ? "<category>:<text>" : "<value>", description: `Remove only the exact named ${name.replaceAll("-", " ")}.`, repeatable: true, repeatSemantics: "Each occurrence removes one exact entry." })),
       ...["preferred-human-language", "context", "regression-method", "regression-command", "regression-meaning", "regression-unavailable-behavior", "coverage"].map((name) => ({ name: `--remove-${name}`, arity: "boolean" as const, description: `Remove only the ${name.replaceAll("-", " ")} field.` })),
     ],
     output: {
@@ -194,11 +226,10 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
       "  strict-spec-cli generate <change-name> delta-tech --target-standard <id> [--tech-path <path>] [--title <text> --category <cat>] [--operation <ADDED|MODIFIED|REMOVED> --rule <id> --strength <MUST|SHOULD|MAY> --statement <text> --rationale <text> --method <lint|ci|test|review|manual> [--detail <text>] [--example-good <text>] [--example-bad <text>] [--exception <text>] | --rule <id> --reason <text>]...",
       "  strict-spec-cli generate <change-name> delta-scene --target-scene <id> [--title <text> --area <area> (--actor <name> --role <text>)... (--precondition <text>)...] [--operation <ADDED|MODIFIED|REMOVED> [--exception-flow <flow-id> --trigger <text>] (--step <id> | --exception-step <flow-id>:<step-id>) (--action <text> (--covered-by <spec-id>:<requirement-id> | --no-coverage-reason <text>) | --reason <text>)]... [--remove-step <step-id|flow-id:step-id>]...",
       "",
-      "Task examples (run in order in a project with strict workflow state; recorded --command values are not executed by generate):",
+      "Task examples (a task list is optional and written only for work that spans sessions; run in order in a project with strict workflow state; recorded --command values are not executed by generate):",
       '  strict-spec-cli generate example-change tasks --implementation --task implement-work --text "Implement the scoped behavior."',
       '  strict-spec-cli generate example-change tasks --testing --task run-tests --text "Run the project tests." --command "bun test/run.ts"',
       '  strict-spec-cli generate example-change tasks --verification --task verify-scope --text "Verify the scope."',
-      "  strict-spec-cli generate example-change tasks --validation-task run-tests --unit-test-task run-tests",
       '  strict-spec-cli generate example-change tasks --implementation --task prerequisite --text "Prepare the prerequisite." --before implement-work --implementation --task follow-up --text "Finish the implementation." --after implement-work',
       '  strict-spec-cli generate example-change tasks --implementation --task implement-work --text "Implement the revised scope."',
       '  strict-spec-cli generate example-change tasks --remove follow-up --verification --task follow-up --text "Review the final result."',
@@ -365,6 +396,13 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
         description: "Proposal artifact only: behavior the change must leave unchanged; review checks the result against these.",
         repeatable: true,
         repeatSemantics: "Appends unique values in the order supplied.",
+      },
+      {
+        name: "--lane",
+        arity: "value",
+        valueLabel: "<light|full>",
+        description:
+          "Proposal artifact only: the change lane, kept when omitted and absent (meaning full) until first supplied. light marks a change that alters no main-spec requirement or scene: questions.yaml seeds no requirement questions and design.yaml and questions.yaml become optional, while a delta spec or delta scene blocks verify and ready. --lane full on a light change upgrades it, seeding every missing canonical requirement question open in the same write.",
       },
       {
         name: "--milestone",
@@ -575,13 +613,13 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
         name: "--validation-task",
         arity: "value",
         valueLabel: "<id>",
-        description: "Set the validation testing gate; must name a task id in the Testing section.",
+        description: "Optional legacy gate: set the validation testing gate, which must name a task id in the Testing section. Gates are never required; CLI-recorded regression evidence (evidence-run) is the proof that tests ran Pass an empty value (--validation-task=) to clear it, for example after removing the Testing task it named.",
       },
       {
         name: "--unit-test-task",
         arity: "value",
         valueLabel: "<id>",
-        description: "Set the unit-test testing gate; must name a task id in the Testing section.",
+        description: "Optional legacy gate: set the unit-test testing gate, which must name a task id in the Testing section. Gates are never required; CLI-recorded regression evidence (evidence-run) is the proof that tests ran Pass an empty value (--unit-test-task=) to clear it, for example after removing the Testing task it named.",
       },
       {
         name: "--target-spec",
@@ -859,8 +897,8 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
     ],
     output: {
       format: "json",
-      keys: ["changeName", "artifact", "artifactPath", "replaced", "valid", "diagnostics", "ready"],
-      description: "A JSON result describing the write.",
+      keys: ["changeName", "artifact", "artifactPath", "replaced", "valid", "diagnostics", "ready", "companionArtifacts"],
+      description: "A JSON result describing the write. companionArtifacts lists further artifacts committed in the same write, such as the questions.yaml a light-to-full lane upgrade seeds, and is present only when one was written.",
     },
     exitCodes: [
       { code: 0, meaning: "The artifact was written." },
@@ -869,7 +907,7 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
     notes: [
       TASK_GROUP_GUIDANCE,
       "The change need not exist yet. The first successful generate call creates the change container and the artifact it authors in one atomic operation, and a rejected or failed call removes every path it created, so a failed first write leaves no change behind and a failed later write leaves the existing change untouched.",
-      "A target artifact that does not exist is created from typed defaults merged with the supplied named arguments; no placeholder file is ever written. Creating questions.yaml seeds the requirement-interrogation set open, which is workflow-required state rather than placeholder content.",
+      "A target artifact that does not exist is created from typed defaults merged with the supplied named arguments; no placeholder file is ever written. Creating questions.yaml seeds the requirement-interrogation set open, which is workflow-required state rather than placeholder content; a change whose proposal records lane light is created with none.",
       "valid reports write success; ready (tasks only) reports completeness. A ready: false result is a successful write, not a failure, and is resolved by adding the missing tasks rather than by rebuilding the list.",
       "Restating an existing (section, task id) is a field-level merge: it overwrites only the fields supplied, so status and command survive a text-only edit.",
       "Use the --flag=value form when a value begins with a dash, such as task text naming a CLI flag.",
@@ -892,7 +930,10 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
       description: "A JSON result naming the task that was marked complete.",
     },
     exitCodes: SUCCESS_EXIT_CODES,
-    notes: ["This command mutates tasks.yaml; never run it merely to inspect status — use next instead."],
+    notes: [
+      "This command mutates tasks.yaml; never run it merely to inspect status — use next instead.",
+      "A task list is optional: for a change without tasks.yaml it exits 1 stating that the change has no task list, and writes nothing.",
+    ],
   },
 
   verify: {
@@ -1062,6 +1103,28 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
       "Each step is reported as covered when every covering reference resolves against a recorded main spec, waived when it carries an explicit no-coverage reason, and unresolved when a reference names a spec or requirement that does not exist.",
       "An unresolved reference is reported and exits zero; the gate that blocks ready and verify on an uncovered step is owned elsewhere, so this command stays usable to survey a scene that is still being authored.",
       "The command reads the scene store and the spec index and mutates nothing.",
+    ],
+  },
+
+  "citation-status": {
+    name: "citation-status",
+    group: "operations",
+    summary: "Report how many main-spec requirements the configured test sources cite, the uncited requirement ids, and every dangling citation.",
+    usage: "Usage: strict-spec-cli citation-status [--spec <spec-id>]\n",
+    arguments: [],
+    flags: [
+      { name: "--spec", arity: "value", valueLabel: "<spec-id>", description: "Report only this main spec and the dangling citations that name it; a spec id matching no main spec exits non-zero and names the recorded spec ids." },
+    ],
+    output: {
+      format: "json",
+      keys: ["valid", "configured", "testGlobs", "scannedFileCount", "totals", "specs", "danglingCitations", "diagnostics"],
+      description: "A read-only citation report: per main spec the requirement count, the cited count, and the uncited requirement ids, plus each citation naming a requirement that does not exist, with its file and line.",
+    },
+    exitCodes: VALIDITY_EXIT_CODES,
+    notes: [
+      "A citation is the literal token [req:<spec-id>#<requirement-id>] in a file matched by requirement_citations.test_globs, which config-edit --citation-test-glob records.",
+      "The report never gates: it exits zero whatever the coverage, and only a usage error or an unknown --spec id exits non-zero. verify owns the blocking citation gate for the requirements a change adds or modifies.",
+      "The command reads the spec store, active change delta specs, the workflow config, and the matched test sources, and mutates nothing.",
     ],
   },
 
@@ -1967,11 +2030,17 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
     group: "roadmap",
     summary: "Recommend the next roadmap-backed planned change to work on.",
     mcpDescription: "Recommend the next strict roadmap change.",
-    usage: "Usage: strict-spec-cli roadmap-recommend [--details] [--milestone <milestone-id>] [--allow-unrefined] [--create]\n",
+    usage: "Usage: strict-spec-cli roadmap-recommend [--details] [--milestone <milestone-selector>] [--allow-unrefined] [--create]\n",
     arguments: [],
     flags: [
       { name: "--details", arity: "boolean", description: "Return the full candidate evaluation instead of the summary." },
-      { name: "--milestone", arity: "value", valueLabel: "<milestone-id>", description: "Restrict candidates to one milestone." },
+      {
+        name: "--milestone",
+        arity: "value",
+        valueLabel: "<milestone-selector>",
+        description:
+          "Restrict candidates to one active milestone, named by an exact id, a number (a numeric id prefix ignoring leading zeros, else the display ordinal roadmap-status reports), or a case-insensitive substring of an id or title, tried in that order. A selector matching no milestone or several is refused with the candidates listed.",
+      },
       {
         name: "--allow-unrefined",
         arity: "boolean",
@@ -1987,12 +2056,12 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
     ],
     output: {
       format: "json",
-      keys: ["valid", "status", "warnings", "diagnostics", "recommendation", "refineAction", "candidateSummary", "blockers", "detailsCommand", "createdChange"],
-      description: "A JSON recommendation summary, or the full result with --details. createdChange is present only with --create: the created change's name, changeDir, specsDir, and whether it was newly created, or null when nothing was created.",
+      keys: ["valid", "status", "warnings", "diagnostics", "recommendation", "refineAction", "candidateSummary", "blockers", "resolvedMilestone", "milestoneCandidates", "detailsCommand", "createdChange"],
+      description: "A JSON recommendation summary, or the full result with --details. With --milestone, resolvedMilestone reports the selector, the resolved id and title, and matchedBy (exact-id, id-prefix, ordinal, or substring); a refused selector instead reports milestoneCandidates, each with id, title, and displayOrdinal, and detailsCommand points at roadmap-status. createdChange is present only with --create: the created change's name, changeDir, specsDir, and whether it was newly created, or null when nothing was created.",
     },
     exitCodes: [
       { code: 0, meaning: "A planned change was recommended, and with --create its change container was created." },
-      { code: 1, meaning: "Usage error, no planned change could be recommended, a milestone awaiting refinement was selected without --allow-unrefined, or --create could not reserve the recommended change container." },
+      { code: 1, meaning: "Usage error, a --milestone selector matching no milestone or several, no planned change could be recommended, a milestone awaiting refinement was selected without --allow-unrefined, or --create could not reserve the recommended change container." },
     ],
     notes: [
       "Recommendation follows strict roadmap order. When the earliest-ordered incomplete milestone declares awaiting_refinement, status is 'refine-milestone' and refineAction names that milestone instead of returning implementation work from later milestones; pausing it releases those candidates.",

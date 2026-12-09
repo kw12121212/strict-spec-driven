@@ -27,7 +27,7 @@ main_flow:
       - spec_id: cli-foundation
         requirement_id: cli-roadmap-recommend-command
   scaffold:
-    action: The agent asks the recommendation command to create the change container, which names it exactly after the recommended planned change id, and then authors its proposal, design, tasks, and questions through named CLI arguments, with the roadmap milestone and planned change recorded on the proposal.
+    action: The agent asks the recommendation command to create the change container, which names it exactly after the recommended planned change id, and then authors its proposal through named CLI arguments, recording the light lane when the change alters no main-spec requirement or scene, and its design and questions, which a light change records only for a real trade-off or decision, adding a task list only when the work spans sessions, with the roadmap milestone and planned change recorded on the proposal.
     covered_by:
       - spec_id: cli-foundation
         requirement_id: cli-propose-populates-artifacts-from-structured-input
@@ -41,6 +41,10 @@ main_flow:
         requirement_id: cli-generate-proposal-infers-roadmap-link
       - spec_id: cli-foundation
         requirement_id: cli-roadmap-backed-guidance-creates-change-through-recommend
+      - spec_id: cli-foundation
+        requirement_id: cli-change-task-list-is-optional
+      - spec_id: cli-foundation
+        requirement_id: cli-change-lanes-light-and-full
   record-delta:
     action: The agent records the change's spec impact as a delta artifact whose operations address requirements by stable id.
     covered_by:
@@ -54,12 +58,14 @@ main_flow:
       - spec_id: cli-foundation
         requirement_id: cli-verify-checks-open-questions
   implement:
-    action: The agent completes the pending tasks in list order, marking each complete through the CLI as it finishes.
+    action: The agent implements the change; when the change carries a task list, it completes the pending tasks in list order, marking each complete through the CLI as it finishes.
     covered_by:
       - spec_id: cli-foundation
         requirement_id: cli-apply-completes-next-pending-task
       - spec_id: cli-foundation
         requirement_id: cli-apply-emits-task-status-json
+      - spec_id: cli-foundation
+        requirement_id: cli-apply-reads-tasks-yaml
   run-regression:
     action: The agent runs the configured complete project regression and the coverage gate, which exits non-zero when measured coverage falls below the declared threshold.
     covered_by:
@@ -133,7 +139,7 @@ exception_flows:
           - spec_id: testing-coverage-gate
             requirement_id: self-hosted-coverage-contract
   verification-refuses-archive:
-    trigger: Verification reports a pending task, an invalid artifact, an unset testing gate, or a delta target another active change already claims.
+    trigger: Verification reports a pending task of a present task list, an invalid artifact, a set testing gate naming a missing Testing task, or a delta target another active change already claims.
     steps:
       refuse-and-name-blockers:
         action: Archive is refused and the deterministic diagnostics name each blocker, so the change returns to implementation rather than merging partially.
@@ -160,3 +166,33 @@ exception_flows:
         covered_by:
           - spec_id: roadmap-domain-behavior
             requirement_id: roadmap-recommend-create-reserves-recommended-change
+  delta-requirement-uncited:
+    trigger: The change adds or modifies a MUST requirement that no configured test source cites, or a configured test source cites a requirement the change state no longer contains.
+    steps:
+      refuse-uncited-requirement:
+        action: Verification refuses the change and names each uncited requirement with the citation token to add, or each dangling citation with its file and line, so archive cannot proceed until the citations match the requirements.
+        covered_by:
+          - spec_id: cli-foundation
+            requirement_id: cli-verify-requires-citations-for-delta-must-requirements
+          - spec_id: cli-foundation
+            requirement_id: cli-verify-reports-dangling-requirement-citations
+  regression-evidence-not-fresh:
+    trigger: In a project that requires CLI evidence, the change has no recorded regression evidence, its recorded run failed, or files outside the workflow state changed after the run.
+    steps:
+      refuse-without-fresh-evidence:
+        action: Verification and archive refuse the change and name the evidence command that reruns the configured regression and records fresh evidence.
+        covered_by:
+          - spec_id: cli-foundation
+            requirement_id: cli-verify-requires-passing-regression-evidence
+          - spec_id: cli-foundation
+            requirement_id: cli-evidence-run-records-regression-evidence
+  light-change-gains-requirement-impact:
+    trigger: A light-lane change gains a delta spec or a delta scene while it is authored or implemented.
+    steps:
+      upgrade-before-handoff:
+        action: Ready and verify refuse the change with a change_lane diagnostic naming the upgrade command; the agent upgrades it to the full lane, which seeds the canonical requirement questions open, and the operator answers them before implementation continues.
+        covered_by:
+          - spec_id: cli-foundation
+            requirement_id: cli-change-lanes-light-and-full
+          - spec_id: contracts-yaml-artifacts
+            requirement_id: proposal-skills-requirement-interrogation-pass

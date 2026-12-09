@@ -1,0 +1,30 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: make-change-task-list-optional
+  status: proposed
+summary:
+  what:
+    - 'Make tasks.yaml an optional change artifact: verify, ready, and archive accept a change without one, while a present task list is still schema-validated, its pending tasks still block, and its placeholders are still reported.'
+    - Drop the rule that a task list must fill all of the Implementation, Testing, and Verification sections, and make testing_gates optional so CLI-recorded regression evidence, not a task reference, is the proof that tests ran; existing task lists that carry testing_gates stay valid and a set gate must still reference an existing Testing task.
+    - Make apply report that a change has no task list instead of claiming the change does not exist, and update the config rules, scaffold config, documentation, and skills so a task list is written only for work that spans sessions.
+  why:
+    - A task list duplicates the plan a modern agent already keeps, and with regression evidence recorded by the CLI the Testing section and testing_gates no longer prove anything verify can check, so requiring them is ceremony without a gate.
+scope:
+  in:
+    - Optional tasks.yaml in verify, ready, next, archive, and apply, with present task lists still validated.
+    - Optional testing_gates in the task-list schema, generate tasks output, readiness reporting, and verify.
+    - Main spec, scene, repository config rule, README, QUICKSTART, WORKFLOW_GUIDE, and skill updates in both languages that describe an optional task list.
+  out:
+    - Removing the task list artifact, generate tasks, apply, or the legacy --validation-task and --unit-test-task flags.
+    - Splitting changes into light and full lanes, which the next planned change owns.
+    - Rewording the two task rules in the init scaffold config, deferred to reduce-cli-authoring-overhead because template-edit currently drops the scaffold's guidance comments.
+unchanged_behavior:
+  - apply still completes exactly the first pending task of a present task list, and generate tasks keeps its selectors, placement, and removal behavior.
+  - Existing archived and active task lists that carry testing_gates validate unchanged.
+  - A change that carries tasks.yaml is still blocked by any pending task, schema violation, or set testing gate naming a missing Testing task.
+roadmap:
+  milestone: contract-and-evidence-gates
+  planned_change: make-change-task-list-optional

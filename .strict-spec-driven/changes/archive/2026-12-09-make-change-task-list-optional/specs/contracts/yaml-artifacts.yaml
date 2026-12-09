@@ -1,0 +1,25 @@
+schema: strict-spec-driven/delta-spec/v1
+schema_version: 1
+artifact_type: delta_spec
+schema_file: templates/strict-spec-driven/schemas/delta-spec.yaml
+target_spec: contracts-yaml-artifacts
+operations:
+  ADDED: {}
+  MODIFIED:
+    yaml-task-testing-gates:
+      strength: MUST
+      statement: The system MUST treat validation and unit test task gates as optional structured fields of a task-list artifact, so a task list without testing_gates is schema-valid, and MUST require every gate that is set to reference a task key that exists within the Testing section.
+      scenarios:
+        testing-gates-are-machine-readable:
+          - GIVEN: a strict YAML task-list artifact that sets testing gates is reviewed
+          - WHEN: testing gates are inspected
+          - THEN: the validation and unit test task references are available as structured YAML data
+        testing-gates-reference-existing-task-keys:
+          - GIVEN: a strict YAML task-list artifact with a set testing gate is validated
+          - WHEN: each set gate reference is checked
+          - THEN: the referenced task key exists within the Testing section
+        testing-gates-are-optional:
+          - GIVEN: a strict YAML task-list artifact without a testing_gates block
+          - WHEN: it is validated against the task-list schema
+          - THEN: no schema violation is reported
+  REMOVED: {}

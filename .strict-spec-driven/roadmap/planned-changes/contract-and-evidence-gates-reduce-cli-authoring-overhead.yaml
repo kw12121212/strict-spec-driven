@@ -1,0 +1,14 @@
+schema: strict-spec-driven/planned-change/v1
+schema_version: 1
+artifact_type: planned_change
+schema_file: ../../templates/strict-spec-driven/schemas/planned-change.yaml
+planned_change:
+  id: reduce-cli-authoring-overhead
+  milestone: contract-and-evidence-gates
+status: complete
+summary: Slice generate help per artifact, make roadmap-generate subcommands answer --help --json, split the yaml-authoring-protocol into required and on-demand steps, and attach the correct invocation to generation usage errors.
+details: generate <change-name> <artifact> --help and --help --json return only the flags, notes, and examples for that artifact plus its required fields, while generate --help without an artifact keeps the full listing; record before and after byte sizes in the change (generate --help --json is 36152 bytes on 2026-12-09). Fix roadmap-generate milestone --help --json and roadmap-generate planned-change --help --json, which fail today with missing value for --help. Mark the schema-show and sample-show protocol steps as on-demand, used when the sliced help does not answer a shape question, in the protocol output and the inventory, while help, execute, inspect result, and validate stay required. Make each generate and roadmap-generate usage error name the offending flag and include one valid invocation for the target artifact. Restate the protocol and help requirements through delta specs, add tests for slicing, the fixed help, and error content, and update the skill protocol pointer wording and CLAUDE.md protocol paragraph.
+depends_on: []
+team:
+  labels:
+    - authoring

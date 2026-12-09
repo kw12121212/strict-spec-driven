@@ -1,0 +1,14 @@
+schema: strict-spec-driven/planned-change/v1
+schema_version: 1
+artifact_type: planned_change
+schema_file: ../../templates/strict-spec-driven/schemas/planned-change.yaml
+planned_change:
+  id: report-shared-guidance-from-workflow-state
+  milestone: contract-and-evidence-gates
+status: complete
+summary: Make check-workflow-state report the preferred human language and the authoring-protocol pointer, and collapse the per-skill Preferred Human Language and CLI-Only YAML Authoring Protocol sections to one line each.
+details: check-workflow-state, which every skill runs first, gains output naming preferred_human_language from config.yaml and a one-line pointer to yaml-authoring-protocol, keeping its existing exit behavior. Every SKILL.md replaces its two boilerplate sections with one line saying the first command reports the language and protocol to follow, still naming the artifact kinds the skill writes. Update validate-skills structural checks and the main-spec requirements that pin the sections (all-skills-preferred-human-language-guidance, cli-mutation-capable-skills-carry-authoring-protocol) through delta specs so the pointer form is what is checked, update MCP prompt expectations that render skill text, and add tests for the new check-workflow-state output.
+depends_on: []
+team:
+  labels:
+    - skills

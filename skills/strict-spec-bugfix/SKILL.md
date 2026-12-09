@@ -29,20 +29,13 @@ verify: strict-spec-cli verify <change-name>
 archive: strict-spec-cli archive <change-name>
 ```
 
-## CLI-Only YAML Authoring Protocol
+## Shared Guidance
 
-This skill writes `change-planning-state`, `change-delta-state`, `spec-state`,
-`tech-state`, `lessons-state`. Before its first mutation, run
-`strict-spec-cli yaml-authoring-protocol <artifact-kind>` for each kind and
-follow it, including its rule to stop and report a missing command rather than
-work around it; validate the result with `strict-spec-cli verify <change-name>`,
-`strict-spec-cli lesson-status`.
-
-## Preferred Human Language
-
-Write user-facing and generated operator-facing text in the human language named
-by `preferred_human_language` in `.strict-spec-driven/config.yaml`, unless the
-active user message asks otherwise.
+Run `strict-spec-cli check-workflow-state` first for the preferred human
+language of user-facing text, and before this skill's first write of
+`change-planning-state`, `change-delta-state`, `spec-state`, `tech-state`, or
+`lessons-state`, run `strict-spec-cli yaml-authoring-protocol <artifact-kind>`
+for that kind and follow it.
 
 ## Delegated Procedures
 
@@ -50,6 +43,7 @@ Each procedure below is owned by the skill named beside it, whose guidance is
 authoritative; follow it at the step that needs it, however the running harness
 loads it.
 
+- change-lane: owned by `strict-spec-propose`
 - requirement-interrogation: owned by `strict-spec-propose`
 - change-intake-gate: owned by `strict-spec-propose`
 - spec-artifact-routing: owned by `strict-spec-propose`
@@ -92,31 +86,33 @@ run `init` from this skill.
    route the investigation to `strict-spec-brainstorm`.
 
 4. **Propose or resume a narrow change** — `propose` a short kebab-case name,
-   usually `fix-…`; resume a populated change without regenerating it.
+   usually `fix-…`; resume a populated change without regenerating it. Choose
+   the lane through the delegated change-lane procedure: a fix restoring
+   behavior a spec already states, or a purely internal defect, is light; one
+   that corrects a requirement is full.
 
 5. **Plan the fix** — every artifact stays scoped to the bug.
    - The proposal states observed and expected behavior, the spec or contract
      violated, affected paths, adjacent issues out of scope, and unchanged
      behavior; the design records the minimal fix, why it belongs at that
      layer, and its risk to unchanged behavior.
-   - Tasks follow the delegated task-list-authoring procedure, with the
-     failing-regression task anchored ahead of the production fix; a
-     technical-only fix still covers reproduction evidence, validation
-     commands, `ready`/`verify`, and archive or archive-merge checks.
-   - The seeded requirement questions go through the delegated
+   - A task list is optional; when the fix spans sessions it follows the
+     delegated task-list-authoring procedure, with the failing-regression task
+     anchored ahead of the production fix. A technical-only fix still covers
+     reproduction evidence, validation, `ready`/`verify`, and archive checks.
+   - A full-lane fix's seeded requirement questions go through the delegated
      requirement-interrogation procedure; `open` empties only once
      reproduction, scope, expected behavior, and regression validation are
      clear.
    - Delta specs follow the delegated spec-artifact-routing and
      delta-artifact-authoring procedures, preferring `MODIFIED` when the bug
-     corrects an existing requirement; `specs/` stays empty only for a purely
-     internal defect.
+     corrects an existing requirement; `specs/` stays empty only for a light
+     fix.
 
 6. **Run the proposal checkpoint** — check every change artifact against the
-   bug, its reproduction evidence, expected behavior, main specs, standards,
-   unchanged behavior, task coverage, unresolved-question impact, and delta
-   spec and delta tech use. Fix safe in-scope documentation gaps; never expand
-   scope or silently answer a human question.
+   bug, its reproduction evidence and expected behavior, main specs, and
+   standards; fix safe in-scope documentation gaps through `generate`, never
+   expand scope or silently answer a human question.
 
 7. **Validate readiness** — `ready <change-name>` must pass; with open
    questions, explain each blocker with recommended answers and stop.
@@ -127,11 +123,12 @@ run `init` from this skill.
    behavior, every `unchanged_behavior` item holds, and no adjacent refactor,
    rename, reformat, or fix rides along unless the target fix requires it.
 
-9. **Run regression evidence** — run every Testing task's command: the targeted
-   regression fails before the fix and passes after it, or the blocker is
-   recorded and the bug is not claimed fixed. Then run the configured complete
-   project regression command from `.strict-spec-driven/config.yaml`. That
-   evidence survives step 11: a write the configured regression command neither
+9. **Run regression evidence** — run the targeted regression test, and every
+   Testing task's command when a task list exists: the targeted regression
+   fails before the fix and passes after it, or the blocker is recorded and the
+   bug is not claimed fixed. Then run the configured complete project
+   regression command from `.strict-spec-driven/config.yaml`. That evidence
+   survives step 11: a write the configured regression command neither
    compiles nor reads — currently a change-local delta-tech artifact or a
    lesson — does not invalidate passing complete project regression evidence.
    Any other later write, a delta spec, planning artifact, source, or test file

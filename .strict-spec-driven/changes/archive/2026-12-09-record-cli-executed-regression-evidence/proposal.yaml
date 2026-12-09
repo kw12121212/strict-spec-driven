@@ -1,0 +1,34 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: record-cli-executed-regression-evidence
+  status: proposed
+summary:
+  what:
+    - Add an evidence-run command that executes the configured review_evidence.project_regression.command for a change from the repository root and records exit status, timestamps, log path, and a working-tree fingerprint in a new evidence.yaml change artifact.
+    - Make verify, and through it archive, block a change whose recorded regression evidence is missing, failed, or fingerprinted against a different working tree, in projects that opt in with review_evidence.project_regression.require_cli_evidence.
+    - Let config-edit set and remove that opt-in, opt this repository in, and update review, auto, and apply guidance to record evidence through the CLI instead of self-reporting that tests ran.
+  why:
+    - verify checks only that a Testing task is marked complete; no code path executes a task command, so passing tests is an agent self-report that the workflow cannot distinguish from a test that never ran or failed.
+    - A run that passed before a later edit is still presented as proof today; a fingerprint of the tree the command ran against makes stale evidence detectable.
+scope:
+  in:
+    - The evidence-run command, its help metadata, and its MCP tool.
+    - A change-evidence schema, registry entry, example, and change-planning-state inventory coverage.
+    - verify diagnostics for missing, failed, stale, and unconfigured evidence, filtered out of ready, with next suggesting evidence-run.
+    - config-edit --require-regression-evidence and --remove-require-regression-evidence, and this repository opt-in.
+    - strict-spec-review, strict-spec-auto, and strict-spec-apply guidance, and README in both languages.
+    - Register change_evidence as an artifact type the zcode viewer plugin renders with a dedicated view, alongside the other change planning artifacts.
+  out:
+    - Retiring testing_gates or making tasks.yaml optional; that belongs to make-change-task-list-optional.
+    - Running individual task commands or measuring coverage inside the CLI; the configured command keeps owning coverage enforcement.
+    - Agent harness hooks.
+unchanged_behavior:
+  - A project that does not set require_cli_evidence observes no new verify, ready, or archive diagnostic, so upgrading the CLI is not a breaking change.
+  - 'ready output is unchanged: evidence is an archive-time gate.'
+  - Existing testing_gates and task completion checks keep their current behavior.
+roadmap:
+  milestone: contract-and-evidence-gates
+  planned_change: record-cli-executed-regression-evidence

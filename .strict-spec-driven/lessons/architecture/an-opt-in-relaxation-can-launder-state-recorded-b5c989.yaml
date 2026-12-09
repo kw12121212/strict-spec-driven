@@ -1,0 +1,19 @@
+schema: strict-spec-driven/lesson/v1
+schema_version: 1
+artifact_type: lesson
+schema_file: templates/strict-spec-driven/schemas/lesson.yaml
+lesson:
+  id: an-opt-in-relaxation-can-launder-state-recorded-b5c989
+  title: An opt-in relaxation can launder state recorded under the stricter gate
+category: architecture
+status: active
+created_at: '2026-12-09T04:42:11.628Z'
+updated_at: '2026-12-09T04:42:11.628Z'
+context: Adding a light lane that skips the requirement-intake check for changes that alter no requirement, while full-lane changes keep it.
+observation: Skipping the whole intake check for light changes meant a full change with canonical answers recorded as assumptions passed ready after one 'generate proposal --lane light', although the design said recorded questions stay enforced; the tests only covered never-seeded light changes.
+takeaway: When an opt-in mode relaxes a gate, relax only the part that new state cannot satisfy (here the missing-id check) and keep checking whatever the stricter mode already recorded; test the switch from strict to relaxed on a change carrying strict-mode state.
+applies_when: Introducing a mode, lane, or flag that disables or narrows an existing validation gate for some artifacts while state written under the stricter rule can persist across the switch.
+occurrences:
+  - origin: change split-changes-into-light-and-full-lanes (2026-12-09)
+    date: '2026-12-09'
+    evidence: Fresh-context review reproduced ready going from requirement_intake to clean after the downgrade; checkRequirementIntakeEvidence gained a recordedOnly mode in src/workflow-state.ts and a cited test covers the downgrade.

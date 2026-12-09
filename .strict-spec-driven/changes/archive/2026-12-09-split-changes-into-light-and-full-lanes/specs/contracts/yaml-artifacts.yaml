@@ -1,0 +1,37 @@
+schema: strict-spec-driven/delta-spec/v1
+schema_version: 1
+artifact_type: delta_spec
+schema_file: templates/strict-spec-driven/schemas/delta-spec.yaml
+target_spec: contracts-yaml-artifacts
+operations:
+  ADDED: {}
+  MODIFIED:
+    proposal-skills-requirement-interrogation-pass:
+      strength: MUST
+      statement: Proposal-oriented skill guidance MUST decide a change's lane before authoring it, recording light only when no main-spec requirement or scene changes, and MUST run a requirement-interrogation pass before the change-intake checklist on every full-lane path that starts from a human request, MUST answer requirement-kind items only from the active human request or replayed roadmap planned-change detail and never from repository evidence, MUST explain why each question matters and what a sufficient answer contains before posing it rather than assuming the requester knows how to answer, MUST explain the reason when an answer cannot be used yet instead of silently re-asking, and MUST record each canonical requirement answer in questions.yaml with its answered_by attribution before implementation continues; when a light change turns out to need a delta spec or scene, the guidance MUST upgrade it to full and run the pass before continuing.
+      scenarios:
+        requirement-items-are-never-answered-from-code:
+          - GIVEN: a proposal-oriented skill has repository evidence that suggests a plausible answer to a canonical requirement question
+          - WHEN: the skill performs the requirement-interrogation pass
+          - THEN: the skill asks the human rather than resolving the item from repository evidence, because code shows what the system does and not what a person wants
+        questions-are-explained-before-they-are-asked:
+          - GIVEN: a requester who has not used the strict workflow and does not know what distinguishes a problem from a solution or what an observable outcome is
+          - WHEN: the skill poses a canonical requirement question
+          - THEN: the question is accompanied by why it is asked, what a sufficient answer contains, a concrete worked example, and what the answer will change, with any workflow vocabulary defined in plain terms
+        pushback-states-its-reason:
+          - GIVEN: a requester answers a canonical requirement question with a restated solution or an answer too thin to use
+          - WHEN: the skill declines to record that answer
+          - THEN: the skill names why the answer cannot be used yet and supplies the missing criterion rather than repeating the same question unchanged
+        roadmap-detail-may-answer-requirement-items:
+          - GIVEN: a roadmap-backed proposal whose planned change and milestone detail already state the problem, outcome, trigger, non-goals, and intended reading
+          - WHEN: the skill performs the requirement-interrogation pass
+          - THEN: the skill resolves the canonical requirement questions with answered_by roadmap and does not re-ask the human
+        auto-stops-once-at-the-interrogation-checkpoint:
+          - GIVEN: strict-spec-auto is started from a human request for a full-lane change whose canonical requirement questions are unanswered
+          - WHEN: the automatic workflow reaches the requirement-interrogation checkpoint
+          - THEN: the workflow stops for human answers before proposing and resumes unattended through archive once the canonical requirement questions are resolved
+        light-lane-skips-interrogation-until-upgraded:
+          - GIVEN: a request whose change alters no main-spec requirement or scene
+          - WHEN: a proposal-oriented skill authors the change
+          - THEN: the guidance records lane light through generate proposal --lane light, poses no canonical requirement question, and upgrades with --lane full and runs the pass if a delta spec or scene becomes necessary
+  REMOVED: {}

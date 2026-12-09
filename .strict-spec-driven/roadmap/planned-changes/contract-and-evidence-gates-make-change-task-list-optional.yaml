@@ -1,0 +1,15 @@
+schema: strict-spec-driven/planned-change/v1
+schema_version: 1
+artifact_type: planned_change
+schema_file: ../../templates/strict-spec-driven/schemas/planned-change.yaml
+planned_change:
+  id: make-change-task-list-optional
+  milestone: contract-and-evidence-gates
+status: complete
+summary: 'Stop requiring tasks.yaml: verify, ready, and archive accept a change without a task list, a present task list is still validated, and regression evidence replaces testing_gates as proof that tests ran.'
+details: Remove tasks.yaml from the archive required-artifact list in src/archive.ts, skip task completeness and testing-gate checks in src/verify.ts when no task list exists, drop the rule that Implementation, Testing, and Verification must each be non-empty, and retire testing_gates in favour of the evidence artifact while keeping old task lists that carry it valid. apply keeps working for changes that have a task list and reports clearly when none exists. Update config.yaml rules.change, which require test tasks in every change and immediate task marking, so they no longer contradict optional tasks, through the owning config command. Restate the main-spec requirements that pin a required task list or testing_gates through delta specs, update the scaffold, examples, and README, QUICKSTART, and WORKFLOW_GUIDE in both languages, and update strict-spec-propose, strict-spec-apply, strict-spec-auto, and strict-spec-bugfix so a task list is written only for multi-session work.
+depends_on:
+  - record-cli-executed-regression-evidence
+team:
+  labels:
+    - evidence

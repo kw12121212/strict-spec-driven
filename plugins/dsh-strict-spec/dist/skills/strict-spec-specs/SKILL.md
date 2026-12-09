@@ -21,18 +21,12 @@ spec-edit: strict-spec-cli spec-edit <spec-id> [--spec-path <path>] --<named-arg
 scene-status: strict-spec-cli scene-status [--area <area>] [--scene <scene-id>]
 ```
 
-## CLI-Only YAML Authoring Protocol
+## Shared Guidance
 
-This skill writes `spec-state`. Before its first mutation, run
-`strict-spec-cli yaml-authoring-protocol <artifact-kind>` for each kind and
-follow it, including its rule to stop and report a missing command rather than
-work around it; validate the result with `strict-spec-cli check-workflow-state`.
-
-## Preferred Human Language
-
-Write user-facing and generated operator-facing text in the human language named
-by `preferred_human_language` in `.strict-spec-driven/config.yaml`, unless the
-active user message asks otherwise.
+Run `strict-spec-cli check-workflow-state` first for the preferred human
+language of user-facing text, and before this skill's first write of
+`spec-state`, run `strict-spec-cli yaml-authoring-protocol <artifact-kind>` for
+that kind and follow it.
 
 ## Steps
 

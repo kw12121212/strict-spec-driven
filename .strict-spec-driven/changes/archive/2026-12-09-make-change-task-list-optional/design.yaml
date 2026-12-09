@@ -1,0 +1,38 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: make-change-task-list-optional
+approach:
+  - 'verify stops listing tasks.yaml among required artifacts: when the file exists it is parsed, schema-validated, completion-checked, and gate-checked exactly as before, and when it is absent no task diagnostic is reported and totalTasks is zero.'
+  - The task-list schema drops testing_gates from its required fields; generate tasks writes testing_gates only when a gate value is set by flag or carried over from the existing file, and computeTaskListReadiness stops reporting unset gates and empty sections while still reporting a gate that names a missing Testing task.
+  - verify treats an empty-string gate as unset, so task lists written by earlier releases with empty gates stop failing; a non-empty gate naming a missing Testing task is still a blocking diagnostic.
+  - archive drops tasks.yaml from its required artifacts, and apply distinguishes a missing change from a change without a task list, naming generate tasks as the way to create one.
+decisions:
+  keep-legacy-gate-flags:
+    decision: Keep --validation-task and --unit-test-task as optional flags described as legacy rather than removing them.
+    rationale: Removing them would break every script and skill run that still passes them, while optional flags cost nothing and keep old task lists editable.
+  empty-gate-is-unset:
+    decision: Treat an empty-string testing gate as unset in verify.
+    rationale: Earlier releases wrote empty gates while a list was being built; with gates optional an empty value carries no reference to check.
+  remove-stale-scaffold-requirement:
+    decision: Remove cli-propose-scaffolds-lint-testing-task.
+    rationale: propose already creates only the change container, so the requirement describes a scaffold that no longer exists and contradicts an optional task list.
+  defer-scaffold-rule-wording:
+    decision: Leave the init scaffold config's two task rules unchanged in this change and reword them in reduce-cli-authoring-overhead.
+    rationale: template-edit re-serializes the whole asset through js-yaml and drops every guidance comment in the scaffold config, and its help advertises an asset key form (scaffold/config.yaml) that resolves to a doubled path; both are CLI authoring defects that change owns. The scaffold rules are unenforced guidance text, so the short-lived wording mismatch blocks nothing.
+  drop-task-placeholder-claims:
+    decision: Restate the task-list completeness requirement without the scaffold-placeholder clause.
+    rationale: 'Review found verify has no task placeholder check: artifacts are created lazily, so no code path can leave placeholder task text, and restating the clause would merge a MUST nothing enforces.'
+  mcp-follows-optional-tasks:
+    decision: The strict_apply_change prompt tells an agent never to run apply on a change without a task list, change_tasks lists only changes that carry one, and an active change never falls back to an archived artifact.
+    rationale: Review found the MCP surface still sent agents to apply on taskless changes and could return an unrelated archived change's task list by suffix match.
+  restate-scaffold-coverage-surface:
+    decision: Restate coverage-consistent-generated-surfaces around maintenance-generated task lists only.
+    rationale: propose no longer scaffolds a task list, so the scaffolded-task-list scenarios described behavior that no longer exists.
+alternatives:
+  - option: Keep tasks.yaml required but allow it to be empty.
+    reason: An empty required file is the same ceremony with less information, and every change would still need a generate tasks call that records nothing.
+risks:
+  - Agents trained on the old skills may still write full task lists; that stays valid, only slower.
+  - list still reports a change without a task list as proposed until it is archived, because task completion was the only progress signal list reads.

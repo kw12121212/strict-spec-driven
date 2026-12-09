@@ -1,0 +1,14 @@
+schema: strict-spec-driven/planned-change/v1
+schema_version: 1
+artifact_type: planned_change
+schema_file: ../../templates/strict-spec-driven/schemas/planned-change.yaml
+planned_change:
+  id: resolve-milestone-selectors-in-cli
+  milestone: contract-and-evidence-gates
+status: complete
+summary: Make roadmap-recommend --milestone resolve a bare number, an exact id, or an unambiguous id or title substring, and remove the selector resolution rules from skill prose.
+details: 'Move the resolution order now written in strict-spec-propose and strict-roadmap-recommend into the roadmap command layer: exact id first, then a bare number matched against the milestone numeric id prefix ignoring leading zeros or its display ordinal, then a case-insensitive substring of id or title; zero or several matches exit non-zero listing the candidates, and the resolved id is reported in the output. Update the MCP roadmapItem description to match. Restate the roadmap-recommend requirement through a delta spec, add tests for each resolution path and for ambiguity, and reduce both skills to passing the user selector through unchanged.'
+depends_on: []
+team:
+  labels:
+    - skills

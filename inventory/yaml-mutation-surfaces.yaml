@@ -170,6 +170,7 @@ artifact_families:
       - change_design
       - task_list
       - question_list
+      - change_evidence
     path_patterns:
       - .strict-spec-driven/changes/*/proposal.yaml
       - .strict-spec-driven/changes/*/design.yaml
@@ -183,8 +184,11 @@ artifact_families:
       - examples/strict-spec-driven/change-design.yaml
       - examples/strict-spec-driven/task-list.yaml
       - examples/strict-spec-driven/question-list*.yaml
+      - .strict-spec-driven/changes/*/evidence.yaml
+      - .strict-spec-driven/changes/archive/*/evidence.yaml
+      - examples/strict-spec-driven/change-evidence.yaml
     ownership: repository-owned
-    validation_owner: templates/strict-spec-driven/schemas/change-proposal.yaml, change-design.yaml, task-list.yaml, and question-list.yaml
+    validation_owner: templates/strict-spec-driven/schemas/change-proposal.yaml, change-design.yaml, task-list.yaml, question-list.yaml, and change-evidence.yaml
     operations:
       create: cli-owned
       update: cli-owned
@@ -194,12 +198,14 @@ artifact_families:
       - Task state controls apply, verify, review, and archive gates.
       - Proposal roadmap links reconcile planned-change status during archive.
       - roadmap-recommend --create reserves an empty change container through src/scaffold.ts named after the recommended planned change id; it writes no planning artifact, so it is not an owner of this family.
+      - evidence-run records CLI-executed regression evidence that verify and archive require, when the project sets require_cli_evidence, to match the current working tree.
     cli_owners:
       - propose
       - generate
       - apply
       - cancel
       - archive
+      - evidence-run
     direct_write_paths:
       - src/apply.ts
       - src/archive.ts
@@ -210,6 +216,7 @@ artifact_families:
     evidence:
       - src/propose-generation.ts
       - src/cli/cmd-generation.ts
+      - src/regression-evidence.ts
     validation_command: verify <change-name>
   change-delta-state:
     artifact_types:
@@ -564,6 +571,7 @@ mutation_surfaces:
     path_patterns:
       - src/yaml-mutation.ts
       - src/spec-tech-author.ts
+      - src/regression-evidence.ts
     mechanism: filesystem-writer
     classification: cli-owned
     operations:

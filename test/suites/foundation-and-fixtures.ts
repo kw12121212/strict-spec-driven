@@ -1781,6 +1781,15 @@ try {
     const diagnostic = unauthoredVerifyPayload.diagnostics.find(
       (entry) => entry.source === "missing_artifact" && entry.artifactPath.endsWith(`/${artifact}`),
     );
+    if (artifact === "tasks.yaml") {
+      // The task list is optional, so its absence is never a missing-artifact diagnostic.
+      context.assert(
+        diagnostic === undefined,
+        "verify does not report an unauthored task list, which is optional",
+        `diagnostics: ${JSON.stringify(unauthoredVerifyPayload.diagnostics.map((entry) => entry.artifactPath))}`,
+      );
+      continue;
+    }
     context.assert(
       Boolean(diagnostic),
       `verify reports the unauthored artifact by name (${artifact})`,
@@ -1873,18 +1882,19 @@ try {
   const help = cli(["generate", "--help", "--json"], { cwd: taskHelpRoot });
   const payload = JSON.parse(help.stdout) as { usage: string[] };
   const examples = payload.usage.filter((line) => line.trim().startsWith("strict-spec-cli generate example-change tasks "));
-  context.assert(examples.length >= 7, "task help provides creation, gate, multi-group, edit, and move examples");
+  context.assert(examples.length >= 6, "task help provides creation, multi-group, edit, and move examples");
   for (const [index, line] of examples.entries()) {
     const args = (line.trim().match(/"[^"]*"|\S+/g) ?? []).slice(1).map((word) => word.startsWith('"') ? word.slice(1, -1) : word);
     const result = cli(args, { cwd: taskHelpRoot });
     context.assert(result.status === 0, `published task example ${index + 1} executes successfully`, result.stderr);
     if (result.status !== 0) continue;
     const output = JSON.parse(result.stdout) as { valid: boolean; ready: boolean };
-    context.assert(output.valid === true && output.ready === (index >= 3), `task example ${index + 1} reports documented completeness`);
+    // Sections and testing gates are optional, so every published example leaves a ready task list.
+    context.assert(output.valid === true && output.ready === true, `task example ${index + 1} reports documented completeness`);
   }
   const artifact = yamlModule.parseYamlDocument<{
     sections: Record<string, Record<string, { text: string; command?: string }>>;
-    testing_gates: { validation_task: string; unit_test_task: string };
+    testing_gates?: { validation_task: string; unit_test_task: string };
   }>(readFileSync(path.join(taskHelpRoot, ".strict-spec-driven", "changes", "example-change", "tasks.yaml"), "utf8"));
   context.assert(
     Object.keys(artifact.sections).join(",") === "Implementation,Testing,Verification"
@@ -1892,9 +1902,8 @@ try {
       && artifact.sections.Implementation["implement-work"].text === "Implement the revised scope."
       && artifact.sections.Verification["follow-up"].text === "Review the final result."
       && artifact.sections.Testing["run-tests"].command === "bun test/run.ts"
-      && artifact.testing_gates.validation_task === "run-tests"
-      && artifact.testing_gates.unit_test_task === "run-tests",
-    "published task examples produce fixed sections, field ownership, placement, moves, and Testing gates",
+      && artifact.testing_gates === undefined,
+    "published task examples produce fixed sections, field ownership, placement, and moves without optional Testing gates",
   );
   const next = cli(["apply", "example-change"], { cwd: taskHelpRoot });
   context.assert(next.status === 0 && JSON.parse(next.stdout).taskId === "prerequisite", "apply follows the ordering created by published task examples");
@@ -1980,8 +1989,9 @@ try {
   const nonFlagGenerate = cli(["generate", changeName, "proposal", "proposal.json"], { cwd: generateTempDir });
   context.assert(nonFlagGenerate.status !== 0, "generate rejects positional JSON input");
   context.assert(
-    nonFlagGenerate.stderr.includes("Usage:") && !nonFlagGenerate.stderr.includes("<input-json>"),
-    "generate positional input failure prints named-argument usage only",
+    nonFlagGenerate.stderr.includes("Valid invocation: strict-spec-cli generate <change-name> proposal --what")
+      && !nonFlagGenerate.stderr.includes("<input-json>"),
+    "generate positional input failure prints a named-argument invocation only",
     `stderr: ${nonFlagGenerate.stderr.trim()}`,
   );
   context.assert(!existsSync(proposalPath), "generate positional input creates no artifact");
@@ -2108,13 +2118,10 @@ try {
   );
   const removalJson = JSON.parse(removePlaceholder.stdout.trim());
   context.assert(
-    removalJson.valid === true && removalJson.ready === false,
-    "generate tasks reports a successful write as valid with the incomplete list as ready:false",
-  );
-  context.assert(
-    Array.isArray(removalJson.diagnostics)
-      && removalJson.diagnostics.some((diagnostic: { fieldPath: string }) => diagnostic.fieldPath === "$.sections.Testing"),
-    "generate tasks reports the missing Testing section as a readiness diagnostic",
+    removalJson.valid === true && removalJson.ready === true
+      && Array.isArray(removalJson.diagnostics) && removalJson.diagnostics.length === 0,
+    "[req:cli-foundation#cli-generate-tasks-upserts-single-tasks] generate tasks reports a list holding only Implementation tasks as ready, since sections are optional",
+    removePlaceholder.stdout,
   );
 
   // Appending a Testing task and setting gates still writes while the list is incomplete.
@@ -2126,10 +2133,9 @@ try {
   context.assert(testingTask.status === 0, "generate tasks appends a Testing task and sets gates", `stderr: ${testingTask.stderr.trim()}`);
   const testingTaskJson = JSON.parse(testingTask.stdout.trim());
   context.assert(
-    testingTaskJson.valid === true
-      && testingTaskJson.ready === false
-      && testingTaskJson.diagnostics.some((diagnostic: { fieldPath: string }) => diagnostic.fieldPath === "$.sections.Verification"),
-    "generate tasks still reports the missing Verification section while writing the append",
+    testingTaskJson.valid === true && testingTaskJson.ready === true,
+    "generate tasks does not report the absent Verification section as a readiness gap",
+    testingTask.stdout,
   );
 
   // Completing the task list clears the readiness diagnostics.
@@ -2912,7 +2918,7 @@ try {
     .filter((d: { source: string }) => d.source === "missing_artifact")
     .map((d: { artifactPath: string }) => d.artifactPath.split("/").pop());
   context.assert(
-    missingArtifactPaths.sort().join(",") === "proposal.yaml,questions.yaml,tasks.yaml",
+    missingArtifactPaths.sort().join(",") === "proposal.yaml,questions.yaml",
     "verify reports every unauthored artifact and not the one that was authored",
     JSON.stringify(missingArtifactPaths),
   );
@@ -3167,7 +3173,7 @@ try {
   context.assert(
     placeholderVerifyJson.diagnostics.filter(
       (d: { source: string }) => d.source === "missing_artifact",
-    ).length === 4,
+    ).length === 3,
     "verify reports each unauthored required artifact rather than grading placeholder content",
     placeholderVerify.stdout.trim(),
   );
@@ -3181,12 +3187,10 @@ try {
   const emptySectionVerify = cli(["verify", completenessChange], { cwd: verifyCompletenessDir });
   const emptySectionJson = JSON.parse(emptySectionVerify.stdout.trim());
   context.assert(
-    emptySectionJson.diagnostics.some(
-      (d: { source: string; fieldPath: string }) => d.source === "task_completeness" && d.fieldPath === "$.sections.Testing",
-    ) && emptySectionJson.diagnostics.some(
-      (d: { source: string; fieldPath: string }) => d.source === "task_completeness" && d.fieldPath === "$.sections.Verification",
+    !emptySectionJson.diagnostics.some(
+      (d: { source: string; fieldPath: string }) => d.source === "task_completeness" || d.fieldPath.startsWith("$.testing_gates"),
     ),
-    "verify reports empty required sections as completeness diagnostics",
+    "[req:cli-foundation#cli-verify-checks-task-list-completeness] verify accepts a task list holding only Implementation tasks and no testing gates",
     emptySectionVerify.stdout.trim(),
   );
 

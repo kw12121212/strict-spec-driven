@@ -1,0 +1,40 @@
+schema: strict-spec-driven/task-list/v2
+schema_version: 2
+artifact_type: task_list
+schema_file: templates/strict-spec-driven/schemas/task-list.yaml
+change: gate-delta-requirements-on-test-citations
+sections:
+  Implementation:
+    add-citation-module:
+      text: Add src/requirement-citations.ts with the token grammar, glob walker, post-archive requirement universe, and the uncited and dangling analyses.
+      status: complete
+    wire-verify:
+      text: Call the citation analyses from verifyChange with blocking diagnostics that name each remedy command.
+      status: complete
+    add-config-flags:
+      text: Add --citation-test-glob and --remove-citation-test-glob to config-edit and type requirement_citations in the config schema.
+      status: complete
+    add-citation-status:
+      text: Add the citation-status command with registry, metadata, MCP tool, inventory, and operation-matrix entries.
+      status: complete
+    configure-and-cite:
+      text: Configure this repository test globs through config-edit and cite every requirement this change adds from its tests.
+      status: complete
+    update-skills-and-docs:
+      text: Update strict-spec-propose, strict-spec-apply, strict-spec-review, and README in both languages for citations.
+      status: complete
+  Testing:
+    add-citation-tests:
+      text: Add regression tests for every scenario in the delta spec, including fixtures that build tokens dynamically.
+      status: complete
+    run-full-regression:
+      text: Run the complete project regression with the coverage gate.
+      status: complete
+      command: bun scripts/coverage-gate.ts --threshold 78
+  Verification:
+    verify-and-review:
+      text: Pass ready and verify, review every changed file, and archive.
+      status: complete
+testing_gates:
+  validation_task: run-full-regression
+  unit_test_task: run-full-regression

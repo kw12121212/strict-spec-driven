@@ -1,0 +1,45 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: gate-delta-requirements-on-test-citations
+approach:
+  - A new src/requirement-citations.ts module owns the token grammar, a dependency-free glob walker over configured test source globs (always skipping node_modules, .git, and dist), the requirement universe, and the two analyses; verify and citation-status both call it so the gate and the report cannot disagree.
+  - 'The requirement universe is the state archive would produce, following active-change-gates-resolve-against-post-archive-state: every main-spec requirement, plus requirements this change ADDs, minus those it REMOVEs; requirements ADDED by other active changes also count as existing so one active change does not flag another change citation as dangling.'
+  - config-edit gains --citation-test-glob and --remove-citation-test-glob that append and remove entries of requirement_citations.test_globs, and the config schema types that subtree strictly while the config root keeps allowing unknown fields.
+  - Citation gating is opt-in, triggered by a configured test glob and never by the presence of a spec, following the scene precedent that upgrading the CLI is not a breaking change; ready filters citation diagnostics because citing tests are written during implementation, so citations are an archive-time gate like task completion.
+decisions:
+  citation-token-format:
+    decision: A citation is the literal token [req:<spec-id>#<requirement-id>] anywhere in a scanned file.
+    rationale: Spec-qualified ids stay unambiguous even though requirement ids are only unique by convention today, and a bracketed literal works in any test runner, comment, or assertion description without a framework API.
+  gate-only-delta-must-requirements:
+    decision: When citations are configured, verify requires citations only for MUST requirements the change ADDS or MODIFIES; SHOULD and MAY requirements and untouched requirements are reported by citation-status only.
+    rationale: The operator chose incremental coverage over a backfill of about 490 requirements, and SHOULD or MAY requirements are not binding enough to block archive.
+  dangling-citations-block:
+    decision: Any scanned citation naming a spec or requirement absent from the post-archive universe blocks verify of every active change.
+    rationale: A dangling citation is the same rot that sank the removed mapping; reporting it where it appears forces the citation to be removed or retargeted together with the requirement change that orphaned it.
+  fixtures-build-tokens-dynamically:
+    decision: Test fixtures that need a fake or deliberately dangling citation build the token by string concatenation so the literal never appears in scanned source.
+    rationale: This repository scans its own test sources, so a literal negative fixture would itself be reported as a dangling citation.
+  no-scene-step-reordering:
+    decision: The delta scene adds an exception flow to roadmap-backed-change-reaches-archive rather than a new main-flow step.
+    rationale: Delta-scene ADDED main-flow steps append after ship, which would misplace a citation step; the observable new behavior is the refusal path, which an exception flow states exactly.
+  opt-in-by-config:
+    decision: Projects without requirement_citations.test_globs are not gated at all.
+    rationale: The first regression run showed that gating unconfigured projects blocks every existing project at its next MUST change after a CLI upgrade; AGENTS.md records the opposite convention for scenes, where checking is triggered by opting in and an upgrade is never breaking.
+  ready-filters-declared-sources:
+    decision: ready filters the citation diagnostic sources through one exported list, REQUIREMENT_CITATION_DIAGNOSTIC_SOURCES, rather than an inline string test.
+    rationale: A shared registry keeps the archive-time sources ready ignores from drifting as gates are added, following shared-name-classification-registry.
+  reject-non-repository-globs:
+    decision: config-edit refuses an empty, absolute, or parent-traversing citation glob.
+    rationale: An absolute glob silently scans nothing, so verify would report every requirement uncited with no hint, and a parent-traversing glob would scan outside the repository.
+alternatives:
+  - option: Restore a spec-side mapping of requirements to test files.
+    reason: 'It reproduces both reasons the mapping was removed on 2026-08-08: entries rot on rename and nothing reads them.'
+  - option: Require citations for every MUST requirement in the repository.
+    reason: It blocks every change until about 490 requirements are backfilled, which the operator declined.
+  - option: Run each cited test to prove it exercises the requirement.
+    reason: Test runners have no portable per-assertion entry point, and execution evidence belongs to record-cli-executed-regression-evidence.
+risks:
+  - An agent may attach a citation to an unrelated assertion; the gate proves a citation exists, not that it is relevant, so review must judge relevance.
+  - Scanning large test trees on every verify adds latency; the walker reads only files under each glob static prefix.

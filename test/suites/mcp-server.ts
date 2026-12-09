@@ -218,6 +218,14 @@ export async function runMcpServerSuite(context: TestContext): Promise<void> {
   context.assert(mutatingToolNames.includes("propose_change"), "MCP mutating tools include change proposal");
   context.assert(mutatingToolNames.includes("generate_change_artifact"), "MCP mutating tools include artifact generation");
   context.assert(mutatingToolNames.includes("mark_next_task_complete"), "MCP mutating tools include task-state completion");
+  {
+    const evidenceTool = toolsModule.MUTATING_TOOL_DEFINITIONS.find((tool) => tool.name === "evidence_run");
+    context.assert(
+      evidenceTool?.cliCommand === "evidence-run" && evidenceTool?.safety === "write",
+      "MCP exposes evidence-run as a write tool so an MCP-only host can record regression evidence",
+      JSON.stringify(evidenceTool),
+    );
+  }
   context.assert(mutatingToolNames.includes("roadmap_sync"), "MCP mutating tools include roadmap sync");
   context.assert(mutatingToolNames.includes("archive_change"), "MCP mutating tools include archive");
   context.assert(
@@ -257,6 +265,12 @@ export async function runMcpServerSuite(context: TestContext): Promise<void> {
       "the MCP tool inventory exposes the scene authoring and status tools",
       JSON.stringify({ sceneEditTool: sceneEditTool?.safety, sceneStatusTool: sceneStatusTool?.safety }),
     );
+    const citationStatusTool = toolsModule.READ_ONLY_TOOL_DEFINITIONS.find((tool) => tool.name === "citation_status");
+    context.assert(
+      citationStatusTool?.safety === "read" && citationStatusTool?.cliCommand === "citation-status",
+      "the MCP tool inventory exposes citation-status as a read-only tool",
+      JSON.stringify(citationStatusTool),
+    );
     context.assert(
       sceneEditTool?.description.includes("scene-state") === true
         && sceneEditTool?.description.includes("yaml-authoring-protocol scene-state") === true,
@@ -291,10 +305,11 @@ export async function runMcpServerSuite(context: TestContext): Promise<void> {
   context.assert(
     roadmapBackedProposePrompt.includes("strict-roadmap-recommend")
       && roadmapBackedProposePrompt.includes("roadmap-recommend")
-      && roadmapBackedProposePrompt.includes("unambiguous numeric shorthand")
+      && roadmapBackedProposePrompt.includes("Pass it unchanged as roadmap-recommend --milestone")
+      && !roadmapBackedProposePrompt.includes("numeric shorthand")
       && roadmapBackedProposePrompt.includes("roadmap-recommend --milestone")
       && roadmapBackedProposePrompt.includes("do not auto-invoke strict-spec-auto"),
-    "MCP propose prompt renders roadmap-backed proposal guidance when roadmapItem is supplied",
+    "[req:cli-foundation#cli-propose-roadmap-backed-guidance] MCP propose prompt renders roadmap-backed proposal guidance that passes the selector through unchanged when roadmapItem is supplied",
   );
   const archivePrompt = promptsModule.renderStrictPrompt("strict_archive_change", { change: "demo-change" }).messages[0]?.content.text ?? "";
   context.assert(
@@ -317,7 +332,8 @@ export async function runMcpServerSuite(context: TestContext): Promise<void> {
   context.assert(roadmapPrompt.includes("roadmap-recommend"), "MCP roadmap prompt renders scripted recommendation guidance");
   const parameterizedRoadmapPrompt = promptsModule.renderStrictPrompt("strict_roadmap_recommend", { roadmapItem: "5" }).messages[0]?.content.text ?? "";
   context.assert(
-    parameterizedRoadmapPrompt.includes("unambiguous numeric shorthand")
+    parameterizedRoadmapPrompt.includes("Pass it unchanged as roadmap-recommend --milestone")
+      && !parameterizedRoadmapPrompt.includes("numeric shorthand")
       && parameterizedRoadmapPrompt.includes("roadmap-recommend --milestone"),
     "MCP roadmap prompt renders parameterized milestone recommendation guidance",
   );
@@ -641,7 +657,7 @@ export async function runMcpServerSuite(context: TestContext): Promise<void> {
     context.assert(
       roadmapPromptMessages?.[0]?.content.text.includes("strict-roadmap-recommend") === true
         && roadmapPromptMessages?.[0]?.content.text.includes("roadmap-recommend") === true
-        && roadmapPromptMessages?.[0]?.content.text.includes("generate proposal, design, questions, and delta-spec artifacts") === true,
+        && roadmapPromptMessages?.[0]?.content.text.includes("then design, questions, and delta-spec artifacts as the lane requires") === true,
       "MCP protocol prompts/get renders roadmap-backed propose guidance",
     );
     await transport.close();
@@ -724,7 +740,7 @@ export async function runMcpServerSuite(context: TestContext): Promise<void> {
     roadmapSkill.includes("roadmap-recommend")
       && roadmapBackedPrompt.includes("strict-roadmap-recommend")
       && roadmapBackedPrompt.includes("roadmap-recommend --milestone")
-      && roadmapBackedPrompt.includes("unambiguous numeric shorthand"),
+      && roadmapBackedPrompt.includes("Pass it unchanged as roadmap-recommend --milestone"),
     "MCP propose roadmap prompt tracks roadmap-backed skill guidance",
   );
   context.assert(applySkill.includes("next pending task") && applyPrompt.includes("next pending task"), "MCP apply prompt tracks skill next-pending-task wording");

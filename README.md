@@ -111,7 +111,9 @@ Subcommands available after `bun run build` (or via installed `node dist/strict-
 | `init` | Scaffold `.strict-spec-driven/` in a project |
 | `propose <name>` | Create a new strict change scaffold |
 | `apply <name>` | Complete the next pending task in a change |
-| `verify <name>` | Validate a change's artifacts and task completion |
+| `verify <name>` | Validate a change's artifacts and, when it carries a task list, task completion |
+| `citation-status [--spec <id>]` | Report requirement citation coverage and dangling citations; never gates |
+| `evidence-run <name>` | Run the configured regression command and record CLI-executed evidence for a change |
 | `archive <name>` | Merge delta specs and move change to archive |
 | `ship <name>` | Read archived change summary for git commit handoff |
 | `migrate` | Convert `.spec-driven/` bootstrap state to `.strict-spec-driven/` |
@@ -154,7 +156,7 @@ Skills are Agent Skills packages installed via `install.sh`. Invoke them in Clau
 |---|---|
 | `/strict-spec-init` | Initialize strict workflow in a project |
 | `/strict-spec-propose` | Propose a new change, standalone or scoped to a named roadmap milestone |
-| `/strict-spec-apply` | Implement tasks in a change |
+| `/strict-spec-apply` | Implement a change, task by task when it carries a task list |
 | `/strict-spec-review` | Verify a change is complete, then review its code quality from evidence |
 | `/strict-spec-archive` | Archive a completed change and commit it; `git push` waits for your confirmation |
 | `/strict-spec-auto` | End-to-end automated change lifecycle, ending in a commit; never pushes |
@@ -187,9 +189,11 @@ Standalone planned-change files use a canonical, CLI-owned filename: `<milestone
 
 ## Requirement Interrogation
 
-Every path that starts from a human request — `/strict-spec-brainstorm`,
+Every full-lane path that starts from a human request — `/strict-spec-brainstorm`,
 `/strict-spec-propose`, `/strict-spec-bugfix`, `/strict-spec-auto` — interrogates
-the *need* before the change-intake gate interrogates the *solution*. It runs
+the *need* before the change-intake gate interrogates the *solution*; a
+light-lane change, which alters no main-spec requirement or scene, skips it
+until it is upgraded. It runs
 first because a well-scoped change built against a misread need is still the
 wrong change.
 
@@ -200,7 +204,10 @@ planned-change and milestone detail may answer them.
 
 The first `generate <change-name> questions ...` invocation seeds five canonical
 questions into `questions.yaml` as open entries, so a newly authored change is
-blocked until they are answered:
+blocked until they are answered. A change recorded in the light lane
+(`generate <change-name> proposal --lane light`, for work that changes no
+main-spec requirement or scene) is seeded with none until it is upgraded to
+the full lane; see WORKFLOW_GUIDE.md:
 
 | Question id | Asks | A sufficient answer contains |
 |---|---|---|
@@ -280,6 +287,66 @@ field, so adopting scenes is incremental and upgrading the CLI is not a breaking
 change. Scenes live under `.strict-spec-driven/scenes/<area>/`, are edited
 outside a change with `/strict-scene-edit`, and are merged into that store by
 `archive` when a change carries delta scenes.
+
+## Regression Evidence
+
+A Testing task marked complete is the agent's own report that tests ran. A
+project can require proof the CLI recorded itself:
+
+```bash
+strict-spec-cli config-edit --require-regression-evidence
+strict-spec-cli evidence-run <change-name>
+```
+
+`evidence-run` runs `review_evidence.project_regression.command` from the
+repository root, writes its output to
+`.strict-spec-driven/.runtime/evidence/<change-name>.log` (the `.runtime`
+directory ignores itself), and records the exit status and a fingerprint of the
+working tree in the change's `evidence.yaml`. Once the project opts in, `verify`
+and `archive` refuse a change whose evidence is missing, failed, or recorded
+against a different tree, and name `evidence-run` as the remedy. The fingerprint
+excludes `.strict-spec-driven/`, so marking tasks, recording lessons, and
+archiving keep evidence fresh, while any other edit after the run requires a
+rerun. A project that does not opt in sees no new diagnostic, and `ready` never
+checks evidence.
+
+## Optional Task List
+
+`tasks.yaml` is optional. `verify`, `ready`, and `archive` accept a change that
+has none, and `apply` reports that such a change has no task list. Write one with
+`generate <change-name> tasks` only for work that spans sessions or needs a
+durable checklist; a present task list is still schema-validated, and any
+pending task in it still blocks `verify` and `archive`. Its sections may be
+partial, and the `testing_gates` block is an optional legacy reference: the
+configured regression command, recorded by `evidence-run` where the project opts
+in, is the proof that tests ran.
+
+## Requirement Citations
+
+A test cites the requirement it demonstrates by carrying the literal token
+`[req:<spec-id>#<requirement-id>]` anywhere in its source — in a test name, an
+assertion description, or a comment. The citation lives next to the test, so
+deleting the test deletes the citation, and `verify` reads it, so it is never
+write-only bookkeeping. Record which files are scanned once per project:
+
+```bash
+strict-spec-cli config-edit --citation-test-glob 'test/**/*.ts'
+```
+
+`verify` then blocks a change in two cases: a MUST requirement its delta specs
+ADD or MODIFY is cited by no scanned file, and the diagnostic names the token to
+add; or a scanned file cites a requirement that will not exist once the change
+is archived, and the diagnostic names the file and line. Only requirements the
+change touches are gated, so existing requirements need no backfill, and SHOULD
+and MAY requirements are never gated. Gating is opt-in: a project that records no
+scan glob sees no citation diagnostic, so upgrading the CLI is not a breaking
+change. `ready` ignores citations, because the citing tests are written during
+implementation.
+
+`strict-spec-cli citation-status [--spec <spec-id>]` reports repository-wide
+coverage — requirements per spec, how many are cited, the uncited ids, and any
+dangling citation — and always exits zero. A citation proves that a test points
+at a requirement, not that it tests it; `/strict-spec-review` judges relevance.
 
 ## Change Intake Question Gate
 

@@ -1,0 +1,81 @@
+schema: strict-spec-driven/delta-spec/v1
+schema_version: 1
+artifact_type: delta_spec
+schema_file: templates/strict-spec-driven/schemas/delta-spec.yaml
+target_spec: cli-foundation
+operations:
+  ADDED:
+    cli-check-workflow-state-reports-shared-guidance:
+      strength: MUST
+      statement: When .strict-spec-driven/ exists and its config validates, check-workflow-state MUST print its existing confirmation line first and then report the preferred human language read from the preferred_human_language field of .strict-spec-driven/config.yaml, reporting English as the default and naming why when the field is absent or blank or the project has no config.yaml, and a line directing yaml-authoring-protocol <artifact-kind> to be run before the first mutation of a repository-owned YAML artifact together with the no-fallback boundary statement rendered from the protocol module rather than from a literal; its exit codes, its missing-state and invalid-config output, and its refusal of arguments MUST stay unchanged.
+      scenarios:
+        reports-configured-language:
+          - GIVEN: a project whose config.yaml sets preferred_human_language to Chinese
+          - WHEN: check-workflow-state runs
+          - THEN: it exits 0, its first line is the existing confirmation, and its output names Chinese and preferred_human_language
+        reports-default-language:
+          - GIVEN: a project whose config.yaml has no preferred_human_language field, or that has no config.yaml
+          - WHEN: check-workflow-state runs
+          - THEN: it exits 0 and reports English as the default, naming whether the field is unset or the config file is absent
+        reports-protocol-pointer:
+          - GIVEN: a project with valid workflow state
+          - WHEN: check-workflow-state runs
+          - THEN: its output names yaml-authoring-protocol <artifact-kind> and states the protocol module's no-fallback boundary statement verbatim
+        missing-state-unchanged:
+          - GIVEN: a directory without .strict-spec-driven/
+          - WHEN: check-workflow-state runs
+          - THEN: it exits 1 with the existing missing-state message and reports no language or protocol line
+  MODIFIED:
+    all-skills-preferred-human-language-guidance:
+      strength: MUST
+      statement: Every bundled strict skill MUST carry exactly one Shared Guidance section, stated as a single sentence, that names strict-spec-cli check-workflow-state as the command reporting the human language recorded by the preferred_human_language field of .strict-spec-driven/config.yaml, and MUST NOT carry a separate Preferred Human Language or CLI-Only YAML Authoring Protocol section. Skill packaging validation MUST report a diagnostic naming the offending skill when the Shared Guidance section is absent or repeated, when it does not name check-workflow-state, when it holds more than one sentence, or when the skill still carries a retired section heading, and the single-sentence check MUST NOT count an ordinary prose abbreviation as a sentence end.
+      scenarios:
+        every-skill-states-the-guidance-in-one-sentence:
+          - GIVEN: the bundled strict skill directory
+          - WHEN: skill packaging validation inspects each SKILL.md
+          - THEN: every skill carries one Shared Guidance section that names check-workflow-state in a single sentence and no Preferred Human Language section
+        validation-reports-a-skill-missing-an-identifier:
+          - GIVEN: a bundled strict skill whose Shared Guidance section does not name check-workflow-state
+          - WHEN: the strict skill validation command runs
+          - THEN: the command exits non-zero and reports a diagnostic naming the offending skill path and the missing check-workflow-state identifier
+        an-abbreviation-does-not-end-a-sentence:
+          - GIVEN: a bundled strict skill whose Shared Guidance sentence contains an ordinary prose abbreviation such as e.g. or i.e.
+          - WHEN: the strict skill validation command runs
+          - THEN: the command reports no single-sentence diagnostic for that skill
+        a-second-sentence-is-still-reported:
+          - GIVEN: a bundled strict skill whose Shared Guidance section states the guidance and then adds a second sentence
+          - WHEN: the strict skill validation command runs
+          - THEN: the command exits non-zero and reports the single-sentence diagnostic naming that skill path
+        a-restored-language-section-is-reported:
+          - GIVEN: a bundled strict skill that carries a Preferred Human Language or CLI-Only YAML Authoring Protocol section alongside its Shared Guidance section
+          - WHEN: the strict skill validation command runs
+          - THEN: the command exits non-zero and reports a diagnostic naming that skill path and the retired section
+    cli-mutation-capable-skills-carry-authoring-protocol:
+      strength: MUST
+      statement: Every bundled skill that directs a CLI-owned create, update, named removal, or deletion of a repository-owned YAML artifact MUST name, in its one Shared Guidance sentence, the artifact kinds the skill writes and the strict-spec-cli yaml-authoring-protocol <artifact-kind> command that renders the live artifact-bound protocol, and MUST direct running that command before the first write of each kind; the skill MUST NOT carry a separate CLI-only YAML authoring section. The skill MUST NOT be required to restate the ordered authoring steps, the validation command, the schema and example lookups, or the no-fallback boundary, because the named command reports all of them bound to the artifact kind, and validation MUST report a mutation-capable skill whose Shared Guidance omits the pointer command or every inventoried artifact kind, or that restates an ordered protocol step.
+      scenarios:
+        mutation-skill-presents-protocol-pointer:
+          - GIVEN: a bundled skill that directs a CLI-owned mutation for an inventoried YAML artifact family
+          - WHEN: the skill package is validated
+          - THEN: the skill's Shared Guidance names its artifact kinds and strict-spec-cli yaml-authoring-protocol <artifact-kind>, and a skill whose section omits the pointer command or names no inventoried artifact kind is reported
+        pointer-reaches-the-no-fallback-boundary:
+          - GIVEN: a bundled mutation-capable skill and an authoring step that cannot be completed because a required command, schema, or example is unavailable
+          - WHEN: the agent follows the skill's direction to run the authoring-protocol command before the first write
+          - THEN: the command output states the boundary that directs the agent to stop and report the missing capability rather than write the YAML artifact by any other means
+        restated-protocol-steps-are-reported:
+          - GIVEN: a bundled mutation-capable skill that restates an ordered protocol step title
+          - WHEN: the skill package is validated
+          - THEN: validation reports a diagnostic naming the restated step
+        read-only-skill-exempt:
+          - GIVEN: a bundled skill whose CLI usage is limited to inspection and validation commands
+          - WHEN: the skill package is validated
+          - THEN: the skill is not required to name the pointer command or artifact kinds in its Shared Guidance section
+        no-direct-write-instruction-remains:
+          - GIVEN: a bundled mutation-capable skill
+          - WHEN: its instructions for mutating a repository-owned YAML path are read
+          - THEN: no instruction directs writing that path through direct text editing, shell redirection, a heredoc, a constructed payload file, or an ad hoc writer script
+        a-restored-protocol-section-is-reported:
+          - GIVEN: a bundled skill that carries a CLI-Only YAML Authoring Protocol section
+          - WHEN: the skill package is validated
+          - THEN: validation reports a diagnostic naming that skill path and the retired section
+  REMOVED: {}

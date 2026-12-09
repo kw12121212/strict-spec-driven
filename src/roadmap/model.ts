@@ -414,6 +414,29 @@ export type RoadmapRecommendResult = {
    */
   refineAction: RoadmapRefineAction | null;
   candidates: RoadmapRecommendationCandidate[];
+  /** Present only when a milestone selector was supplied and resolved to exactly one milestone. */
+  resolvedMilestone?: RoadmapResolvedMilestone;
+  /**
+   * Present only when a milestone selector was supplied and refused: the tied milestones, or every
+   * active milestone when nothing matched.
+   */
+  milestoneCandidates?: MilestoneSelectorCandidate[];
+};
+
+/** How a roadmap-recommend --milestone selector matched; see src/roadmap/selector.ts. */
+export type MilestoneSelectorMatch = "exact-id" | "id-prefix" | "ordinal" | "substring";
+
+export type MilestoneSelectorCandidate = {
+  id: string;
+  title: string;
+  displayOrdinal: number;
+};
+
+export type RoadmapResolvedMilestone = {
+  selector: string;
+  id: string;
+  title: string;
+  matchedBy: MilestoneSelectorMatch;
 };
 
 export type RoadmapSyncResult = {

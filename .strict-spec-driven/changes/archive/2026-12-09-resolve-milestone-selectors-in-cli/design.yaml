@@ -1,0 +1,32 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: resolve-milestone-selectors-in-cli
+approach:
+  - recommendRoadmapChange takes milestoneSelector instead of milestoneId, resolves it after the roadmap loads, and on failure returns status roadmap-error, valid false, a diagnostic on the roadmap index naming the selector, the tier order, and the candidates (every active milestone for no match, the tied ones for several), plus a milestoneCandidates list of id, title, and displayOrdinal. On success it scopes, refuses awaiting refinement, and reports with the resolved id, and the result carries resolvedMilestone {selector, id, title, matchedBy}.
+  - 'A new src/roadmap/selector.ts exports resolveMilestoneSelector(selector, milestones) over the active roadmap''s ordered milestone statuses, trimming surrounding whitespace and refusing a blank selector. It tries tiers in order and stops at the first tier with any match: exact id (matchedBy exact-id); for a selector of digits only, milestones whose id starts with digits and a hyphen of equal numeric value compared as BigInt (matchedBy id-prefix), then the milestone whose displayOrdinal equals it (matchedBy ordinal); otherwise milestones whose id or title contains the selector case-insensitively (matchedBy substring). One match resolves; zero or several return the candidate list.'
+  - cmd-roadmap prints resolvedMilestone or milestoneCandidates in the compact output only when --milestone was supplied, and builds detailsCommand and the --create rerun command from the resolved id, which always matches the milestone id pattern and needs no quoting; a refused selector's detailsCommand points at roadmap-status, since --details would be refused the same way. The help flag label becomes <milestone-selector>; the skills and MCP prompts pass the user's selector as --milestone <milestone-selector> and report a refusal's candidates rather than resolving anything themselves.
+decisions:
+  numbers-do-not-fall-through:
+    decision: A digits-only selector resolves only by numeric id prefix or display ordinal and never falls through to substring matching.
+    rationale: A number the operator typed means a position; matching it as a substring of a title such as a year would silently select an unrelated milestone, while a refusal listing the milestones lets the operator retype.
+  tiers-stop-at-first-match:
+    decision: Resolution stops at the first tier that matches anything, so a tie is reported only within one tier.
+    rationale: An exact id must always win over substrings of other ids that contain it, and two milestones sharing a numeric prefix or a substring are a genuine ambiguity the operator should resolve.
+  resolution-failure-is-roadmap-error:
+    decision: A selector matching no milestone or several returns status roadmap-error with a diagnostic and exit 1, replacing the no-candidate status an unknown exact id produced.
+    rationale: no-candidate means the milestone exists but has no eligible work; an unknown or ambiguous selector is an input error that needs the candidate list, not a blocker report.
+  no-delta-scene:
+    decision: Record no delta scene.
+    rationale: The live workflow scene roadmap-backed-change-reaches-archive already covers the agent asking the CLI for a recommendation; this change moves how a selector argument is interpreted from skill prose into that same command, adding no actor or flow step, and a refused selector is the command's usage diagnostic.
+  id-prefix-before-ordinal:
+    decision: A digits-only selector tries the numeric id prefix as its own tier before the display ordinal.
+    rationale: A prefix is part of the id and never moves, while ordinals shift as earlier milestones are archived; one combined number tier made '3' ambiguous between '0003-alpha' and the third displayed milestone, refusing the prefix shorthand the skills resolved before (found in review).
+alternatives:
+  - option: Add a separate roadmap-resolve-milestone command the skills call before roadmap-recommend.
+    reason: It keeps a two-step dance in every skill; resolving inside the command the skills already run removes the step entirely.
+  - option: Prefer incomplete milestones when a substring matches several.
+    reason: A hidden preference makes the same selector resolve differently as milestones complete; refusing with candidates is deterministic.
+risks:
+  - A broad substring such as cli matches many milestones and is refused; the diagnostic lists the candidates so the operator can retype an exact id or ordinal.

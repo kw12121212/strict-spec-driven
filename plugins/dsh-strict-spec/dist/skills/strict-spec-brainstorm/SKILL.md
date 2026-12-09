@@ -26,19 +26,13 @@ ready: strict-spec-cli ready <change-name>
 verify: strict-spec-cli verify <change-name>
 ```
 
-## CLI-Only YAML Authoring Protocol
+## Shared Guidance
 
-This skill writes `change-planning-state`, `change-delta-state`, `scene-state`.
-Before its first mutation, run
-`strict-spec-cli yaml-authoring-protocol <artifact-kind>` for each kind and
-follow it, including its rule to stop and report a missing command rather than
-work around it; validate the result with `strict-spec-cli verify <change-name>`.
-
-## Preferred Human Language
-
-Write user-facing and generated operator-facing text in the human language named
-by `preferred_human_language` in `.strict-spec-driven/config.yaml`, unless the
-active user message asks otherwise.
+Run `strict-spec-cli check-workflow-state` first for the preferred human
+language of user-facing text, and before this skill's first write of
+`change-planning-state`, `change-delta-state`, or `scene-state`, run
+`strict-spec-cli yaml-authoring-protocol <artifact-kind>` for that kind and
+follow it.
 
 ## Delegated Procedures
 
@@ -46,6 +40,7 @@ Each procedure below is owned by the skill named beside it, whose guidance is
 authoritative; follow it at the step that needs it, however the running harness
 loads it.
 
+- change-lane: owned by `strict-spec-propose`
 - requirement-interrogation: owned by `strict-spec-propose`
 - scene-first-routing: owned by `strict-spec-propose`
 - change-intake-gate: owned by `strict-spec-propose`
@@ -77,9 +72,10 @@ run `init` from this skill.
    repository already answers.
 
 3. **Converge until decision-ready** — through discussion, settle:
-   - the problem, outcome, trigger, non-goals, and intended reading, asked with
-     the delegated requirement-interrogation procedure; only the requester can
-     answer them
+   - the lane, decided with the delegated change-lane procedure, and for a
+     full-lane change the problem, outcome, trigger, non-goals, and intended
+     reading, asked with the delegated requirement-interrogation procedure;
+     only the requester can answer them
    - the situation, asked with the delegated scene-first-routing procedure
      before any requirement is discussed
    - scope in and out, unchanged behavior, tradeoffs, and risks, with
@@ -89,25 +85,27 @@ run `init` from this skill.
    - what still needs a human answer before implementation
 
 4. **Confirm the proposal summary** — present the kebab-case change name (the
-   user's, if given), goal and scope, expected spec areas or the technical-only
+   user's, if given), the lane, goal and scope, expected spec areas or the technical-only
    rationale for none, settled decisions, and open questions. Scaffold nothing
    until the user explicitly confirms; on revisions, keep brainstorming and
    re-summarize.
 
 5. **Scaffold and populate** — after confirmation, `propose <change-name>`,
-   then generate the proposal, design, and questions from the confirmed
-   summary (`strict-spec-cli generate --help --json`); populate `tasks.yaml`
-   with the delegated task-list-authoring procedure; author the delta scene
+   then generate the proposal with its lane, and the design and questions a
+   full-lane change requires or a light one has a trade-off or decision for,
+   from the confirmed summary (`strict-spec-cli generate <change-name> <artifact> --help --json`); for work spanning
+   sessions, populate the optional `tasks.yaml` with the delegated
+   task-list-authoring procedure; author the delta scene
    (after `scene-status`), delta specs, and delta tech with the delegated
    delta-artifact-authoring procedure, only where routing called for them.
 
 6. **Run the proposal checkpoint** — before validation, check every change
-   artifact against the confirmed brainstorm summary, main specs, standards,
-   and project constraints for decision-ready detail in scope, unchanged
-   behavior, design decisions, task coverage, unresolved-question impact, delta
-   spec scenarios (or the justified absence of a delta spec), and delta tech
-   use. Fix safe in-scope documentation gaps through `generate`; record a human
-   question rather than answering it, and return to step 4 if scope changes.
+   artifact against the confirmed summary, main specs, standards, and project
+   constraints for decision-ready scope, unchanged behavior, design decisions,
+   task coverage, unresolved-question impact, delta spec scenarios, and delta
+   tech use when applicable; fix safe in-scope documentation gaps through
+   `generate`, record a human question rather than answering it, and return to
+   step 4 if scope changes.
 
 7. **Validate** — `ready <change-name>` is the handoff gate and
    `verify <change-name>` the schema check; fix safe structural issues, and

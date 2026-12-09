@@ -1,0 +1,37 @@
+schema: strict-spec-driven/task-list/v2
+schema_version: 2
+artifact_type: task_list
+schema_file: templates/strict-spec-driven/schemas/task-list.yaml
+change: record-cli-executed-regression-evidence
+sections:
+  Implementation:
+    add-evidence-schema:
+      text: Add the change-evidence schema, registry entry, example, and inventory coverage through schema-edit, sample-edit, and inventory-edit.
+      status: complete
+    add-evidence-module:
+      text: Add src/regression-evidence.ts with the command runner, fingerprint, evidence write, and verify analysis.
+      status: complete
+    add-evidence-command:
+      text: Add evidence-run with registry, metadata, and MCP tool, wire verify, ready filtering, and next suggestions.
+      status: complete
+    add-config-opt-in:
+      text: Add the require-regression-evidence config-edit flags and schema field, and opt this repository in.
+      status: complete
+    update-guidance:
+      text: Update strict-spec-review, strict-spec-auto, strict-spec-apply, and README in both languages.
+      status: complete
+  Testing:
+    add-evidence-tests:
+      text: Add regression tests for every delta-spec scenario, citing each ADDED requirement.
+      status: complete
+    run-full-regression:
+      text: Record CLI-executed regression evidence for the final state.
+      status: complete
+      command: strict-spec-cli evidence-run record-cli-executed-regression-evidence
+  Verification:
+    verify-and-review:
+      text: Pass verify, review every changed file, and archive.
+      status: complete
+testing_gates:
+  validation_task: run-full-regression
+  unit_test_task: run-full-regression

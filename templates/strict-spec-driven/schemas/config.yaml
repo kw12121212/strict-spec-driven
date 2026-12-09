@@ -6,7 +6,7 @@ artifact_name: config
 description: Strict YAML workflow config artifact. Known top-level fields are typed and unknown fields stay allowed so user-edited configs do not break; the review_evidence.project_regression.coverage declaration subtree is strict.
 example_ref: ../../../examples/strict-spec-driven/config.yaml
 json_schema:
-  $schema: "http://json-schema.org/draft-07/schema#"
+  $schema: http://json-schema.org/draft-07/schema#
   type: object
   additionalProperties: true
   required:
@@ -83,3 +83,17 @@ json_schema:
                       items:
                         type: string
                         minLength: 1
+            require_cli_evidence:
+              type: boolean
+              description: When true, verify and archive require regression evidence that evidence-run recorded against the current working tree.
+    requirement_citations:
+      type: object
+      additionalProperties: false
+      description: Requirement citation scanning. test_globs names the repository-relative test sources that verify and citation-status scan for [req:<spec-id>#<requirement-id>] citation tokens.
+      properties:
+        test_globs:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            minLength: 1

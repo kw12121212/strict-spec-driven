@@ -19,18 +19,13 @@ config-edit: strict-spec-cli config-edit --<named-args>
 spec-edit: strict-spec-cli spec-edit <spec-id> [--spec-path <path>] --<named-args>
 ```
 
-## CLI-Only YAML Authoring Protocol
+## Shared Guidance
 
-This skill writes `workflow-config` and `spec-state`. Before its first mutation,
-run `strict-spec-cli yaml-authoring-protocol <artifact-kind>` for each kind and
-follow it, including its rule to stop and report a missing command rather than
-work around it; validate the result with `strict-spec-cli check-workflow-state`.
-
-## Preferred Human Language
-
-Write user-facing and generated operator-facing text in the human language named
-by `preferred_human_language` in `.strict-spec-driven/config.yaml`, unless the
-active user message asks otherwise.
+Once `init` has written the workflow state, `strict-spec-cli
+check-workflow-state` reports the preferred human language for user-facing text
+(rerun it after changing that field), and before this skill's first write of
+`workflow-config` or `spec-state`, run `strict-spec-cli yaml-authoring-protocol
+<artifact-kind>` for that kind and follow it.
 
 ## Steps
 

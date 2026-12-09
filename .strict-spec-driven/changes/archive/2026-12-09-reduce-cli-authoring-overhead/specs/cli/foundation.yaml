@@ -1,0 +1,77 @@
+schema: strict-spec-driven/delta-spec/v1
+schema_version: 1
+artifact_type: delta_spec
+schema_file: templates/strict-spec-driven/schemas/delta-spec.yaml
+target_spec: cli-foundation
+operations:
+  ADDED:
+    cli-generate-artifact-scoped-help:
+      strength: MUST
+      statement: generate <change-name> <artifact> --help and --help --json MUST exit 0 without writing and report only the flags, usage lines, examples, and notes that apply to that artifact, the required top-level fields of its schema, and its artifact kind's surface entry, while generate --help and generate <change-name> --help without an artifact MUST keep listing every generate flag; an unknown artifact MUST exit non-zero naming the supported artifacts; and the authoring protocol bound to an artifact kind that generate or roadmap-generate owns MUST name that command's scoped help in its required help step.
+      scenarios:
+        scoped-help-lists-only-artifact-flags:
+          - GIVEN: an agent about to author a delta spec
+          - WHEN: it runs generate example-change delta-spec --help --json
+          - THEN: the payload lists every delta-spec flag and no proposal-only, design-only, questions-only, tasks-only, delta-tech-only, or delta-scene-only flag, together with the delta-spec schema's required fields
+        full-listing-unchanged:
+          - GIVEN: the generate command
+          - WHEN: generate --help --json runs without an artifact
+          - THEN: every generate flag is listed
+        unknown-artifact-refused:
+          - GIVEN: an artifact name generate does not author
+          - WHEN: generate example-change bogus --help runs
+          - THEN: the command exits non-zero naming proposal, design, questions, tasks, delta-spec, delta-tech, and delta-scene
+        protocol-names-scoped-help:
+          - GIVEN: the authoring protocol is requested for change-planning-state
+          - WHEN: its required read-command-help step is read
+          - THEN: the step names generate <change-name> <proposal|design|questions|tasks> --help --json
+    cli-roadmap-generate-selector-help:
+      strength: MUST
+      statement: roadmap-generate milestone --help and roadmap-generate planned-change --help, with or without --json, MUST exit 0 without writing and report the usage, flags, and examples of that selector only, instead of failing with a missing-value error.
+      scenarios:
+        milestone-help-answers:
+          - GIVEN: a project with roadmap state
+          - WHEN: roadmap-generate milestone --help --json runs
+          - THEN: it exits 0 with milestone flags such as --goal and without planned-change-only flags such as --depends-on, and no roadmap file changes
+    cli-generation-usage-errors-carry-valid-invocation:
+      strength: MUST
+      statement: Every argument or usage error from generate and roadmap-generate MUST name the offending argument or value and MUST include one valid invocation for the target artifact or selector together with the scoped help command that documents it.
+      scenarios:
+        generate-error-shows-valid-invocation:
+          - GIVEN: an agent passes an argument generate does not accept for the design artifact
+          - WHEN: generate example-change design runs with it
+          - THEN: stderr names the argument, shows a valid generate example-change design invocation, and names generate example-change design --help
+    cli-bundled-asset-edits-preserve-comments:
+      strength: MUST
+      statement: Field edits through schema-edit, template-edit, sample-edit, and fixture-edit that change a scalar or add or remove a key or sequence entry of a block collection MUST leave every line of the asset the edit does not address byte-for-byte unchanged, including comments, blank lines, folded scalars, and line endings; any other edit MUST keep the comment text of every node it does not address; and the written asset MUST parse to the same data as the validated edited candidate.
+      scenarios:
+        scaffold-comments-survive-rule-edit:
+          - GIVEN: the init scaffold config, which carries guidance comments
+          - WHEN: template-edit sets one rules.change entry
+          - THEN: only that entry's line changes and every comment remains
+    cli-bundled-asset-keys-accept-listed-forms:
+      strength: MUST
+      statement: The bundled-asset editing commands MUST accept an asset key in every form their help or the matching list command prints, including a key that starts with the family directory name or with the strict-spec-driven/ template prefix, and MUST resolve it to the single listed asset rather than to a nested doubled path.
+      scenarios:
+        documented-key-form-resolves:
+          - GIVEN: the scaffold config asset
+          - WHEN: template-edit is given scaffold/config.yaml or strict-spec-driven/scaffold/config.yaml
+          - THEN: the edit addresses templates/strict-spec-driven/scaffold/config.yaml
+  MODIFIED:
+    cli-publishes-ai-yaml-authoring-protocol:
+      strength: MUST
+      statement: The system MUST publish a single ordered CLI-only YAML authoring protocol that states, for any repository-owned YAML mutation, the order in which a caller reads command help, resolves the artifact schema, inspects the registered minimal example, executes the owning command with named arguments, inspects the structured result and changed paths, and runs the artifact-specific validation command, marking schema resolution and example inspection as on-demand steps taken when command help leaves a shape question open and every other step as required, together with the terminal behavior that a caller whose required command is unavailable MUST stop with an actionable missing-capability report and MUST NOT fall back to editing the YAML directly; the protocol MUST be obtainable without naming an artifact kind, and every surface that presents it MUST present the same step order, the same step necessity, and the same terminal behavior.
+      scenarios:
+        every-surface-reports-the-same-protocol:
+          - GIVEN: The protocol is presented on more than one caller-facing surface
+          - WHEN: A caller compares the protocol reported by each surface
+          - THEN: Each surface reports the same ordered steps, the same required or on-demand marking, and the same terminal missing-capability behavior
+        protocol-is-obtainable-without-an-artifact-kind:
+          - GIVEN: A caller is starting a repository-owned YAML mutation and has not yet chosen an artifact kind
+          - WHEN: The caller requests the CLI-only YAML authoring protocol
+          - THEN: The ordered steps from help lookup through validation are reported in a fixed order, schema resolution and example inspection are marked on-demand, and the report states that an unavailable required command ends the workflow with a missing-capability report and that direct YAML editing is not an available fallback
+        protocol-request-is-read-only:
+          - GIVEN: A caller requests the CLI-only YAML authoring protocol
+          - WHEN: The system reports the protocol
+          - THEN: No repository-owned YAML artifact is created, modified, or deleted and the request succeeds with empty error output
+  REMOVED: {}

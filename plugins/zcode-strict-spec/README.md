@@ -8,7 +8,7 @@ Read-only ZCode MCP Apps document viewer plugin for `strict-spec-driven` workspa
 
 - **10-Family Collapsible Document Tree**: Displays present artifact families in canonical order — `config`, `architecture`, `roadmap`, `changes`, `scenes`, `specs`, `tech`, `lessons`, `sops`, and `design-system` — omitting absent families, labeling non-archived files from declared fields, showing milestone/planned-change status badges and active change task-completion counts, keeping archive groups collapsed and unread until expanded, and supporting pointer + keyboard navigation.
 - **Dedicated Views for All 24 Known Artifact Types**:
-  - Changes & deltas: `change_proposal`, `change_design`, `task_list`, `question_list`, `delta_spec`, `delta_scene`, `delta_tech` (active and archived).
+  - Changes & deltas: `change_proposal`, `change_design`, `task_list`, `question_list`, `change_evidence`, `delta_spec`, `delta_scene`, `delta_tech` (active and archived).
   - Roadmap: `roadmap_index` (sorted by declared milestone `order`), `roadmap_milestone` (with clickable owned planned changes, including on-demand resolution for archived milestones), and `planned_change` (with clickable `depends_on` navigation and unresolved markers).
   - Specs & scenes: `main_spec` (emphasized `MUST`/`SHOULD`/`MAY` keywords, scenarios, stable requirement anchors), `spec_index`, `scene` (actors, preconditions, ordered main flow, exception flows, clickable coverage links to anchored spec requirements, waived reasons, uncovered flags, unresolved markers), and `scenes_index`.
   - Project context: `workflow_config`, `architecture`, `main_tech`, `tech_index`, `lesson`, `lessons_index`, `sop`, `sop_category`, `sops_index`, and `design_system`.

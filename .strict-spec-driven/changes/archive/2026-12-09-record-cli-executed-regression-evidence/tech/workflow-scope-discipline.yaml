@@ -1,0 +1,21 @@
+schema: strict-spec-driven/delta-tech/v1
+schema_version: 1
+artifact_type: delta_tech
+schema_file: templates/strict-spec-driven/schemas/delta-tech.yaml
+target_standard: workflow-scope-discipline
+operations:
+  ADDED:
+    new-blocking-gates-are-opt-in:
+      strength: MUST
+      statement: A new verify or archive diagnostic that blocks a change MUST be triggered only by a project opt-in recorded in workflow config or by an artifact the project chose to author, never by the mere presence of specs or changes, so upgrading the CLI never blocks an existing project's next change.
+      rationale: Both gates of the contract-and-evidence-gates milestone first shipped unconditional and broke every unconfigured regression fixture; the same failure would hit every downstream project at its next change after an upgrade.
+      enforcement:
+        method: test
+        detail: Each new blocking gate carries a regression test proving a project without the opt-in observes no diagnostic from it.
+      examples:
+        good:
+          - verify reports regression_evidence_missing only when review_evidence.project_regression.require_cli_evidence is true.
+        bad:
+          - verify reports requirement_citation_missing for every delta MUST requirement in every project.
+  MODIFIED: {}
+  REMOVED: {}

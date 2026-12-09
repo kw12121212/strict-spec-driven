@@ -1,0 +1,81 @@
+schema: strict-spec-driven/schema/v1
+schema_version: 1
+schema_id: strict-spec-driven/change-evidence/v1
+artifact_type: change_evidence
+artifact_name: change-evidence
+description: Strict YAML change evidence artifact recording a CLI-executed run of the configured project regression command.
+example_ref: ../../../examples/strict-spec-driven/change-evidence.yaml
+json_schema:
+  type: object
+  additionalProperties: false
+  properties:
+    schema:
+      type: string
+      const: strict-spec-driven/change-evidence/v1
+    schema_version:
+      type: integer
+      const: 1
+    artifact_type:
+      type: string
+      const: change_evidence
+    schema_file:
+      type: string
+    change:
+      type: string
+      minLength: 1
+    project_regression:
+      type: object
+      additionalProperties: false
+      properties:
+        command:
+          type: string
+          minLength: 1
+        exit_status:
+          type: integer
+        started_at:
+          type: string
+          minLength: 1
+        finished_at:
+          type: string
+          minLength: 1
+        log_path:
+          type: string
+          minLength: 1
+        fingerprint:
+          type: object
+          additionalProperties: false
+          properties:
+            method:
+              type: string
+              enum:
+                - git-worktree
+                - filesystem-walk
+            digest:
+              type: string
+              pattern: ^sha256:[0-9a-f]{64}$
+            excludes:
+              type: array
+              items:
+                type: string
+          required:
+            - method
+            - digest
+            - excludes
+        tree_changed_during_run:
+          type: boolean
+          description: Present and true when the working-tree fingerprint changed while the command ran, so the run never counts as passing evidence.
+      required:
+        - command
+        - exit_status
+        - started_at
+        - finished_at
+        - log_path
+        - fingerprint
+  $schema: http://json-schema.org/draft-07/schema#
+  required:
+    - schema
+    - schema_version
+    - artifact_type
+    - schema_file
+    - change
+    - project_regression

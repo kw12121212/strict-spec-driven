@@ -1,0 +1,16 @@
+schema: strict-spec-driven/change-evidence/v1
+schema_version: 1
+artifact_type: change_evidence
+schema_file: ../../templates/strict-spec-driven/schemas/change-evidence.yaml
+change: example-change
+project_regression:
+  command: npm test
+  exit_status: 0
+  started_at: '2026-01-01T00:00:00.000Z'
+  finished_at: '2026-01-01T00:01:00.000Z'
+  log_path: .strict-spec-driven/.runtime/evidence/example-change.log
+  fingerprint:
+    method: git-worktree
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    excludes:
+      - .strict-spec-driven/

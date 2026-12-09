@@ -1,0 +1,33 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: reduce-cli-authoring-overhead
+approach:
+  - roadmap-generate flags are tagged by selector the same way, and runRoadmapGenerate checks for a help request after the selector before parsing arguments.
+  - Protocol steps gain a necessity field (required or on-demand) and an on-demand condition; the text rendering prefixes each step with its necessity.
+  - generate and roadmap-generate catch argument errors at the command boundary and append one valid invocation for the target artifact or selector, taken from the same tagged examples help prints, plus the scoped help command.
+  - Each generate flag and note declares the artifacts it applies to in tables beside the command metadata (src/cli/generation-help.ts), checked by a test that fails on an unscoped or stale flag or note; an unmatched note fails open and is shown for every artifact. generate <change> <artifact> --help builds its payload from the scoped subset plus the artifact schema's required top-level fields and the artifact kind's surface entry, and the bound authoring protocol names that scoped help in its required help step.
+  - 'Measured on 2026-12-09, before and after: the full generate --help --json listing is 37846 bytes before and 37060 after. An artifact-scoped listing is 8162 bytes for proposal, 8909 for design, 8244 for questions, 11705 for tasks, 9211 for delta-spec, 8857 for delta-tech, and 10971 for delta-scene. Each is 22-32% of the full listing. roadmap-generate --help --json is 10678 bytes, of which milestone is 8136 and planned-change is 7438.'
+  - 'mutateBundledAsset computes the written text from the current text in up to three passes: a line-level splice for keys and sequence entries added to or removed from block collections (a removed entry takes its directly preceding comment lines with it, except a file header) and for an empty flow collection gaining entries, rewriting whole only an entry whose value no line edit can express; a rewrite of only the changed scalars'' source tokens, never touching an unchanged node such as an alias or merge; and, for anything else, a yaml-package Document moved toward the new value. Each result is used only when js-yaml reads it back as exactly the validated candidate; otherwise the plain dump is written.'
+decisions:
+  yaml-package-for-documents:
+    decision: Add the yaml package as a runtime dependency for comment-preserving bundled-asset edits only.
+    rationale: js-yaml has no document model; the yaml package's parseDocument, setIn, and deleteIn keep comments and styles, and the CLI bundle inlines it, so installed users gain no install step.
+  workflow-state-serialization-unchanged:
+    decision: Keep workflow-state writes on the existing js-yaml serialization.
+    rationale: Workflow artifacts carry no comments and are generated entirely by the CLI; switching them would churn every artifact's formatting for no benefit.
+  protocol-not-in-inventory:
+    decision: Record step necessity in src/yaml-authoring-protocol.ts only.
+    rationale: The inventory holds no protocol steps; the module is the protocol's single source and every surface renders it.
+  skills-defer-to-protocol-output:
+    decision: Leave the skills' protocol pointer sections unchanged.
+    rationale: They already tell the agent to run yaml-authoring-protocol and follow it, so the necessity marking reaches them through the command output, and report-shared-guidance-from-workflow-state replaces those sections.
+  no-scene-technical-change:
+    decision: Record no delta scene.
+    rationale: The change alters CLI help, error text, and asset-editing tooling with no actor flow of its own, so no scene applies.
+alternatives:
+  - option: Shorten every flag description instead of slicing help.
+    reason: Shorter descriptions lose the pairing and repetition semantics callers rely on, and the full listing would still carry every artifact's flags.
+risks:
+  - A flag added later without an artifact tag would vanish from scoped help; the coverage test fails the suite on any untagged generate or roadmap-generate flag.

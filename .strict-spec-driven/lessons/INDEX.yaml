@@ -3,6 +3,12 @@ schema_version: 2
 artifact_type: lessons_index
 schema_file: templates/strict-spec-driven/schemas/lessons-index.yaml
 categories:
+  api:
+    positional-selectors-drift-once-earlier-entries-e9103a:
+      title: Positional selectors drift once earlier entries are archived
+      status: active
+      occurrences: 1
+      path: .strict-spec-driven/lessons/api/positional-selectors-drift-once-earlier-entries-e9103a.yaml
   architecture:
     shared-projections-can-widen-sibling-command-out-699fbe:
       title: Shared projections can widen sibling command output
@@ -44,6 +50,16 @@ categories:
       status: active
       occurrences: 1
       path: .strict-spec-driven/lessons/architecture/a-synthetic-node-path-breaks-the-reload-path-tha-d32eff.yaml
+    a-new-verify-gate-triggered-without-an-opt-in-bl-84881f:
+      title: A new verify gate triggered without an opt-in blocks every existing project at its next change
+      status: promoted
+      occurrences: 2
+      path: .strict-spec-driven/lessons/architecture/a-new-verify-gate-triggered-without-an-opt-in-bl-84881f.yaml
+    an-opt-in-relaxation-can-launder-state-recorded-b5c989:
+      title: An opt-in relaxation can launder state recorded under the stricter gate
+      status: active
+      occurrences: 1
+      path: .strict-spec-driven/lessons/architecture/an-opt-in-relaxation-can-launder-state-recorded-b5c989.yaml
   documentation:
     adding-cli-mutation-guidance-to-a-document-enrol-18d554:
       title: Adding CLI-mutation guidance to a document enrolls it in the mutation inventory
@@ -171,6 +187,11 @@ categories:
       status: active
       occurrences: 1
       path: .strict-spec-driven/lessons/testing/a-cross-check-against-git-history-fails-every-un-7358d2.yaml
+    skill-wording-is-pinned-by-suite-identifier-chec-759aae:
+      title: Skill wording is pinned by suite identifier checks that validate-skills does not run
+      status: active
+      occurrences: 1
+      path: .strict-spec-driven/lessons/testing/skill-wording-is-pinned-by-suite-identifier-chec-759aae.yaml
   tooling:
     an-unsupported-argument-error-only-disproves-the-582410:
       title: An unsupported-argument error only disproves the name, not the capability
@@ -397,6 +418,16 @@ categories:
       status: active
       occurrences: 1
       path: .strict-spec-driven/lessons/tooling/comparing-only-the-old-and-new-pin-leaves-every-6cba47.yaml
+    bundled-asset-edits-re-serialize-the-whole-file-55809b:
+      title: Bundled asset edits re-serialize the whole file and drop YAML comments
+      status: active
+      occurrences: 1
+      path: .strict-spec-driven/lessons/tooling/bundled-asset-edits-re-serialize-the-whole-file-55809b.yaml
+    a-generate-removal-substring-also-matches-the-en-aa8bf8:
+      title: A generate removal substring also matches the entry appended in the same invocation
+      status: active
+      occurrences: 1
+      path: .strict-spec-driven/lessons/tooling/a-generate-removal-substring-also-matches-the-en-aa8bf8.yaml
   ui:
     a-shared-dsh-ui-package-drags-its-dependency-clo-81fa91:
       title: A shared dsh UI package drags its dependency closure into the plugin

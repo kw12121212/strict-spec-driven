@@ -27,6 +27,7 @@ generate-delta-scene: strict-spec-cli generate <change-name> delta-scene --<name
 scene-status: strict-spec-cli scene-status [--area <area>] [--scene <scene-id>]
 apply: strict-spec-cli apply <change-name>
 verify: strict-spec-cli verify <change-name>
+evidence-run: strict-spec-cli evidence-run <change-name>
 ready: strict-spec-cli ready <change-name>
 next: strict-spec-cli next <change-name>
 archive: strict-spec-cli archive <change-name>
@@ -40,6 +41,7 @@ loaded however the running harness provides. Delegation moves where a procedure
 is stated, never whether it runs; a delegated procedure that cannot be followed
 stops the run exactly as an inline one would.
 
+- change-lane: owned by `strict-spec-propose`
 - requirement-interrogation: owned by `strict-spec-propose`
 - scene-first-routing: owned by `strict-spec-propose`
 - change-intake-gate: owned by `strict-spec-propose`
@@ -55,20 +57,13 @@ stops the run exactly as an inline one would.
 - archive-execution: owned by `strict-spec-archive`
 - archive-commit: owned by `strict-spec-archive`
 
-## CLI-Only YAML Authoring Protocol
+## Shared Guidance
 
-This skill writes `change-planning-state`, `change-delta-state`, `spec-state`,
-`tech-state`, `scene-state`, `lessons-state`. Before its first mutation, run
-`strict-spec-cli yaml-authoring-protocol <artifact-kind>` for each kind and
-follow it, including its rule to stop and report a missing command rather than
-work around it; validate the result with `strict-spec-cli verify <change-name>`,
-`strict-spec-cli lesson-status`.
-
-## Preferred Human Language
-
-Write user-facing and generated operator-facing text in the human language named
-by `preferred_human_language` in `.strict-spec-driven/config.yaml`, unless the
-active user message asks otherwise.
+Run `strict-spec-cli check-workflow-state` first for the preferred human
+language of user-facing text, and before this skill's first write of
+`change-planning-state`, `change-delta-state`, `spec-state`, `tech-state`,
+`scene-state`, or `lessons-state`, run `strict-spec-cli yaml-authoring-protocol
+<artifact-kind>` for that kind and follow it.
 
 ## Steps
 
@@ -85,21 +80,25 @@ run `init` from this skill.
 
 2. **Interrogate the need** — confirm the change is scoped inside this
    repository with a concrete definition of done, or stop and suggest
-   `strict-spec-brainstorm`. Then follow the delegated
+   `strict-spec-brainstorm`. Decide the lane through the delegated
+   change-lane procedure; for a full-lane change follow the delegated
    requirement-interrogation procedure: the one checkpoint where the run stops,
    answered by the requester or replayed roadmap detail and never by repository
-   evidence. After it the run continues unattended through archive.
+   evidence. After it — or at once for a light change — the run continues
+   unattended through archive, returning here if a light change must upgrade.
 
 3. **Propose or resume the change** — scaffold a new change with `propose` and
    author it through the delegated scene-first-routing, change-intake-gate,
-   spec-artifact-routing, delta-artifact-authoring, and task-list-authoring
-   procedures, the scene before the delta spec it covers and a dedicated lint
-   Testing task ahead of full test tasks when the project has a lint command.
-   Then run the proposal checkpoint: a semantic self-check of every file in the
-   change against the request, main specs, and standards for decision-ready
-   detail in scope, unchanged behavior, design decisions, task coverage,
+   spec-artifact-routing, and delta-artifact-authoring procedures, the scene
+   before the delta spec it covers. A task list is optional: for work spanning
+   sessions, follow the delegated task-list-authoring procedure with a
+   dedicated lint Testing task ahead of full test tasks when the project has a
+   lint command.
+   Then run the proposal checkpoint over every file in the change against the
+   request, main specs, standards, and project constraints for decision-ready
+   scope, unchanged behavior, design decisions, task coverage,
    unresolved-question impact, delta spec scenarios, and delta tech use when
-   applicable. Fix safe, in-scope documentation gaps through `generate`; never
+   applicable; fix safe in-scope documentation gaps through `generate`, never
    expand scope or answer a human question, and record ambiguity in
    `questions.yaml`.
    - Resume a populated change directory, such as one `strict-roadmap-recommend`
@@ -140,11 +139,14 @@ run `init` from this skill.
    never advisory. A passing Testing task run that exactly matches it counts
    without a rerun while nothing it compiles or reads has changed since; a
    lesson or a change-local delta-tech artifact is not such a change, any other
-   write is. When it cannot run, stop with actionable setup or waiting
-   guidance. Then follow the delegated archive-tech-sync procedure, which
-   applies the review's recommendation without pausing and must clear first,
-   the delegated archive-execution procedure, and the delegated archive-commit
-   procedure, stopping before its push hand-off: never run `git push`.
+   write is. When the project sets `require_cli_evidence`, record that run
+   with `evidence-run <change-name>` so `verify` checks it against the final
+   tree, rather than reporting a run yourself. When it cannot run, stop with
+   actionable setup or waiting guidance. Then follow the delegated
+   archive-tech-sync procedure, which applies the review's recommendation
+   without pausing and must clear first, the delegated archive-execution
+   procedure, and the delegated archive-commit procedure, stopping before its
+   push hand-off: never run `git push`.
    Summarize the result, including reconciled roadmap statuses, the commit made
    or the reason it was skipped, and the `git push` command for the operator.
 

@@ -99,7 +99,9 @@ bun run install-strict-skills
 | `init` | 在项目中创建 `.strict-spec-driven/` 脚手架 |
 | `propose <name>` | 创建新的严格变更脚手架 |
 | `apply <name>` | 完成变更中的下一个待处理任务 |
-| `verify <name>` | 验证变更的制品和任务完成情况 |
+| `verify <name>` | 验证变更的制品，以及（变更带任务列表时）任务完成情况 |
+| `citation-status [--spec <id>]` | 报告需求引用覆盖率和悬空引用；从不拦截 |
+| `evidence-run <name>` | 运行配置的回归命令，并为变更记录由 CLI 执行的证据 |
 | `archive <name>` | 合并增量规范并将变更移入归档 |
 | `ship <name>` | 读取已归档变更摘要以进行 git 提交交接 |
 | `migrate` | 将 `.spec-driven/` 引导状态转换为 `.strict-spec-driven/` |
@@ -142,7 +144,7 @@ Skills 是通过 `install.sh` 安装的 Agent Skills 包。在 Claude Code 中�
 |---|---|
 | `/strict-spec-init` | 在项目中初始化严格工作流 |
 | `/strict-spec-propose` | 提议新变更，可独立提出，也可限定到指名的路线图里程碑 |
-| `/strict-spec-apply` | 实现变更中的任务 |
+| `/strict-spec-apply` | 实现变更；变更带任务列表时按任务逐个推进 |
 | `/strict-spec-review` | 先验证变更是否完成，再基于证据审查代码质量 |
 | `/strict-spec-archive` | 归档已完成的变更并提交；`git push` 需你确认 |
 | `/strict-spec-auto` | 端到端自动化变更生命周期，最后提交但从不推送 |
@@ -175,16 +177,18 @@ Skills 是通过 `install.sh` 安装的 Agent Skills 包。在 Claude Code 中�
 
 ## 需求拷问
 
-每一条从人类请求开始的路径——`/strict-spec-brainstorm`、`/strict-spec-propose`、
+每一条从人类请求开始的完整档路径——`/strict-spec-brainstorm`、`/strict-spec-propose`、
 `/strict-spec-bugfix`、`/strict-spec-auto`——都会先拷问**需求**，再由变更接收问题门去拷问
-**方案**。它排在前面，是因为一个范围划得很干净、却建立在误读需求之上的变更，依然是错的变更。
+**方案**；不改动任何主规范需求或场景的轻量档变更在升级之前跳过这一步。它排在前面，是因为一个范围划得很干净、却建立在误读需求之上的变更，依然是错的变更。
 
 需求类答案**永远不从仓库证据中获取**。代码能说明系统做了什么，说明不了一个人想要什么。
 只有请求者自己的话（包括他在当前请求里已经说过的内容），或者回放的路线图 planned-change
 与里程碑详情，才能回答这些问题。
 
 第一次运行 `generate <change-name> questions ...` 时会把五条固定问题作为 open 条目写入
-`questions.yaml`，因此刚开始编写的变更会被阻断：
+`questions.yaml`，因此刚开始编写的变更会被阻断。记录为轻量档的变更
+（`generate <change-name> proposal --lane light`，用于不改动任何主规范需求或场景的工作）
+在升级到完整档之前不会被注入这些问题；详见 WORKFLOW_GUIDE.zh.md：
 
 | 问题 id | 问什么 | 怎样才算答完整 |
 |---|---|---|
@@ -236,6 +240,33 @@ strict-spec-cli generate <change-name> delta-scene --target-scene <scene-id> \
 ```
 
 检查由场景的存在触发，绝不由规范的存在触发。没有记录任何场景的项目不会看到新的诊断，也不会多出必填字段，因此采纳场景是增量的，升级 CLI 不是破坏性变更。场景存放在 `.strict-spec-driven/scenes/<area>/`，在变更之外用 `/strict-scene-edit` 编辑；当变更携带 delta scene 时，`archive` 会把它们合并进该存储。
+
+## 回归证据
+
+把测试任务标记为完成，只是 agent 自己声称测试跑过了。项目可以要求由 CLI 亲自记录的证据：
+
+```bash
+strict-spec-cli config-edit --require-regression-evidence
+strict-spec-cli evidence-run <change-name>
+```
+
+`evidence-run` 在仓库根目录运行 `review_evidence.project_regression.command`，把输出写到 `.strict-spec-driven/.runtime/evidence/<change-name>.log`（`.runtime` 目录会忽略自身），并在变更的 `evidence.yaml` 中记录退出码和工作区指纹。项目启用后，如果证据缺失、运行失败，或者记录时的工作区与当前不同，`verify` 和 `archive` 都会拒绝该变更，并给出 `evidence-run` 作为修复命令。指纹不包含 `.strict-spec-driven/`，因此标记任务、记录 lesson、归档都不会让证据过期，而运行之后的任何其他修改都需要重跑。未启用的项目不会看到新诊断，`ready` 也从不检查证据。
+
+## 可选的任务列表
+
+`tasks.yaml` 是可选的。没有任务列表的变更同样可以通过 `verify`、`ready` 和 `archive`，对这样的变更运行 `apply` 会明确提示它没有任务列表。只有当工作跨多个会话、或需要一份持久的清单时，才用 `generate <change-name> tasks` 写任务列表；一旦存在，它仍会被按 schema 校验，其中任何未完成的任务仍会阻止 `verify` 和 `archive`。任务分组可以不齐全，`testing_gates` 只是可选的旧式引用：证明测试跑过的是配置好的回归命令——在启用的项目中由 `evidence-run` 记录。
+
+## 需求引用
+
+测试在源码里任意位置（测试名、断言描述或注释）写上字面量 `[req:<spec-id>#<requirement-id>]`，就表示它引用了自己所证明的那条需求。引用和测试写在一起，删掉测试引用也随之消失；`verify` 会读取引用，因此它不是只写不读的记账。每个项目配置一次扫描范围：
+
+```bash
+strict-spec-cli config-edit --citation-test-glob 'test/**/*.ts'
+```
+
+之后 `verify` 会在两种情况下拦住变更：变更的 delta spec 新增（ADDED）或修改（MODIFIED）的某条 MUST 需求没有被任何扫描文件引用，诊断会给出需要添加的引用标记；或者某个扫描文件引用了一条在变更归档后将不存在的需求，诊断会给出文件和行号。只有变更涉及的需求才受门禁约束，已有需求无需补引用；SHOULD 和 MAY 需求从不受门禁约束。门禁按需启用：没有配置扫描范围的项目不会看到任何引用诊断，因此升级 CLI 不是破坏性变更。`ready` 不检查引用，因为引用需求的测试是在实现阶段才写的。
+
+`strict-spec-cli citation-status [--spec <spec-id>]` 报告整个仓库的引用覆盖情况——每个 spec 的需求数、已引用数、未引用的 id，以及悬空引用——并且总是以 0 退出。引用只能证明测试指向了某条需求，不能证明它真的测了这条需求；相关性由 `/strict-spec-review` 判断。
 
 ## 变更接收问题门
 

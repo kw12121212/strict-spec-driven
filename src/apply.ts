@@ -53,9 +53,16 @@ export function applyTask(tasksYamlContent: string): { result: ApplyResult; upda
 }
 
 export function readChangeTasks(rootDir: string, changeName: string): string {
-  const tasksPath = path.join(rootDir, ".strict-spec-driven", "changes", changeName, "tasks.yaml");
-  if (!existsSync(tasksPath)) {
+  const changePath = path.join(rootDir, ".strict-spec-driven", "changes", changeName);
+  const tasksPath = path.join(changePath, "tasks.yaml");
+  if (!existsSync(changePath)) {
     throw new Error(`change '${changeName}' not found`);
+  }
+  if (!existsSync(tasksPath)) {
+    throw new Error(
+      `change '${changeName}' has no task list, so there is no task to mark complete; a task list is optional `
+      + `and is created only for work that spans sessions, with 'strict-spec-cli generate ${changeName} tasks --<named-args>'`,
+    );
   }
   return readFileSync(tasksPath, "utf8");
 }

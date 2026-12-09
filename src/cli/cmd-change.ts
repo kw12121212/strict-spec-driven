@@ -3,6 +3,7 @@ import path from "path";
 import { applyTask, readChangeTasks, writeChangeTasks } from "../apply.js";
 import { archiveChange } from "../archive.js";
 import { verifyChange } from "../verify.js";
+import { readChangeLane } from "../change-lane.js";
 import { CHANGE_NAME_PATTERN, handleHelpRequest } from "./argv.js";
 import { getCommandUsage } from "./command-metadata.js";
 import {
@@ -19,10 +20,15 @@ import { withRerenderedDocuments } from "./generated-document-rerender.js";
 export function printChangeArtifacts(rootDir: string, name: string, changeDir: string): void {
   writeOut(`Artifacts for '${name}':\n`);
 
+  // A light-lane change records design and questions only for a real trade-off or decision.
+  const optional = new Set(readChangeLane(rootDir, name) === "light"
+    ? ["tasks.yaml", "design.yaml", "questions.yaml"]
+    : ["tasks.yaml"]);
   for (const artifact of ["proposal.yaml", "design.yaml", "tasks.yaml", "questions.yaml"]) {
     const artifactPath = path.join(changeDir, artifact);
     const displayPath = normalizeRepoRelativePath(rootDir, artifactPath);
-    writeOut(`  ${displayPath}${existsSync(artifactPath) ? "" : " (missing)"}\n`);
+    const absentNote = optional.has(artifact) ? " (optional; not authored)" : " (missing)";
+    writeOut(`  ${displayPath}${existsSync(artifactPath) ? "" : absentNote}\n`);
   }
 
   const specsDir = path.join(changeDir, "specs");

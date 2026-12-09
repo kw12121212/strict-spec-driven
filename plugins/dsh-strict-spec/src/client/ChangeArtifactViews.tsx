@@ -109,6 +109,7 @@ export function ProposalView(props: DedicatedViewProps): ReactNode {
         <div className={styles.meta}>
           {body.change.id === undefined ? null : <MetaRow label={t("proposal.change-id")} value={body.change.id} />}
           {body.change.status === undefined ? null : <MetaRow label={t("proposal.change-status")} value={body.change.status} />}
+          {body.change.lane === undefined ? null : <MetaRow label={t("proposal.change-lane")} value={body.change.lane} />}
         </div>
       )}
       <ListSection title={t("proposal.what")} entries={body.what} />

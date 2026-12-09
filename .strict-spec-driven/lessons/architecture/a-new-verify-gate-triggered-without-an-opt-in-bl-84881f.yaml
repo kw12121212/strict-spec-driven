@@ -1,0 +1,25 @@
+schema: strict-spec-driven/lesson/v1
+schema_version: 1
+artifact_type: lesson
+schema_file: templates/strict-spec-driven/schemas/lesson.yaml
+lesson:
+  id: a-new-verify-gate-triggered-without-an-opt-in-bl-84881f
+  title: A new verify gate triggered without an opt-in blocks every existing project at its next change
+category: architecture
+status: promoted
+created_at: '2026-12-08T16:32:40.882Z'
+updated_at: '2026-12-08T17:12:54.574Z'
+context: Adding a verify gate that requires test citations for MUST requirements a change adds or modifies.
+observation: The first design gated projects that had not configured citation test globs with an unconfigured diagnostic; the complete regression then failed seventeen lifecycle and readiness assertions whose fixtures add MUST requirements, which is exactly what every existing project would hit after a CLI upgrade. ready also reused verify diagnostics and blocked proposal handoff on tests not yet written.
+takeaway: Trigger a new blocking gate by an explicit opt-in such as a config field or artifact presence, never by the presence of a spec, and filter it out of ready when only implementation can satisfy it.
+applies_when: A change adds a new blocking diagnostic to verify, ready, or archive that existing projects or fixtures could trip without changing anything.
+occurrences:
+  - origin: gate-delta-requirements-on-test-citations
+    date: '2026-12-08'
+    evidence: coverage-gate run with 17 FAIL lines of source requirement_citation_unconfigured in change-lifecycle.ts and foundation-and-fixtures.ts; fixed by making gating depend on requirement_citations.test_globs.
+  - origin: change record-cli-executed-regression-evidence
+    date: '2026-12-08'
+    evidence: The regression-evidence gate was designed opt-in from the start by applying this lesson (require_cli_evidence), and the rule is now proposed as delta tech new-blocking-gates-are-opt-in in workflow-scope-discipline.
+promoted_to:
+  standard: workflow-scope-discipline
+  rule: new-blocking-gates-are-opt-in

@@ -1,0 +1,18 @@
+schema: strict-spec-driven/change-evidence/v1
+schema_version: 1
+artifact_type: change_evidence
+schema_file: templates/strict-spec-driven/schemas/change-evidence.yaml
+change: report-shared-guidance-from-workflow-state
+project_regression:
+  command: bun scripts/coverage-gate.ts --threshold 78
+  exit_status: 0
+  started_at: '2026-12-09T03:26:34.390Z'
+  finished_at: '2026-12-09T03:35:43.875Z'
+  log_path: .strict-spec-driven/.runtime/evidence/report-shared-guidance-from-workflow-state.log
+  fingerprint:
+    method: git-worktree
+    digest: sha256:4943b9a2dd526fb379bb15c0130cf5f6301eaf507fe9b712921ed48dee8527ed
+    excludes:
+      - .strict-spec-driven/
+      - ARCHITECTURE.md
+      - DESIGN.md

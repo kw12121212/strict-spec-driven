@@ -1,0 +1,14 @@
+schema: strict-spec-driven/planned-change/v1
+schema_version: 1
+artifact_type: planned_change
+schema_file: ../../templates/strict-spec-driven/schemas/planned-change.yaml
+planned_change:
+  id: gate-delta-requirements-on-test-citations
+  milestone: contract-and-evidence-gates
+status: complete
+summary: Let test sources cite requirements by id, make verify require a citation for every MUST requirement a change adds or modifies, report citations of nonexistent requirements, and add a read-only citation coverage report.
+details: 'Define the citation token as a bracketed spec id and requirement id inside test source text, and a config field listing test source globs. Gating is opt-in: a project with no configured glob observes no citation diagnostic, following the scene precedent that a CLI upgrade is never breaking. When configured, verify scans the globs and reports a blocking diagnostic for each ADDED or MODIFIED MUST requirement in the change delta specs that no test cites, and for any citation naming a spec or requirement id absent from the post-archive requirement set; ready ignores citations because citing tests are written during implementation. A new read-only command reports, per spec, how many requirements are cited and lists uncited ones, exits 0 regardless, and never gates. Configure this repository test globs, cite the requirements this change adds, add tests for each diagnostic and the report, and update strict-spec-propose, strict-spec-apply, and strict-spec-review to cite requirements in tests and to judge citation relevance in review.'
+depends_on: []
+team:
+  labels:
+    - citations

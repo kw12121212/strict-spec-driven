@@ -168,17 +168,20 @@ requirements:
         - AND: it writes no placeholder planning artifact
   cli-apply-reads-tasks-yaml:
     strength: MUST
-    statement: The system MUST provide an `apply` subcommand that reads `tasks.yaml` from a named active strict change directory under `.strict-spec-driven/changes/<name>/`.
+    statement: The system MUST provide an apply subcommand that reads tasks.yaml from a named active strict change directory under .strict-spec-driven/changes/<name>/, and MUST exit non-zero without writing when the change exists but carries no task list, stating that the change has no task list and naming generate tasks as the way to create one.
     scenarios:
       apply-locates-tasks-for-an-existing-change:
-        - GIVEN: '`.strict-spec-driven/changes/<name>/tasks.yaml` exists with at least one pending task'
-        - WHEN: '`strict-spec-driven apply <name>` is executed'
+        - GIVEN: '''.strict-spec-driven/changes/<name>/tasks.yaml'' exists with at least one pending task'
+        - WHEN: '''strict-spec-driven apply <name>'' is executed'
         - THEN: the command reads and parses the tasks artifact from the change directory
       apply-rejects-missing-change:
-        - GIVEN: '`.strict-spec-driven/changes/<name>/` does not exist'
-        - WHEN: '`strict-spec-driven apply <name>` is executed'
-        - THEN: the command exits non-zero
-        - AND: an error message is written to stderr indicating the change was not found
+        - GIVEN: '''.strict-spec-driven/changes/<name>/'' does not exist'
+        - WHEN: '''strict-spec-driven apply <name>'' is executed'
+        - THEN: the command exits non-zero with an error on stderr indicating the change was not found
+      apply-reports-change-without-task-list:
+        - GIVEN: '''.strict-spec-driven/changes/<name>/'' exists without tasks.yaml'
+        - WHEN: '''strict-spec-driven apply <name>'' is executed'
+        - THEN: the command exits non-zero, writes nothing, and states that the change has no task list, naming generate tasks
   cli-apply-completes-next-pending-task:
     strength: MUST
     statement: 'The system MUST complete exactly one pending task per `apply` invocation by locating the first task with `status: pending` across all task sections, setting its status to `complete`, and writing the updated `tasks.yaml` back to disk.'
@@ -218,17 +221,20 @@ requirements:
         - THEN: each output reflects only the task completed in that invocation
   cli-verify-reads-active-change-artifacts:
     strength: MUST
-    statement: The system MUST provide a `verify` subcommand that reads all planning artifacts (proposal.yaml, design.yaml, tasks.yaml, questions.yaml) and any delta spec files under `specs/` from a named active strict change directory under `.strict-spec-driven/changes/<name>/`.
+    statement: The system MUST provide a verify subcommand that reads the planning artifacts proposal.yaml, design.yaml, and questions.yaml, tasks.yaml when the change carries one, and any delta spec files under specs/ from a named active strict change directory under .strict-spec-driven/changes/<name>/; for a change whose proposal records lane light, design.yaml and questions.yaml are read when present and are not required.
     scenarios:
       verify-locates-artifacts-for-an-existing-change:
-        - GIVEN: '`.strict-spec-driven/changes/<name>/` exists with planning artifacts'
-        - WHEN: '`strict-spec-driven verify <name>` is executed'
-        - THEN: the command reads and parses each planning artifact from the change directory
+        - GIVEN: '''.strict-spec-driven/changes/<name>/'' exists with planning artifacts'
+        - WHEN: '''strict-spec-driven verify <name>'' is executed'
+        - THEN: the command reads and parses each planning artifact present in the change directory
       verify-rejects-missing-change:
-        - GIVEN: '`.strict-spec-driven/changes/<name>/` does not exist'
-        - WHEN: '`strict-spec-driven verify <name>` is executed'
-        - THEN: the command exits non-zero
-        - AND: an error message is written to stderr indicating the change was not found
+        - GIVEN: '''.strict-spec-driven/changes/<name>/'' does not exist'
+        - WHEN: '''strict-spec-driven verify <name>'' is executed'
+        - THEN: the command exits non-zero with an error on stderr indicating the change was not found
+      verify-accepts-light-change-without-design-or-questions:
+        - GIVEN: a change whose proposal records lane light and which holds neither design.yaml nor questions.yaml
+        - WHEN: '''strict-spec-driven verify <name>'' is executed'
+        - THEN: the command reports no missing-artifact diagnostic for either file
   cli-verify-validates-artifacts-against-schemas:
     strength: MUST
     statement: The system MUST validate each change planning artifact against its registered strict YAML schema and include any schema violations in the verification diagnostics.
@@ -267,16 +273,20 @@ requirements:
         - THEN: a diagnostic is emitted for each open question
   cli-verify-validates-testing-gates:
     strength: MUST
-    statement: The system MUST validate that `tasks.yaml` testing gates reference existing task IDs within the Testing section and report a diagnostic when a referenced task ID is missing or outside the Testing section.
+    statement: The system MUST validate that every testing gate a present tasks.yaml sets to a non-empty task id references an existing task in the Testing section and report a diagnostic when it does not; an absent testing_gates block or an empty gate value MUST produce no diagnostic.
     scenarios:
-      valid-testing-gates-produce-no-diagnostics:
-        - GIVEN: a strict change has tasks.yaml where `testing_gates.validation_task` and `testing_gates.unit_test_task` reference existing task IDs in the Testing section
-        - WHEN: '`strict-spec-driven verify <name>` is executed'
-        - THEN: no testing-gate diagnostics are emitted
       missing-testing-gate-target-produces-diagnostic:
-        - GIVEN: a strict change has tasks.yaml where `testing_gates.validation_task` references a task ID that does not exist in the Testing section
-        - WHEN: '`strict-spec-driven verify <name>` is executed'
+        - GIVEN: a strict change has tasks.yaml where testing_gates.validation_task references a task ID that does not exist in the Testing section
+        - WHEN: '''strict-spec-driven verify <name>'' is executed'
         - THEN: a diagnostic is emitted identifying the invalid testing gate reference
+      valid-testing-gates-produce-no-diagnostics:
+        - GIVEN: a strict change has tasks.yaml where both testing gates reference existing task IDs in the Testing section
+        - WHEN: '''strict-spec-driven verify <name>'' is executed'
+        - THEN: no testing-gate diagnostics are emitted
+      unset-testing-gates-produce-no-diagnostics:
+        - GIVEN: a strict change has tasks.yaml with no testing_gates block, or with empty gate values
+        - WHEN: '''strict-spec-driven verify <name>'' is executed'
+        - THEN: no testing-gate diagnostics are emitted
   cli-verify-validates-delta-specs:
     strength: MUST
     statement: The system MUST validate each YAML file under the change `specs/` directory against the registered delta-spec schema and include any violations in the verification diagnostics.
@@ -1023,13 +1033,16 @@ requirements:
         - AND: the output does not decide product scope, requirement content, or user checkpoint answers
   cli-checks-proposal-readiness:
     strength: MUST
-    statement: The system MUST provide deterministic proposal-readiness checks that can be run before implementation to identify missing or incomplete strict planning artifacts.
+    statement: The system MUST provide deterministic proposal-readiness checks that can be run before implementation to identify missing or incomplete strict planning artifacts, treating the task list as optional.
     scenarios:
       readiness-check-finds-incomplete-planning-artifacts:
         - GIVEN: a strict change has been scaffolded and partially populated
         - WHEN: proposal-readiness CLI behavior is executed for that change
-        - THEN: the output reports missing proposal, design, task-list, question-list, or delta-spec structure that prevents a decision-ready handoff
-        - AND: the diagnostics are deterministic and identify the affected artifact path and field or workflow condition
+        - THEN: the output reports missing proposal, design, question-list, or delta-spec structure, or an invalid task list when one exists, that prevents a decision-ready handoff, identifying the affected artifact path and field or workflow condition deterministically
+      readiness-accepts-missing-task-list:
+        - GIVEN: a strict change whose proposal, design, questions, and delta artifacts are complete and which has no tasks.yaml
+        - WHEN: proposal-readiness CLI behavior is executed for that change
+        - THEN: the change is reported ready
   cli-updates-question-state-deterministically:
     strength: MUST
     statement: The system MUST provide CLI behavior for adding, preserving, and resolving strict change questions while maintaining the question-list schema and refusing conflicting duplicate question content.
@@ -1083,16 +1096,6 @@ requirements:
         - THEN: the review workflow guidance requires the AI to apply those fixes automatically
         - AND: the workflow requires strict verification and the configured complete project regression command to be rerun after the review-time code changes
         - AND: archive recommendation or execution remains blocked unless the rerun regression evidence passes
-  cli-propose-scaffolds-lint-testing-task:
-    strength: MUST
-    statement: The system MUST scaffold new strict change tasks.yaml artifacts with an explicit lint Testing task ordered before the unit test task.
-    scenarios:
-      propose-scaffold-includes-lint-before-tests:
-        - GIVEN: a valid kebab-case change name that does not already exist
-        - WHEN: strict-spec-driven propose <name> is executed
-        - THEN: the scaffolded tasks.yaml includes a run-lint task in the Testing section
-        - AND: the run-lint task appears before the run-tests task
-        - AND: the existing validation_task and unit_test_task testing gates continue to reference build validation and unit tests
   cli-roadmap-overview-renders-human-readable-roadmap-state:
     strength: MUST
     statement: The system MUST provide a roadmap-overview subcommand that validates strict roadmap artifacts and renders a human-readable milestone overview plus grouped planned-change detail using the same roadmap ordering and derived-status semantics as roadmap-status.
@@ -1610,7 +1613,7 @@ requirements:
         - AND: an explicit warning reports that the shared schema cache could not be synchronized and names the resolved cache path
   cli-propose-roadmap-backed-guidance:
     strength: MUST
-    statement: The system MUST let strict-spec-propose guidance enter a roadmap-backed proposal mode when the request names a milestone selector. In that mode the guidance MUST resolve the selector to exactly one milestone id, pass it to roadmap-recommend with --milestone, treat the returned recommendation as authoritative rather than selecting a planned change itself, read only the targeted roadmap context for the selected planned change, scaffold exactly one recommended planned change as a normal strict change with milestone and planned_change links, and still stop at proposal validation instead of auto-implementing the change. A request that names no milestone selector MUST keep the standalone proposal behavior, with whole-roadmap selection owned by the strict-roadmap-recommend skill. When the selector matches no milestone or several, or roadmap-recommend returns no eligible planned change for the selected milestone, the guidance MUST stop and report the resolved milestone, the returned status, and the named blockers instead of selecting a planned change by hand, supplying --allow-unrefined on the agent's own initiative, or falling back to a standalone proposal.
+    statement: The system MUST let strict-spec-propose guidance enter a roadmap-backed proposal mode when the request names a milestone selector. In that mode the guidance MUST pass the selector unchanged to roadmap-recommend with --milestone, leaving its resolution to the command, treat the returned recommendation as authoritative rather than selecting a planned change itself, read only the targeted roadmap context for the selected planned change, scaffold exactly one recommended planned change as a normal strict change with milestone and planned_change links, and still stop at proposal validation instead of auto-implementing the change. A request that names no milestone selector MUST keep the standalone proposal behavior, with whole-roadmap selection owned by the strict-roadmap-recommend skill. When the command refuses the selector as matching no milestone or several, or returns no eligible planned change for the resolved milestone, the guidance MUST stop and report the selector or resolved milestone, the returned status, and the candidates or named blockers instead of resolving the selector itself, selecting a planned change by hand, supplying --allow-unrefined on the agent's own initiative, or falling back to a standalone proposal.
     scenarios:
       roadmap-backed-propose-uses-scripted-recommendation:
         - GIVEN: a user requests roadmap-backed proposal flow through strict-spec-propose
@@ -1619,11 +1622,11 @@ requirements:
       milestone-selector-scopes-the-recommendation:
         - GIVEN: a user names a milestone selector when requesting a proposal through strict-spec-propose
         - WHEN: the skill guidance is followed
-        - THEN: the guidance resolves the selector to exactly one milestone id, runs roadmap-recommend with --milestone and that id, and sources the proposal from the planned change the command returns rather than choosing among the milestone's planned changes itself
+        - THEN: the guidance runs roadmap-recommend with --milestone and the selector as given, without restating any resolution order, and sources the proposal from the planned change the command returns rather than choosing among the milestone's planned changes itself
       unavailable-planned-change-is-reported-with-its-reason:
-        - GIVEN: a milestone selector resolves but roadmap-recommend returns no eligible planned change for that milestone
+        - GIVEN: roadmap-recommend refuses the milestone selector or returns no eligible planned change for the resolved milestone
         - WHEN: the skill guidance is followed
-        - THEN: the guidance stops and reports the milestone id, the returned status, and the named blockers such as an incomplete dependency, a paused milestone, or a milestone awaiting refinement, without selecting a planned change manually, adding --allow-unrefined, or falling back to a standalone proposal
+        - THEN: the guidance stops and reports the selector or milestone id, the returned status, and the candidates or named blockers such as an incomplete dependency, a paused milestone, or a milestone awaiting refinement, without resolving the selector itself, selecting a planned change manually, adding --allow-unrefined, or falling back to a standalone proposal
       no-selector-keeps-the-standalone-proposal-path:
         - GIVEN: a proposal request through strict-spec-propose that names no milestone selector
         - WHEN: the skill guidance is followed
@@ -1650,24 +1653,28 @@ requirements:
         - THEN: the guidance tells the agent to preserve or set preferred_human_language and reminds it this field is for the user's human language, not computer languages
   all-skills-preferred-human-language-guidance:
     strength: MUST
-    statement: Every bundled strict skill MUST carry a Preferred Human Language section that directs user-facing text into the human language recorded by the preferred_human_language field of .strict-spec-driven/config.yaml, stated once as a single sentence. Skill packaging validation MUST report a diagnostic naming the offending skill when the section is absent, when it does not name both preferred_human_language and .strict-spec-driven/config.yaml, or when it holds more than one sentence, and the single-sentence check MUST NOT count an ordinary prose abbreviation as a sentence end.
+    statement: Every bundled strict skill MUST carry exactly one Shared Guidance section, stated as a single sentence, that names strict-spec-cli check-workflow-state as the command reporting the human language recorded by the preferred_human_language field of .strict-spec-driven/config.yaml, and MUST NOT carry a separate Preferred Human Language or CLI-Only YAML Authoring Protocol section. Skill packaging validation MUST report a diagnostic naming the offending skill when the Shared Guidance section is absent or repeated, when it does not name check-workflow-state, when it holds more than one sentence, or when the skill still carries a retired section heading, and the single-sentence check MUST NOT count an ordinary prose abbreviation as a sentence end.
     scenarios:
       every-skill-states-the-guidance-in-one-sentence:
         - GIVEN: the bundled strict skill directory
         - WHEN: skill packaging validation inspects each SKILL.md
-        - THEN: every skill's Preferred Human Language section names preferred_human_language and .strict-spec-driven/config.yaml in a single sentence
+        - THEN: every skill carries one Shared Guidance section that names check-workflow-state in a single sentence and no Preferred Human Language section
       validation-reports-a-skill-missing-an-identifier:
-        - GIVEN: a bundled strict skill whose Preferred Human Language section omits preferred_human_language or .strict-spec-driven/config.yaml
+        - GIVEN: a bundled strict skill whose Shared Guidance section does not name check-workflow-state
         - WHEN: the strict skill validation command runs
-        - THEN: the command exits non-zero and reports a diagnostic naming the offending skill path and the missing identifier
+        - THEN: the command exits non-zero and reports a diagnostic naming the offending skill path and the missing check-workflow-state identifier
       an-abbreviation-does-not-end-a-sentence:
-        - GIVEN: a bundled strict skill whose Preferred Human Language guidance is one sentence containing an ordinary prose abbreviation such as e.g. or i.e.
+        - GIVEN: a bundled strict skill whose Shared Guidance sentence contains an ordinary prose abbreviation such as e.g. or i.e.
         - WHEN: the strict skill validation command runs
         - THEN: the command reports no single-sentence diagnostic for that skill
       a-second-sentence-is-still-reported:
-        - GIVEN: a bundled strict skill whose Preferred Human Language section states the guidance and then adds a second sentence
+        - GIVEN: a bundled strict skill whose Shared Guidance section states the guidance and then adds a second sentence
         - WHEN: the strict skill validation command runs
         - THEN: the command exits non-zero and reports the single-sentence diagnostic naming that skill path
+      a-restored-language-section-is-reported:
+        - GIVEN: a bundled strict skill that carries a Preferred Human Language or CLI-Only YAML Authoring Protocol section alongside its Shared Guidance section
+        - WHEN: the strict skill validation command runs
+        - THEN: the command exits non-zero and reports a diagnostic naming that skill path and the retired section
   cli-roadmap-archive-command-and-skill:
     strength: MUST
     statement: The system MUST expose roadmap-archive as a canonical strict CLI subcommand with help and usage handling, and MUST package the roadmap state-transition skill's archive operation with a command mapping that matches the bundled CLI command.
@@ -1848,7 +1855,7 @@ requirements:
         - THEN: the workflow stops until required open questions are resolved while preserving stable technical identifiers
   cli-question-gate-readiness-validation:
     strength: MUST
-    statement: The ready proposal-handoff command MUST emit deterministic proposal_readiness diagnostics when machine-checkable change-intake evidence is missing from existing proposal, design, question, or delta-spec artifacts, including empty included scope, empty out-of-scope scope, empty unchanged behavior, missing design decisions, or missing delta specs when no explicit no-delta-spec design decision is present, while leaving semantic product judgment outside CLI validation.
+    statement: The ready proposal-handoff command MUST emit deterministic proposal_readiness diagnostics when machine-checkable change-intake evidence is missing from existing proposal, design, question, or delta-spec artifacts, including empty included scope, empty out-of-scope scope, empty unchanged behavior, missing design decisions, or missing delta specs when neither an explicit no-delta-spec design decision nor a recorded light lane is present, while leaving semantic product judgment outside CLI validation.
     scenarios:
       readiness-rejects-missing-checklist-evidence:
         - GIVEN: a strict change has valid YAML planning artifacts but missing deterministic change-intake evidence such as empty scope lists, no unchanged behavior, no design decisions, or no delta spec and no explicit no-delta-spec design decision
@@ -1856,6 +1863,10 @@ requirements:
         - THEN: the command exits non-zero and emits proposal_readiness diagnostics that point to the missing artifact field
       readiness-allows-explicit-empty-spec-decision:
         - GIVEN: a strict change has no open questions and records included scope, out-of-scope scope, unchanged behavior, at least one design decision whose stable id explicitly declares no delta spec is needed, and no delta spec files
+        - WHEN: strict-spec-driven ready <change-name> runs
+        - THEN: the command exits zero without a missing-delta-spec proposal_readiness diagnostic
+      readiness-allows-light-lane-without-delta-spec:
+        - GIVEN: a light-lane change with included scope, out-of-scope scope, unchanged behavior, no design.yaml, and no delta spec files
         - WHEN: strict-spec-driven ready <change-name> runs
         - THEN: the command exits zero without a missing-delta-spec proposal_readiness diagnostic
   cli-change-intake-docs-and-regression-coverage:
@@ -1969,39 +1980,34 @@ requirements:
         - THEN: the command exits non-zero before any scaffold file or directory is written, and the error names the two blocking active changes and directs the operator to archive or cancel one first
   cli-generate-tasks-upserts-single-tasks:
     strength: MUST
-    statement: The system MUST populate the strict task list through a generate tasks artifact that merges one task at a time by section and task id into the existing tasks.yaml, preserves task fields the invocation does not supply, sets testing gates from named arguments, removes a named task on request, offers no flag that discards completed work as part of an edit, and reports write success separately from task list completeness.
+    statement: The system MUST populate the strict task list through a generate tasks artifact that merges one task at a time by section and task id into the existing tasks.yaml, preserves task fields the invocation does not supply, writes testing gates only when a named gate argument or the existing file sets one, removes a named task on request, offers no flag that discards completed work as part of an edit, and reports write success separately from task list readiness, which names only a set gate referencing a missing Testing task.
     scenarios:
-      restatement-preserves-unsupplied-fields:
-        - GIVEN: a strict change tasks.yaml contains a task whose status is complete and which carries a command value
-        - WHEN: an agent runs generate tasks for that same section and task id supplying only new text
-        - THEN: the task text is updated while its completed status and command value are preserved
       no-edit-flag-discards-completed-work:
         - GIVEN: a strict change tasks.yaml contains at least one task whose status is complete
         - WHEN: any generate tasks invocation that edits the list is run
         - THEN: the completed task survives unless it is named by a removal flag, and no flag rebuilds the list in place
       removal-deletes-a-named-task:
         - GIVEN: a strict change tasks.yaml contains a task in a known section
-        - WHEN: an agent runs generate tasks with a remove argument naming that task id
-        - THEN: the task is deleted from the artifact
-        - THEN: repeating the same removal for an id that is no longer present succeeds and reports the removal as a no-op
+        - WHEN: an agent runs generate tasks with a remove argument naming that task id, and then repeats it
+        - THEN: the task is deleted, and the repeated removal succeeds and reports the removal as a no-op
+      restatement-preserves-unsupplied-fields:
+        - GIVEN: a strict change tasks.yaml contains a task whose status is complete and which carries a command value
+        - WHEN: an agent runs generate tasks for that same section and task id supplying only new text
+        - THEN: the task text is updated while its completed status and command value are preserved
       values-may-begin-with-a-dash:
-        - GIVEN: a strict change scaffold exists
+        - GIVEN: a strict change exists
         - WHEN: an agent supplies a task text or command whose value begins with a dash using the inline argument syntax
         - THEN: the value is stored verbatim in the task entry
+      gates-omitted-when-unset:
+        - GIVEN: a strict change with no tasks.yaml
+        - WHEN: an agent runs generate tasks adding one Implementation task without a gate argument
+        - THEN: the written tasks.yaml carries no testing_gates block and the readiness report names no unset gate or empty section
   cli-verify-checks-task-list-completeness:
     strength: MUST
-    statement: The system MUST report a verification diagnostic when a change task list leaves the Implementation, Testing, or Verification section empty, or when a task still carries scaffold placeholder content.
+    statement: verify MUST accept a present change task list whose Implementation, Testing, or Verification sections are partly or wholly absent, reporting no completeness diagnostic for an absent section.
     scenarios:
-      empty-section-produces-diagnostic:
-        - GIVEN: a strict change has tasks.yaml where one of the Implementation, Testing, or Verification sections contains no task
-        - WHEN: the verify command is executed for that change
-        - THEN: a diagnostic is emitted identifying the empty section
-      scaffold-placeholder-produces-diagnostic:
-        - GIVEN: a strict change has tasks.yaml where a task text or command still matches the scaffold placeholder content created by propose
-        - WHEN: the verify command is executed for that change
-        - THEN: a diagnostic is emitted identifying the task that retains placeholder content
-      complete-task-list-produces-no-completeness-diagnostics:
-        - GIVEN: a strict change has tasks.yaml with at least one task in each of the three sections and no placeholder content
+      partial-task-list-produces-no-completeness-diagnostics:
+        - GIVEN: a strict change has tasks.yaml holding only an Implementation section with no placeholder content
         - WHEN: the verify command is executed for that change
         - THEN: no task list completeness diagnostics are emitted
   cli-help-supports-machine-readable-json:
@@ -2050,20 +2056,24 @@ requirements:
         - THEN: the alternative, reason, and risk arguments are listed with their meanings, and the pairing requirement between an alternative and its reason is stated
   cli-propose-seeds-requirement-questions:
     strength: MUST
-    statement: The propose command MUST seed questions.yaml with exactly five canonical open requirement questions carrying the language-neutral ids requirement-problem, requirement-outcome, requirement-trigger, requirement-non-goals, and requirement-interpretation, each with kind requirement and each carrying self-explanatory context that states why the question is asked, what a sufficient answer contains, a concrete worked example of one, and what the answer changes downstream; a seeded entry whose context is only a restatement of the question does not satisfy this requirement. The seeded text is the canonical English baseline, and proposal-oriented skills restate it in the configured preferred_human_language when asking the requester.
+    statement: Creating questions.yaml for a full-lane change, one whose proposal records lane full or no lane, MUST seed exactly five canonical open requirement questions carrying the language-neutral ids requirement-problem, requirement-outcome, requirement-trigger, requirement-non-goals, and requirement-interpretation, each with kind requirement and each carrying self-explanatory context that states why the question is asked, what a sufficient answer contains, a concrete worked example of one, and what the answer changes downstream; a seeded entry whose context is only a restatement of the question does not satisfy this requirement. Creating questions.yaml for a light-lane change MUST seed none of them. The seeded text is the canonical English baseline, and proposal-oriented skills restate it in the configured preferred_human_language when asking the requester.
     scenarios:
       propose-seeds-five-canonical-open-requirement-questions:
-        - GIVEN: a strict workflow project with no active change of the requested name
-        - WHEN: strict-spec-driven propose <name> runs
-        - THEN: the scaffolded questions.yaml contains the five canonical requirement ids as open entries with kind requirement
+        - GIVEN: a full-lane change with no questions.yaml
+        - WHEN: strict-spec-cli generate <name> questions first creates questions.yaml
+        - THEN: the created questions.yaml contains the five canonical requirement ids as open entries with kind requirement
       seeded-questions-carry-self-explanatory-context:
-        - GIVEN: a change scaffolded by propose and read by a requester unfamiliar with the strict workflow
+        - GIVEN: a full-lane change whose questions.yaml was seeded and is read by a requester unfamiliar with the strict workflow
         - WHEN: the seeded requirement questions are inspected
         - THEN: each entry's context states why the question is asked, what a sufficient answer contains, a worked example, and what the answer changes, rather than restating the question
       seeded-questions-block-a-fresh-scaffold:
-        - GIVEN: a change scaffolded by propose whose seeded requirement questions are still open
+        - GIVEN: a full-lane change whose seeded requirement questions are still open
         - WHEN: strict-spec-driven ready <name> runs
         - THEN: the command exits non-zero and reports the unanswered requirement questions rather than reporting the fresh scaffold as ready
+      light-change-seeds-no-requirement-questions:
+        - GIVEN: a change whose proposal records lane light and which has no questions.yaml
+        - WHEN: strict-spec-cli generate <name> questions records one open question
+        - THEN: the created questions.yaml holds only that question and no requirement-kind entry
   cli-questions-generator-requirement-attribution:
     strength: MUST
     statement: The questions generator MUST accept --kind and --answered-by so requirement entries can be created and resolved with attribution, MUST carry an existing entry's kind forward when --resolve moves it from open to resolved, MUST reject a removal flag that names a requirement-kind entry, MUST NOT accept a delete flag for the questions artifact, MUST offer no flag or flag combination that removes or clears a requirement-kind entry, and MUST document these flags in the shared command-metadata registry.
@@ -2086,7 +2096,7 @@ requirements:
         - THEN: the command exits non-zero naming the flag and its permitted values
   cli-ready-requirement-intake-diagnostics:
     strength: MUST
-    statement: The ready proposal-handoff command MUST emit requirement_intake diagnostics and exit non-zero while any canonical requirement question is absent from questions.yaml, still open, resolved with answered_by assumption, or resolved without an answered_by attribution, and each diagnostic MUST name the canonical requirement id, the artifact field path, what the unanswered question is asking for, and the command that resolves it.
+    statement: The ready proposal-handoff command MUST emit requirement_intake diagnostics and exit non-zero while any canonical requirement question is absent from questions.yaml, still open, resolved with answered_by assumption, or resolved without an answered_by attribution, and each diagnostic MUST name the canonical requirement id, the artifact field path, what the unanswered question is asking for, and the command that resolves it. For a light-lane change, which is never seeded, a canonical id absent from questions.yaml MUST NOT be reported, while every canonical question it does record MUST be checked exactly as for a full-lane change.
     scenarios:
       ready-blocks-on-assumption-answered-requirements:
         - GIVEN: a change whose canonical requirement questions are resolved but at least one carries answered_by assumption
@@ -2097,13 +2107,21 @@ requirements:
         - WHEN: strict-spec-driven ready <name> runs
         - THEN: the command exits non-zero with a requirement_intake diagnostic reporting the missing attribution
       ready-blocks-on-missing-canonical-requirement-id:
-        - GIVEN: a change whose questions.yaml omits one of the five canonical requirement ids entirely
+        - GIVEN: a full-lane change whose questions.yaml omits one of the five canonical requirement ids entirely
         - WHEN: strict-spec-driven ready <name> runs
         - THEN: the command exits non-zero with a requirement_intake diagnostic naming the missing canonical id and what it asks for
       ready-proceeds-on-human-answered-requirements:
         - GIVEN: a change whose five canonical requirement questions are all resolved with answered_by human or roadmap and whose other proposal readiness evidence is present
         - WHEN: strict-spec-driven ready <name> runs
         - THEN: the command exits zero without requirement_intake diagnostics
+      ready-skips-requirement-intake-for-light-change:
+        - GIVEN: a light-lane change whose questions.yaml holds no canonical requirement question
+        - WHEN: strict-spec-driven ready <name> runs
+        - THEN: the command reports no requirement_intake diagnostic
+      light-change-keeps-recorded-requirement-answers-honest:
+        - GIVEN: a change whose canonical requirement questions are all resolved with answered_by assumption and whose proposal is then recorded as lane light
+        - WHEN: strict-spec-driven ready <name> runs
+        - THEN: the command still exits non-zero with a requirement_intake diagnostic for each assumed answer
   cli-requirement-interrogation-docs-coverage:
     strength: MUST
     statement: The system MUST document the requirement-interrogation stage in both README.md and README.zh.md, explaining why it runs before the change-intake checklist, why repository evidence cannot answer requirement items, what each of the five canonical ids asks and what a sufficient answer to it contains, how seeded questions block a fresh scaffold, the prescribed asking technique and explanation duties, and the three-layer split in which the CLI enforces question existence and attribution, the skills govern asking technique, and answer honesty stays an unenforceable obligation made visible through answered_by assumption.
@@ -2372,13 +2390,16 @@ requirements:
         - AND: the requirement-interrogation gate cannot be bypassed by never authoring the questions artifact
   cli-requirement-questions-remain-enforceable-workflow-state:
     strength: MUST
-    statement: The system MUST preserve the canonical requirement questions as enforceable workflow state created through structured command input, so that removing placeholder change artifacts does not remove the requirement-interrogation gate and those questions remain unremovable and continue to block implementation handoff until they are answered.
+    statement: The system MUST preserve the canonical requirement questions of a full-lane change as enforceable workflow state created through structured command input, so that removing placeholder change artifacts does not remove the requirement-interrogation gate and those questions remain unremovable and continue to block implementation handoff until they are answered; upgrading a light-lane change to full MUST create them, and recording light on a change that already holds them MUST NOT remove them.
     scenarios:
       requirement-questions-exist-after-structured-authoring:
-        - GIVEN: a change whose questions artifact has been authored through the supported command
+        - GIVEN: a full-lane change whose questions artifact has been authored through the supported command
         - WHEN: the questions artifact is read
         - THEN: the canonical requirement questions are present as open workflow state
-        - AND: no supported flag removes a requirement-kind question
+      downgrade-keeps-recorded-requirement-questions:
+        - GIVEN: a change holding open canonical requirement questions
+        - WHEN: generate <name> proposal --lane light runs
+        - THEN: questions.yaml is unchanged, no supported flag removes a requirement-kind question, and the open questions still block ready
   cli-authors-bundled-repository-assets:
     strength: MUST
     statement: The system MUST provide CLI-owned creation, update, named-entry removal, and whole-artifact deletion for every repository-bundled YAML asset family — bundled schema documents and the schema registry, initialization scaffolds and SOP category templates, minimal reference examples, validation test fixtures, and the YAML mutation inventory — through commands that accept named semantic arguments and resolve a confined asset destination from the command's own family rather than from a caller-supplied output path.
@@ -2537,22 +2558,20 @@ requirements:
         - THEN: The result names the same inspection commands the corresponding failure diagnostics would report
   cli-publishes-ai-yaml-authoring-protocol:
     strength: MUST
-    statement: The system MUST publish a single ordered CLI-only YAML authoring protocol that states, for any repository-owned YAML mutation, the order in which a caller reads command help, resolves the artifact schema, inspects the registered minimal example, executes the owning command with named arguments, inspects the structured result and changed paths, and runs the artifact-specific validation command, together with the terminal behavior that a caller whose required command is unavailable MUST stop with an actionable missing-capability report and MUST NOT fall back to editing the YAML directly; the protocol MUST be obtainable without naming an artifact kind, and every surface that presents it MUST present the same step order and the same terminal behavior.
+    statement: The system MUST publish a single ordered CLI-only YAML authoring protocol that states, for any repository-owned YAML mutation, the order in which a caller reads command help, resolves the artifact schema, inspects the registered minimal example, executes the owning command with named arguments, inspects the structured result and changed paths, and runs the artifact-specific validation command, marking schema resolution and example inspection as on-demand steps taken when command help leaves a shape question open and every other step as required, together with the terminal behavior that a caller whose required command is unavailable MUST stop with an actionable missing-capability report and MUST NOT fall back to editing the YAML directly; the protocol MUST be obtainable without naming an artifact kind, and every surface that presents it MUST present the same step order, the same step necessity, and the same terminal behavior.
     scenarios:
-      protocol-is-obtainable-without-an-artifact-kind:
-        - GIVEN: A caller is starting a repository-owned YAML mutation and has not yet chosen an artifact kind
-        - WHEN: The caller requests the CLI-only YAML authoring protocol
-        - THEN: The ordered steps from help lookup through schema resolution, example inspection, command execution, structured-result inspection, and validation are reported in a fixed order
-        - THEN: The report states that an unavailable required command terminates the workflow with a missing-capability report and that direct YAML editing is not an available fallback
-      protocol-request-is-read-only:
-        - GIVEN: A caller requests the CLI-only YAML authoring protocol
-        - WHEN: The system reports the protocol
-        - THEN: No repository-owned YAML artifact is created, modified, or deleted
-        - THEN: The request succeeds with empty error output
       every-surface-reports-the-same-protocol:
         - GIVEN: The protocol is presented on more than one caller-facing surface
         - WHEN: A caller compares the protocol reported by each surface
-        - THEN: Each surface reports the same ordered steps and the same terminal missing-capability behavior
+        - THEN: Each surface reports the same ordered steps, the same required or on-demand marking, and the same terminal missing-capability behavior
+      protocol-is-obtainable-without-an-artifact-kind:
+        - GIVEN: A caller is starting a repository-owned YAML mutation and has not yet chosen an artifact kind
+        - WHEN: The caller requests the CLI-only YAML authoring protocol
+        - THEN: The ordered steps from help lookup through validation are reported in a fixed order, schema resolution and example inspection are marked on-demand, and the report states that an unavailable required command ends the workflow with a missing-capability report and that direct YAML editing is not an available fallback
+      protocol-request-is-read-only:
+        - GIVEN: A caller requests the CLI-only YAML authoring protocol
+        - WHEN: The system reports the protocol
+        - THEN: No repository-owned YAML artifact is created, modified, or deleted and the request succeeds with empty error output
   cli-binds-authoring-protocol-to-artifact-kind:
     strength: MUST
     statement: The system MUST bind the CLI-only YAML authoring protocol to a named inventoried artifact kind on request, reporting for that kind the owning CLI command for each supported operation taken verbatim from the mutation inventory, the target artifact identity, its artifact-specific validation command, and for every artifact type the kind registers the bundled schema key together with the location its declared schema_file resolves to beneath the shared schema cache root, the bundled example key together with the location it resolves to beneath that cache, and the commands that print those assets; when the shared schema cache is unavailable the bundled schema and example keys MUST still be reported with no cache-derived path presented as resolved, and an artifact kind absent from the mutation inventory MUST be rejected with a deterministic diagnostic naming it and no partial protocol result.
@@ -2583,15 +2602,15 @@ requirements:
         - THEN: No partial protocol result is reported
   cli-mutation-capable-skills-carry-authoring-protocol:
     strength: MUST
-    statement: Every bundled skill that directs a CLI-owned create, update, named removal, or deletion of a repository-owned YAML artifact MUST carry a CLI-only YAML authoring section that names the artifact kinds the skill writes and names the yaml-authoring-protocol command that renders the live artifact-bound protocol, and MUST direct running that command before the first mutation. The skill MUST NOT be required to restate the ordered authoring steps, the validation command, the schema and example lookups, or the no-fallback boundary, because the named command reports all of them bound to the artifact kind, and validation MUST report a skill that restates an ordered protocol step.
+    statement: Every bundled skill that directs a CLI-owned create, update, named removal, or deletion of a repository-owned YAML artifact MUST name, in its one Shared Guidance sentence, the artifact kinds the skill writes and the strict-spec-cli yaml-authoring-protocol <artifact-kind> command that renders the live artifact-bound protocol, and MUST direct running that command before the first write of each kind; the skill MUST NOT carry a separate CLI-only YAML authoring section. The skill MUST NOT be required to restate the ordered authoring steps, the validation command, the schema and example lookups, or the no-fallback boundary, because the named command reports all of them bound to the artifact kind, and validation MUST report a mutation-capable skill whose Shared Guidance omits the pointer command or every inventoried artifact kind, or that restates an ordered protocol step.
     scenarios:
       mutation-skill-presents-protocol-pointer:
         - GIVEN: a bundled skill that directs a CLI-owned mutation for an inventoried YAML artifact family
         - WHEN: the skill package is validated
-        - THEN: the skill content names its artifact kinds and the command that renders the live authoring protocol
+        - THEN: the skill's Shared Guidance names its artifact kinds and strict-spec-cli yaml-authoring-protocol <artifact-kind>, and a skill whose section omits the pointer command or names no inventoried artifact kind is reported
       pointer-reaches-the-no-fallback-boundary:
         - GIVEN: a bundled mutation-capable skill and an authoring step that cannot be completed because a required command, schema, or example is unavailable
-        - WHEN: the agent follows the skill's direction to run the authoring-protocol command before the first mutation
+        - WHEN: the agent follows the skill's direction to run the authoring-protocol command before the first write
         - THEN: the command output states the boundary that directs the agent to stop and report the missing capability rather than write the YAML artifact by any other means
       restated-protocol-steps-are-reported:
         - GIVEN: a bundled mutation-capable skill that restates an ordered protocol step title
@@ -2600,11 +2619,15 @@ requirements:
       read-only-skill-exempt:
         - GIVEN: a bundled skill whose CLI usage is limited to inspection and validation commands
         - WHEN: the skill package is validated
-        - THEN: the skill is not required to present the authoring pointer
+        - THEN: the skill is not required to name the pointer command or artifact kinds in its Shared Guidance section
       no-direct-write-instruction-remains:
         - GIVEN: a bundled mutation-capable skill
         - WHEN: its instructions for mutating a repository-owned YAML path are read
         - THEN: no instruction directs writing that path through direct text editing, shell redirection, a heredoc, a constructed payload file, or an ad hoc writer script
+      a-restored-protocol-section-is-reported:
+        - GIVEN: a bundled skill that carries a CLI-Only YAML Authoring Protocol section
+        - WHEN: the skill package is validated
+        - THEN: validation reports a diagnostic naming that skill path and the retired section
   cli-validate-skills-rejects-direct-yaml-mutation-guidance:
     strength: MUST
     statement: The system MUST make validate-skills report deterministic path-specific diagnostics for a mutation-capable bundled skill package whose guidance directs direct YAML mutation, covering direct file editing or apply_patch of a repository-owned YAML artifact, shell or heredoc YAML construction, a raw YAML payload file supplied to a command, and fallback-to-hand-edit guidance for an unavailable command, while reporting no diagnostic for read-only YAML inspection guidance or illustrative CLI command examples.
@@ -3358,3 +3381,239 @@ requirements:
         - GIVEN: a prior install placed the packaged skills in ~/.gemini/config/skills
         - WHEN: the uninstall path completes with a success exit status
         - THEN: no packaged or retired skill from this repository remains in ~/.gemini/config/skills
+  cli-config-edit-records-citation-test-globs:
+    strength: MUST
+    statement: config-edit MUST append a test source glob to requirement_citations.test_globs in .strict-spec-driven/config.yaml through --citation-test-glob without duplicates and remove one exact entry through --remove-citation-test-glob, leaving every other config field unchanged, and the config schema MUST reject a requirement_citations.test_globs value that is not a list of non-empty strings.
+    scenarios:
+      glob-appended-once:
+        - GIVEN: a workflow config with no requirement_citations field
+        - WHEN: config-edit runs twice with --citation-test-glob "test/**/*.ts"
+        - THEN: requirement_citations.test_globs holds exactly that one glob and every other config field is unchanged
+      glob-removed-by-name:
+        - GIVEN: a workflow config whose requirement_citations.test_globs holds two globs
+        - WHEN: config-edit runs with --remove-citation-test-glob naming one of them
+        - THEN: only the other glob remains
+  cli-verify-requires-citations-for-delta-must-requirements:
+    strength: MUST
+    statement: When requirement_citations.test_globs is configured, verify MUST report a blocking diagnostic for each MUST requirement under ADDED or MODIFIED in the change delta specs that no file matched by those globs cites with the token [req:<spec-id>#<requirement-id>], naming the spec id, the requirement id, and the token to add; SHOULD and MAY requirements and requirements the change does not ADD or MODIFY MUST NOT be gated, a project that configures no test glob MUST observe no citation diagnostic, and ready MUST NOT report citation diagnostics because citing tests are written during implementation.
+    scenarios:
+      uncited-added-must-blocks:
+        - GIVEN: a change whose delta spec ADDs a MUST requirement and configured test globs whose files never cite it
+        - WHEN: verify runs for the change
+        - THEN: verify exits non-zero with a diagnostic naming the requirement and the citation token to add
+      cited-added-must-passes:
+        - GIVEN: the same change after a test file matched by the globs contains the citation token
+        - WHEN: verify runs for the change
+        - THEN: no citation diagnostic is reported
+      should-requirement-not-gated:
+        - GIVEN: a change whose delta spec ADDs only a SHOULD requirement that no test cites
+        - WHEN: verify runs for the change
+        - THEN: no citation diagnostic is reported
+      unconfigured-project-not-gated:
+        - GIVEN: a change whose delta spec ADDs a MUST requirement in a project with no requirement_citations config
+        - WHEN: verify runs for the change
+        - THEN: no citation diagnostic is reported
+      ready-ignores-citations:
+        - GIVEN: a configured project and a change whose ADDED MUST requirement no test cites yet
+        - WHEN: ready runs for the change
+        - THEN: ready reports no citation diagnostic
+  cli-verify-reports-dangling-requirement-citations:
+    strength: MUST
+    statement: When requirement_citations.test_globs is configured, verify MUST report a blocking diagnostic for each citation token in a matched file whose spec id or requirement id is absent from the requirement set archive would produce, which is every main-spec requirement plus those the change ADDs minus those it REMOVEs, also counting requirements other active changes ADD; the diagnostic MUST name the file, the line, and the cited ids.
+    scenarios:
+      removed-requirement-citation-blocks:
+        - GIVEN: a change whose delta spec REMOVEs a requirement that a scanned test file still cites
+        - WHEN: verify runs for the change
+        - THEN: verify exits non-zero with a diagnostic naming that file, its line, and the removed requirement
+      unknown-spec-citation-blocks:
+        - GIVEN: a scanned test file citing a spec id that no main spec or active delta declares
+        - WHEN: verify runs for any active change
+        - THEN: verify exits non-zero with a dangling-citation diagnostic for that citation
+  cli-citation-status-reports-requirement-coverage:
+    strength: MUST
+    statement: A read-only citation-status command MUST report, for each main spec or for the one named by --spec, the number of requirements, the number cited by files matched by requirement_citations.test_globs, the ids of uncited requirements, and every dangling citation with its file and line, as deterministic JSON; it MUST exit 0 whatever the coverage, MUST write no file, and MUST exit non-zero only for a usage error or an unknown --spec id.
+    scenarios:
+      report-lists-uncited:
+        - GIVEN: a main spec with two requirements of which a scanned test cites one
+        - WHEN: citation-status runs
+        - THEN: it exits 0 and reports two requirements, one cited, and the uncited id
+      report-unknown-spec-is-usage-error:
+        - GIVEN: no main spec with id missing-spec
+        - WHEN: citation-status runs with --spec missing-spec
+        - THEN: it exits non-zero naming the unknown spec id
+  cli-evidence-run-records-regression-evidence:
+    strength: MUST
+    statement: evidence-run <change-name> MUST run review_evidence.project_regression.command from the repository root through the platform shell, write its combined output to .strict-spec-driven/.runtime/evidence/<change-name>.log inside a self-ignoring .runtime directory, and record in .strict-spec-driven/changes/<change-name>/evidence.yaml the command, exit status, start and finish times, log path, whether the working tree changed while the command ran, and a fingerprint of the working tree computed after the command exits that excludes .strict-spec-driven/ and the generated ARCHITECTURE.md and DESIGN.md; an unreadable file MUST be fingerprinted as a marker rather than aborting the command; it MUST exit 0 only when the command exited 0 and the tree was unchanged during the run, and 1 otherwise while still recording the run, and MUST write nothing and exit non-zero for an unknown change, a missing command, or the scaffold placeholder command, naming the config-edit command that sets one. The command MUST also be exposed as the evidence_run MCP write tool.
+    scenarios:
+      passing-command-recorded:
+        - GIVEN: an active change and a configured regression command that exits 0
+        - WHEN: evidence-run runs for the change
+        - THEN: it exits 0 and evidence.yaml records exit status 0, the command, the log path, and a fingerprint
+      failing-command-recorded:
+        - GIVEN: a configured regression command that exits non-zero
+        - WHEN: evidence-run runs for the change
+        - THEN: it exits 1 and evidence.yaml records the non-zero exit status
+      placeholder-command-refused:
+        - GIVEN: a config whose regression command is the scaffold REPLACE WITH placeholder
+        - WHEN: evidence-run runs for the change
+        - THEN: it exits non-zero naming config-edit --regression-command and writes no evidence
+      tree-changed-during-run-recorded:
+        - GIVEN: a regression command that edits a source file outside .strict-spec-driven/ while it runs
+        - WHEN: evidence-run runs for the change
+        - THEN: it exits 1 and evidence.yaml records tree_changed_during_run true
+  cli-verify-requires-passing-regression-evidence:
+    strength: MUST
+    statement: When review_evidence.project_regression.require_cli_evidence is true, verify and archive MUST report a blocking diagnostic naming evidence-run <change-name> when the change has no evidence.yaml, when it is invalid, when its recorded exit status is non-zero, when the tree changed during the recorded run, when its recorded command differs from the configured regression command, or when its recorded fingerprint differs from the current working tree outside .strict-spec-driven/ and the generated architecture and design documents; a project that does not set require_cli_evidence MUST observe no evidence diagnostic, ready MUST NOT report evidence diagnostics, and next MUST suggest evidence-run while one is reported.
+    scenarios:
+      missing-evidence-blocks:
+        - GIVEN: an opted-in project and a change with no evidence.yaml
+        - WHEN: verify runs for the change
+        - THEN: verify exits non-zero with a diagnostic naming strict-spec-cli evidence-run for the change
+      stale-evidence-blocks:
+        - GIVEN: an opted-in project whose passing evidence was recorded before a source file outside .strict-spec-driven/ changed
+        - WHEN: verify runs for the change
+        - THEN: verify reports a stale-evidence diagnostic naming evidence-run
+      workflow-writes-keep-evidence-fresh:
+        - GIVEN: an opted-in project whose passing evidence was recorded before a task was marked complete
+        - WHEN: verify runs for the change
+        - THEN: no evidence diagnostic is reported
+      not-opted-in-not-gated:
+        - GIVEN: a project that does not set require_cli_evidence and a change with no evidence
+        - WHEN: verify runs for the change
+        - THEN: no evidence diagnostic is reported
+      command-change-staleness:
+        - GIVEN: an opted-in project whose passing evidence was recorded before the configured regression command changed
+        - WHEN: verify runs for the change
+        - THEN: verify reports a stale-evidence diagnostic naming the configured regression command
+      generated-documents-ignored:
+        - GIVEN: an opted-in project whose passing evidence was recorded before ARCHITECTURE.md was re-rendered
+        - WHEN: verify runs for the change
+        - THEN: no evidence diagnostic is reported
+      archive-refuses-stale-evidence:
+        - GIVEN: an opted-in project whose passing evidence was recorded before a source file changed
+        - WHEN: archive runs for the change
+        - THEN: archive exits non-zero reporting the stale-evidence diagnostic
+      command-removal-staleness:
+        - GIVEN: an opted-in project whose passing evidence was recorded before its regression command was removed from config
+        - WHEN: verify runs for the change
+        - THEN: verify reports a stale-evidence diagnostic naming config-edit --regression-command
+  cli-config-edit-records-regression-evidence-requirement:
+    strength: MUST
+    statement: config-edit MUST set review_evidence.project_regression.require_cli_evidence to true through --require-regression-evidence and remove it through --remove-require-regression-evidence, leaving every other config field unchanged.
+    scenarios:
+      opt-in-recorded:
+        - GIVEN: a workflow config without require_cli_evidence
+        - WHEN: config-edit runs with --require-regression-evidence
+        - THEN: review_evidence.project_regression.require_cli_evidence is true and the regression command is unchanged
+  cli-change-task-list-is-optional:
+    strength: MUST
+    statement: verify, ready, next, and archive MUST accept an active change that has no tasks.yaml, reporting no missing-artifact or task diagnostic for it and zero total tasks, while a change that has tasks.yaml MUST still have that task list parsed, schema-validated, and checked for pending tasks and set testing gates.
+    scenarios:
+      change-without-task-list-verifies:
+        - GIVEN: an active change with a valid proposal, design, resolved questions, and no tasks.yaml
+        - WHEN: verify runs for the change
+        - THEN: no missing-artifact or task diagnostic is reported and totalTasks is 0
+      change-without-task-list-archives:
+        - GIVEN: an otherwise valid active change with no tasks.yaml
+        - WHEN: archive runs for the change
+        - THEN: the change is archived
+      present-task-list-still-blocks:
+        - GIVEN: an active change whose tasks.yaml holds a pending task
+        - WHEN: verify runs for the change
+        - THEN: verify reports the pending task as a blocking diagnostic
+  cli-generate-artifact-scoped-help:
+    strength: MUST
+    statement: generate <change-name> <artifact> --help and --help --json MUST exit 0 without writing and report only the flags, usage lines, examples, and notes that apply to that artifact, the required top-level fields of its schema, and its artifact kind's surface entry, while generate --help and generate <change-name> --help without an artifact MUST keep listing every generate flag; an unknown artifact MUST exit non-zero naming the supported artifacts; and the authoring protocol bound to an artifact kind that generate or roadmap-generate owns MUST name that command's scoped help in its required help step.
+    scenarios:
+      scoped-help-lists-only-artifact-flags:
+        - GIVEN: an agent about to author a delta spec
+        - WHEN: it runs generate example-change delta-spec --help --json
+        - THEN: the payload lists every delta-spec flag and no proposal-only, design-only, questions-only, tasks-only, delta-tech-only, or delta-scene-only flag, together with the delta-spec schema's required fields
+      full-listing-unchanged:
+        - GIVEN: the generate command
+        - WHEN: generate --help --json runs without an artifact
+        - THEN: every generate flag is listed
+      unknown-artifact-refused:
+        - GIVEN: an artifact name generate does not author
+        - WHEN: generate example-change bogus --help runs
+        - THEN: the command exits non-zero naming proposal, design, questions, tasks, delta-spec, delta-tech, and delta-scene
+      protocol-names-scoped-help:
+        - GIVEN: the authoring protocol is requested for change-planning-state
+        - WHEN: its required read-command-help step is read
+        - THEN: the step names generate <change-name> <proposal|design|questions|tasks> --help --json
+  cli-roadmap-generate-selector-help:
+    strength: MUST
+    statement: roadmap-generate milestone --help and roadmap-generate planned-change --help, with or without --json, MUST exit 0 without writing and report the usage, flags, and examples of that selector only, instead of failing with a missing-value error.
+    scenarios:
+      milestone-help-answers:
+        - GIVEN: a project with roadmap state
+        - WHEN: roadmap-generate milestone --help --json runs
+        - THEN: it exits 0 with milestone flags such as --goal and without planned-change-only flags such as --depends-on, and no roadmap file changes
+  cli-generation-usage-errors-carry-valid-invocation:
+    strength: MUST
+    statement: Every argument or usage error from generate and roadmap-generate MUST name the offending argument or value and MUST include one valid invocation for the target artifact or selector together with the scoped help command that documents it.
+    scenarios:
+      generate-error-shows-valid-invocation:
+        - GIVEN: an agent passes an argument generate does not accept for the design artifact
+        - WHEN: generate example-change design runs with it
+        - THEN: stderr names the argument, shows a valid generate example-change design invocation, and names generate example-change design --help
+  cli-bundled-asset-edits-preserve-comments:
+    strength: MUST
+    statement: Field edits through schema-edit, template-edit, sample-edit, and fixture-edit that change a scalar or add or remove a key or sequence entry of a block collection MUST leave every line of the asset the edit does not address byte-for-byte unchanged, including comments, blank lines, folded scalars, and line endings; any other edit MUST keep the comment text of every node it does not address; and the written asset MUST parse to the same data as the validated edited candidate.
+    scenarios:
+      scaffold-comments-survive-rule-edit:
+        - GIVEN: the init scaffold config, which carries guidance comments
+        - WHEN: template-edit sets one rules.change entry
+        - THEN: only that entry's line changes and every comment remains
+  cli-bundled-asset-keys-accept-listed-forms:
+    strength: MUST
+    statement: The bundled-asset editing commands MUST accept an asset key in every form their help or the matching list command prints, including a key that starts with the family directory name or with the strict-spec-driven/ template prefix, and MUST resolve it to the single listed asset rather than to a nested doubled path.
+    scenarios:
+      documented-key-form-resolves:
+        - GIVEN: the scaffold config asset
+        - WHEN: template-edit is given scaffold/config.yaml or strict-spec-driven/scaffold/config.yaml
+        - THEN: the edit addresses templates/strict-spec-driven/scaffold/config.yaml
+  cli-check-workflow-state-reports-shared-guidance:
+    strength: MUST
+    statement: When .strict-spec-driven/ exists and its config validates, check-workflow-state MUST print its existing confirmation line first and then report the preferred human language read from the preferred_human_language field of .strict-spec-driven/config.yaml, reporting English as the default and naming why when the field is absent or blank or the project has no config.yaml, and a line directing yaml-authoring-protocol <artifact-kind> to be run before the first mutation of a repository-owned YAML artifact together with the no-fallback boundary statement rendered from the protocol module rather than from a literal; its exit codes, its missing-state and invalid-config output, and its refusal of arguments MUST stay unchanged.
+    scenarios:
+      reports-configured-language:
+        - GIVEN: a project whose config.yaml sets preferred_human_language to Chinese
+        - WHEN: check-workflow-state runs
+        - THEN: it exits 0, its first line is the existing confirmation, and its output names Chinese and preferred_human_language
+      reports-default-language:
+        - GIVEN: a project whose config.yaml has no preferred_human_language field, or that has no config.yaml
+        - WHEN: check-workflow-state runs
+        - THEN: it exits 0 and reports English as the default, naming whether the field is unset or the config file is absent
+      reports-protocol-pointer:
+        - GIVEN: a project with valid workflow state
+        - WHEN: check-workflow-state runs
+        - THEN: its output names yaml-authoring-protocol <artifact-kind> and states the protocol module's no-fallback boundary statement verbatim
+      missing-state-unchanged:
+        - GIVEN: a directory without .strict-spec-driven/
+        - WHEN: check-workflow-state runs
+        - THEN: it exits 1 with the existing missing-state message and reports no language or protocol line
+  cli-change-lanes-light-and-full:
+    strength: MUST
+    statement: 'The system MUST let a change record its lane as change.lane light or full on proposal.yaml through generate <change> proposal --lane, keep the recorded lane when the flag is absent, reject any other value, and treat a proposal without the field as full. A light-lane change MUST be one that alters no main-spec requirement or scene: verify and ready MUST report a blocking change_lane diagnostic for each delta spec under specs/ or delta scene under scenes/ a light change holds, naming the upgrade command strict-spec-cli generate <change> proposal --lane full. That upgrade MUST record lane full and, in the same committed write, append every canonical requirement question absent from questions.yaml as open while keeping each question already recorded. For a light change, design.yaml and questions.yaml MUST be optional for verify, ready, and archive and validated in full when present, ready MUST treat the lane as the explicit no-delta-spec decision, and archive MUST require only proposal.yaml.'
+    scenarios:
+      light-change-needs-only-a-proposal:
+        - GIVEN: a change whose proposal.yaml records lane light and which holds no design.yaml, questions.yaml, delta spec, or delta scene
+        - WHEN: ready, verify, and archive run for it
+        - THEN: ready and verify report no missing-artifact, missing-delta-spec, or requirement_intake diagnostic, and archive moves the change into the archive
+      light-change-with-requirement-impact-is-blocked:
+        - GIVEN: a light-lane change that holds a delta spec or a delta scene
+        - WHEN: ready or verify runs
+        - THEN: the command exits non-zero with a change_lane diagnostic naming the delta file and the command strict-spec-cli generate <change> proposal --lane full
+      upgrade-seeds-missing-requirement-questions:
+        - GIVEN: a light-lane change whose questions.yaml records one non-requirement question
+        - WHEN: generate <change> proposal --lane full runs
+        - THEN: proposal.yaml records lane full, questions.yaml keeps the recorded question and gains the five canonical requirement questions as open, and ready then reports their requirement_intake diagnostics
+      unrecorded-lane-keeps-full-gates:
+        - GIVEN: a change whose proposal.yaml records no lane
+        - WHEN: verify and ready run without design.yaml or questions.yaml
+        - THEN: both report the missing required artifacts exactly as before, and generate questions seeds the canonical requirement questions
+      invalid-lane-is-rejected:
+        - GIVEN: any change
+        - WHEN: generate <change> proposal --lane medium runs
+        - THEN: the command exits non-zero naming light and full as the accepted values and writes nothing

@@ -9,6 +9,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { loadBundledSchemaRegistry, loadBundledSchemaBySchemaId, validateWithSchema } from "./validation.js";
 import { parseYamlDocument, stringifyYamlDocument } from "./yaml.js";
+import { preserveDocumentText } from "./yaml-document-preserve.js";
 import {
   commitYamlMutation,
   type YamlMutationRequest,
@@ -196,11 +197,17 @@ export function resolveAssetPath(
 
   const normalized = assetName.endsWith(".yaml") || assetName.endsWith(".yml") ? assetName : `${assetName}.yaml`;
   const roots = [descriptor.familyRoot, ...(descriptor.extraRoots ?? [])];
-  // A name already carrying its family root is accepted, so the keys `schema-show` and the inventory
-  // print can be pasted straight back into the editing command.
+  // A name already carrying its family root is accepted in every form a listing or help prints —
+  // the full repository path, the template key without `templates/` (`template-list`), or just the
+  // family directory (`scaffold/config.yaml`) — so a printed key can be pasted straight back into
+  // the editing command instead of resolving to a doubled path under the family root.
   for (const root of roots) {
-    const stripped = normalized.startsWith(`${root}/`) ? normalized.slice(root.length + 1) : undefined;
-    if (stripped !== undefined) return { assetPath: toPosix(path.join(root, stripped)), familyRoot: root };
+    const rootForms = [root, root.replace(/^templates\//, ""), root.split("/").at(-1) as string];
+    for (const form of new Set(rootForms)) {
+      if (!normalized.startsWith(`${form}/`)) continue;
+      const stripped = normalized.slice(form.length + 1);
+      return { assetPath: toPosix(path.join(root, stripped)), familyRoot: root };
+    }
   }
   for (const root of roots) {
     if (existsSync(path.join(rootDir, root, normalized))) {
@@ -649,11 +656,13 @@ export function mutateBundledAsset(options: BundledAssetMutationOptions): Bundle
   }
 
   let candidate: unknown;
+  let currentText: string | undefined;
   if (!options.delete) {
     let current: unknown = {};
     if (exists) {
       try {
-        current = parseYamlDocument<unknown>(readFileSync(absolutePath, "utf8"), { source: assetPath });
+        currentText = readFileSync(absolutePath, "utf8");
+        current = parseYamlDocument<unknown>(currentText, { source: assetPath });
       } catch (error) {
         return refusal(
           options.family,
@@ -683,6 +692,11 @@ export function mutateBundledAsset(options: BundledAssetMutationOptions): Bundle
     }
     candidate = applied.document;
   }
+  // Bundled assets can carry user-facing comments (the init scaffolds do), so an edit rewrites the
+  // existing text in place rather than re-dumping the whole asset and discarding them.
+  const preferredSerialization = currentText !== undefined && candidate !== undefined
+    ? preserveDocumentText(currentText, candidate)
+    : undefined;
 
   const requests: YamlMutationRequest[] = [{
     artifactFamily: options.family,
@@ -695,6 +709,7 @@ export function mutateBundledAsset(options: BundledAssetMutationOptions): Bundle
       ? {}
       : {
         candidate,
+        ...(preferredSerialization !== undefined ? { preferredSerialization } : {}),
         validateCandidate: validateCandidateFor(descriptor, assetPath, rootDir),
       }),
   }];
@@ -707,7 +722,13 @@ export function mutateBundledAsset(options: BundledAssetMutationOptions): Bundle
       let bundleContent: string;
       try {
         const render = options.regenerateEmbeddedBundle ?? renderEmbeddedBundle;
-        bundleContent = projectPendingBundle(render, rootDir, assetPath, options.delete ? undefined : candidate);
+        bundleContent = projectPendingBundle(
+          render,
+          rootDir,
+          assetPath,
+          options.delete ? undefined : candidate,
+          preferredSerialization,
+        );
       } catch (error) {
         return refusal(
           options.family,
@@ -742,11 +763,12 @@ function projectPendingBundle(
   rootDir: string,
   assetPath: string,
   candidate: unknown,
+  preferredSerialization?: string,
 ): string {
   const currentBundle = render(rootDir);
   const embeddedKey = assetPath.startsWith("templates/") ? assetPath.slice("templates/".length) : assetPath;
   const entryPrefix = `  ${JSON.stringify(embeddedKey)}: \``;
-  const serialized = candidate === undefined ? undefined : stringifyYamlDocument(candidate);
+  const serialized = candidate === undefined ? undefined : preferredSerialization ?? stringifyYamlDocument(candidate);
   const escaped = serialized?.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/g, "\\${");
 
   const startIndex = currentBundle.indexOf(entryPrefix);

@@ -55,10 +55,10 @@ export const MCP_PROMPT_DEFINITIONS: McpPromptDefinition[] = [
     if (roadmapItem) {
       return [
         "Use strict-roadmap-recommend to create a strict YAML proposal from roadmap-backed work.",
-        `Roadmap proposal hint: ${roadmapItem}. Resolve exact milestone ids or unambiguous numeric shorthand such as 5 to a milestone id, then start with roadmap-recommend --milestone and treat the scripted recommendation as authoritative.`,
+        `Roadmap proposal hint: ${roadmapItem}. Pass it unchanged as roadmap-recommend --milestone, which resolves it to one milestone or refuses it with the candidates listed, and treat the scripted recommendation as authoritative.`,
         args.summary ? `Requested change summary: ${args.summary}.` : "Derive proposal scope from the selected roadmap planned change when no extra summary is supplied.",
         "Read only the selected milestone and standalone planned-change context, scaffold exactly one recommended planned change, and link milestone and planned_change metadata in proposal.yaml.",
-        "Run check-workflow-state first, generate proposal, design, questions, and delta-spec artifacts with named arguments, then run ready and verify.",
+        "Run check-workflow-state first, generate the proposal with named arguments (--lane light when no main-spec requirement or scene changes), then design, questions, and delta-spec artifacts as the lane requires, then run ready and verify.",
         "Keep the workflow in proposal stage and do not auto-invoke strict-spec-auto.",
       ].join("\n");
     }
@@ -67,14 +67,14 @@ export const MCP_PROMPT_DEFINITIONS: McpPromptDefinition[] = [
         ? `Use strict-spec-propose to create a strict YAML proposal for ${args.change}.`
         : "Use strict-spec-propose to create a strict YAML proposal.",
       args.summary ? `Requested change summary: ${args.summary}.` : "Derive the change name and scope from the user request when none is supplied.",
-      "Run check-workflow-state first, generate proposal, design, questions, and delta-spec artifacts with named arguments, and keep open questions in questions.yaml.",
+      "Run check-workflow-state first, generate the proposal with named arguments (--lane light when no main-spec requirement or scene changes), then design, questions, and delta-spec artifacts as the lane requires, and keep open questions in questions.yaml.",
       "Run ready before implementation; do not treat proposal work as permission to change code.",
     ].join("\n");
   }),
   prompt("strict_apply_change", changeSchema, (args) => [
     `Use strict-spec-apply for change ${String(args.change)}.`,
-    "Read proposal.yaml, design.yaml, tasks.yaml, questions.yaml, delta specs, relevant main specs, and technical standards before editing.",
-    "Implement only the next pending task, then run apply to mark that task complete after the work is actually done.",
+    "Read proposal.yaml, design.yaml, questions.yaml, tasks.yaml when the change has one, delta specs, relevant main specs, and technical standards before editing.",
+    "With a task list, implement only the next pending task, then run apply to mark that task complete after the work is actually done; without one, implement the scope proposal.yaml and design.yaml describe and never run apply, which exits 1 for a change that has no task list.",
     "Run each task command before marking testing tasks complete and preserve unchanged_behavior.",
   ].join("\n")),
   prompt("strict_review_change", changeSchema, (args) => [
@@ -94,7 +94,7 @@ export const MCP_PROMPT_DEFINITIONS: McpPromptDefinition[] = [
   prompt("strict_roadmap_recommend", roadmapSchema, (args) => [
     "Use strict-roadmap-recommend to choose the next roadmap-backed strict change.",
     args.roadmapItem
-      ? `User-provided roadmap hint: ${args.roadmapItem}. Resolve exact milestone ids or unambiguous numeric shorthand such as 5 to a milestone id, then run roadmap-recommend --milestone with the resolved id and treat the scripted recommendation as authoritative.`
+      ? `User-provided roadmap hint: ${args.roadmapItem}. Pass it unchanged as roadmap-recommend --milestone, which resolves it to one milestone or refuses it with the candidates listed, and treat the scripted recommendation as authoritative.`
       : "Start with roadmap-recommend and treat the scripted recommendation as authoritative.",
     "Scaffold exactly one recommended planned change, link milestone and planned_change metadata, run ready, then continue through strict-spec-auto.",
     "Do not manually choose among roadmap candidates when the script returns a recommendation.",

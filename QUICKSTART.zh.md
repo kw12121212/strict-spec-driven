@@ -119,7 +119,8 @@ node dist/strict-spec-cli.js propose my-first-change
 ```sh
 node dist/strict-spec-cli.js generate my-first-change proposal --what "..." --why "..."
 node dist/strict-spec-cli.js generate my-first-change design --approach "..."
-node dist/strict-spec-cli.js generate my-first-change tasks --section Implementation --task first-task --text "..."
+# 可选：只有工作跨多个会话时才需要任务列表
+node dist/strict-spec-cli.js generate my-first-change tasks --implementation --task first-task --text "..."
 node dist/strict-spec-cli.js generate my-first-change questions --resolve requirement-problem --answer "..." --answered-by human
 node dist/strict-spec-cli.js generate my-first-change delta-scene --target-scene my-scene --title "..." --area workflow --actor "..." --role "..." --precondition "..." --operation ADDED --step first-step --action "..." --covered-by <spec-id>:<requirement-id>
 ```
@@ -129,18 +130,18 @@ node dist/strict-spec-cli.js generate my-first-change delta-scene --target-scene
 由此编写出的制品：
 - `proposal.yaml` — 是什么以及为什么
 - `design.yaml` — 方案和关键决策
-- `tasks.yaml` — 实现和测试任务
+- `tasks.yaml` — 可选的实现和测试任务，只在工作跨多个会话时编写
 - `questions.yaml` — 预置的需求问题及开放性问题，由 `/strict-spec-auto` 或 `/strict-spec-apply` 在实现前显式提出并解决
 - `scenes/` — 增量场景文件，当变更触及用户可观察行为时创建；写在 `specs/` 之前，使每条需求都从流程步骤推导而来
 - `specs/` — 增量规范文件，仅当变更有可观测的规范影响时才创建
 
 这些制品的 YAML 结构与文件系统写入由 CLI 代码负责：AI 工作流通过 `generate` 的命名参数描述每一次变更，绝不自行书写 YAML 文本。编写不熟悉的制品前，先运行 `strict-spec-cli yaml-authoring-protocol` 查看完整的 CLI 独占编写协议，用 `<command> --help --json` 查看所属命令的契约，用 `schema-show` / `sample-show` 查看制品的 schema 和最小有效示例。制品声明的 `schema_file` 在共享 schema 缓存根目录 `~/.strict-spec-schemas/`（或 `STRICT_SPEC_SCHEMA_CACHE_DIR`）下解析，schema 的 `example_ref` 路径在缓存的 examples 树下解析——已安装的 Skills 绝不假设存在源码仓库的 `templates` 目录。
 
-### 2. 实现任务
+### 2. 实现变更
 
-逐一处理 `tasks.yaml` 中的每个待处理任务。默认下一步是
+按 proposal 和 design 的描述实现变更；变更带有 `tasks.yaml` 时，逐一处理其中的待处理任务。默认下一步是
 `/strict-spec-auto` 跑完整生命周期；如果你想手动控制，再使用
-`/strict-spec-apply` 逐个任务推进：
+`/strict-spec-apply` 推进实现：
 
 ```
 /strict-spec-auto
@@ -152,23 +153,23 @@ node dist/strict-spec-cli.js generate my-first-change delta-scene --target-scene
 /strict-spec-apply my-first-change
 ```
 
-每次任务调用读取下一个待处理任务，实现它，将其标记为完成，并验证未变更的行为保持完整。
+有任务列表时，每次调用读取下一个待处理任务，实现它，将其标记为完成，并验证未变更的行为保持完整。
 
-也可以通过 CLI 检查任务状态：
+也可以通过 CLI 查看变更的下一步（`apply` 会把任务标记为完成，因此绝不用它查看状态）：
 ```sh
-node dist/strict-spec-cli.js apply my-first-change
+node dist/strict-spec-cli.js next my-first-change
 ```
 
 ### 3. 审查变更
 
-所有任务完成后，运行审查：
+实现完成后，运行审查：
 
 ```
 /strict-spec-review my-first-change
 ```
 
 审查以一道准备门禁开始：运行 `strict-spec-cli verify`，并修复安全的结构性问题直到通过。验证检查：
-- 所有任务均为 `status: complete`
+- 已有 `tasks.yaml` 中的每个任务均为 `status: complete`（任务列表本身是可选的）
 - `questions.yaml` 中无开放性问题
 - 所有规划制品通过严格 YAML 模式验证
 - `specs/` 中的增量规范通过增量规范模式验证

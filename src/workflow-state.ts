@@ -3,7 +3,10 @@ import path from "path";
 import { CANONICAL_REQUIREMENT_QUESTIONS } from "./requirement-questions.js";
 import { flattenTasks } from "./task-list.js";
 import { parseYamlDocument } from "./yaml.js";
+import { REGRESSION_EVIDENCE_DIAGNOSTIC_SOURCES } from "./regression-evidence.js";
+import { REQUIREMENT_CITATION_DIAGNOSTIC_SOURCES } from "./requirement-citations.js";
 import { verifyChange, type VerifyDiagnostic } from "./verify.js";
+import { CHANGE_LANE_DIAGNOSTIC_SOURCE, laneUpgradeCommand, readChangeLane } from "./change-lane.js";
 
 const STRICT_WORKFLOW_DIR = ".strict-spec-driven";
 // Exported so a regression can assert that the ids the readiness message advertises are exactly the
@@ -155,7 +158,17 @@ function proposalReadinessDiagnostic(
   };
 }
 
-function checkRequirementIntakeEvidence(rootDir: string, changeName: string): VerifyDiagnostic[] {
+/**
+ * `recordedOnly` checks only the canonical questions the artifact records. A light-lane change is
+ * never seeded, so a missing canonical id is expected there, but one it does record — kept after a
+ * downgrade from full — still has to be answered by the requester rather than by an assumption,
+ * or recording light would turn the interrogation gate into an advisory one.
+ */
+function checkRequirementIntakeEvidence(
+  rootDir: string,
+  changeName: string,
+  { recordedOnly = false }: { recordedOnly?: boolean } = {},
+): VerifyDiagnostic[] {
   const artifact = readChangeArtifact<QuestionListArtifact>(rootDir, changeName, "questions.yaml");
   if (!artifact) return [];
   const artifactPath = `.strict-spec-driven/changes/${changeName}/questions.yaml`;
@@ -192,6 +205,7 @@ function checkRequirementIntakeEvidence(rootDir: string, changeName: string): Ve
     }
 
     const isOpen = open.some((entry) => entry?.id === canonical.id);
+    if (recordedOnly && !isOpen) continue;
     diagnostics.push({
       source: "requirement_intake",
       artifactPath,
@@ -282,6 +296,20 @@ function suggestionsForDiagnostics(rootDir: string, changeName: string, diagnost
     });
   }
 
+  if (diagnostics.some((diagnostic) => diagnostic.source === CHANGE_LANE_DIAGNOSTIC_SOURCE)) {
+    suggestions.push({
+      command: laneUpgradeCommand(changeName),
+      reason: "Upgrade the light-lane change to full, seeding the requirement questions open, since it now changes a requirement or scene.",
+    });
+  }
+
+  if (diagnostics.some((diagnostic) => REGRESSION_EVIDENCE_DIAGNOSTIC_SOURCES.includes(diagnostic.source))) {
+    suggestions.push({
+      command: `strict-spec-cli evidence-run ${changeName}`,
+      reason: "Run the configured regression command and record evidence that matches the current working tree.",
+    });
+  }
+
   if (diagnostics.some((diagnostic) => diagnostic.source !== "task_completion" && diagnostic.source !== "open_questions")) {
     suggestions.push({
       command: `strict-spec-cli verify ${changeName}`,
@@ -349,16 +377,29 @@ export function formatEmptySpecDecisionCommand(changeName: string): string {
   );
 }
 
+/** verify diagnostic sources only implementation can satisfy, which ready therefore ignores. */
+const IMPLEMENTATION_TIME_DIAGNOSTIC_SOURCES: ReadonlySet<string> = new Set([
+  ...REQUIREMENT_CITATION_DIAGNOSTIC_SOURCES,
+  ...REGRESSION_EVIDENCE_DIAGNOSTIC_SOURCES,
+]);
+
 export function checkProposalReadiness(rootDir: string, changeName: string): ProposalReadinessResult {
   const verification = verifyChange(rootDir, changeName);
-  // Pending tasks and not-yet-authored task detail are expected at proposal-handoff time; task
-  // completeness is an archive-time gate owned by verify, so it does not block ready.
+  // Pending tasks, requirement citations, and regression evidence are expected to be missing at
+  // proposal-handoff time, because only implementation can satisfy them; all are archive-time gates
+  // owned by verify, so they do not block ready.
   const diagnostics = verification.diagnostics.filter(
-    (diagnostic) => diagnostic.source !== "task_completion" && diagnostic.source !== "task_completeness",
+    (diagnostic) => diagnostic.source !== "task_completion"
+      && !IMPLEMENTATION_TIME_DIAGNOSTIC_SOURCES.has(diagnostic.source),
   );
   diagnostics.push(...checkDeterministicQuestionGateEvidence(rootDir, changeName));
-  diagnostics.push(...checkRequirementIntakeEvidence(rootDir, changeName));
-  const hasMissingDeltaSpecDiagnostic = listDeltaSpecFiles(rootDir, changeName).length === 0
+  // A light-lane change records no requirement, so it is neither seeded with requirement questions
+  // nor expected to carry a delta spec: the recorded lane is its explicit no-delta-spec decision,
+  // and verify's change_lane diagnostic already blocks it if one appears.
+  const lightLane = readChangeLane(rootDir, changeName) === "light";
+  diagnostics.push(...checkRequirementIntakeEvidence(rootDir, changeName, { recordedOnly: lightLane }));
+  const hasMissingDeltaSpecDiagnostic = !lightLane
+    && listDeltaSpecFiles(rootDir, changeName).length === 0
     && !hasExplicitEmptySpecDecision(rootDir, changeName);
   if (hasMissingDeltaSpecDiagnostic) {
     diagnostics.push({

@@ -1,0 +1,15 @@
+schema: strict-spec-driven/planned-change/v1
+schema_version: 1
+artifact_type: planned_change
+schema_file: ../../templates/strict-spec-driven/schemas/planned-change.yaml
+planned_change:
+  id: split-changes-into-light-and-full-lanes
+  milestone: contract-and-evidence-gates
+status: complete
+summary: Introduce a light lane for changes that alter no main-spec requirement, which seeds no generic requirement questions, and block a light change that gains a delta spec or delta scene until it is upgraded to the full lane.
+details: propose accepts an explicit lane, defaulting to full; the proposal records it in a new optional lane field of the change-proposal schema, absent meaning full so archived and existing changes stay valid. A light change is created without the five seeded requirement questions from src/requirement-questions.ts; questions.yaml then exists only when a real decision is recorded, so archive and verify must accept its absence for light changes. verify and ready report a blocking upgrade diagnostic when a light change holds a delta spec or delta scene, naming the upgrade command; upgrading records lane full and seeds the requirement questions open. A light change implicitly carries the no-delta-spec decision so design.yaml is required only when it records a real trade-off. Restate the affected requirements through delta specs, add tests for light creation, upgrade, the blocking diagnostic, and backward compatibility, and update strict-spec-propose, strict-spec-bugfix, strict-spec-auto, and WORKFLOW_GUIDE in both languages to choose the lane by whether a requirement changes.
+depends_on:
+  - make-change-task-list-optional
+team:
+  labels:
+    - lanes

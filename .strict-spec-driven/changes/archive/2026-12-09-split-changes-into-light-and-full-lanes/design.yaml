@@ -1,0 +1,33 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: split-changes-into-light-and-full-lanes
+approach:
+  - 'A new src/change-lane.ts owns the lane: readChangeLane(rootDir, change) returns light only when proposal.yaml parses and records change.lane light, else full; laneBlockingDeltas lists delta spec files under specs/ and delta scene files under scenes/; and the upgrade command text strict-spec-cli generate <change> proposal --lane full lives there so every diagnostic names it identically.'
+  - The change-proposal schema gains an optional change.lane enum [light, full]. generate proposal accepts --lane <light|full>, keeps the recorded lane when the flag is absent, and omits the field until a lane is first supplied. When the recorded lane is light and --lane full is supplied, the same invocation commits proposal.yaml and questions.yaml in one YAML mutation, appending each canonical requirement question absent from both open and resolved as open and keeping every recorded question.
+  - 'Skills: strict-spec-propose decides the lane before authoring, from whether any main-spec requirement or scene changes, and runs the requirement-interrogation pass only for full; strict-spec-bugfix records light for a fix restoring already-specified behavior; strict-spec-auto stops at interrogation only for full; WORKFLOW_GUIDE.md and WORKFLOW_GUIDE.zh.md describe both lanes and the upgrade.'
+  - generate questions on a light change with no questions.yaml starts from an empty list instead of the seeded set, since requirement-kind questions cannot be removed once written. verifyChange treats design.yaml and questions.yaml as optional for a light change, validating them in full when present, and adds a change_lane diagnostic per delta spec or delta scene file a light change holds, naming both the upgrade command and the delete command for that delta kind. checkProposalReadiness checks requirement-intake evidence only for the canonical questions a light change records and counts the light lane as the explicit no-delta-spec decision; archive requires only proposal.yaml for a light change.
+decisions:
+  lane-recorded-by-generate-proposal:
+    decision: Record the lane through generate proposal --lane rather than a propose flag.
+    rationale: propose and roadmap-recommend --create only reserve an empty container and write no artifact, so a lane flag there would have nowhere to live; the proposal is the first artifact and already owns change identity and status.
+  absent-lane-means-full:
+    decision: A proposal without change.lane is a full-lane change, and full is never written implicitly.
+    rationale: 'Every existing and archived change keeps its gates and validates unchanged, which satisfies the new-blocking-gates-are-opt-in standard: only a change that explicitly records light sees new behavior.'
+  upgrade-is-one-atomic-command:
+    decision: Upgrading light to full writes the lane and seeds the missing canonical questions in one committed mutation.
+    rationale: Two separate commands could leave a full-lane change whose questions.yaml lacks canonical ids, a state the requirement-intake diagnostic reports as missing with no command that adds them, since --resolve only acts on recorded questions.
+  light-blocks-delta-scene:
+    decision: A delta scene blocks the light lane just as a delta spec does; delta tech does not.
+    rationale: A scene describes observable actor flow whose steps derive requirements, so it is requirement impact; a technical standard change alters engineering rules, not behavior, which is exactly the work the light lane exists for.
+  downgrade-keeps-recorded-questions:
+    decision: Recording light on a change that already holds canonical requirement questions keeps them, their open entries still block, and their answers are still held to the requester-attribution rule.
+    rationale: Requirement-kind questions are unremovable workflow state; a downgrade that hid them or stopped checking how they were answered would make the interrogation gate advisory, so only seeding and the missing-id check change (found in review).
+alternatives:
+  - option: Infer the lane from whether the change holds a delta spec, with no recorded field.
+    reason: Seeding happens when questions.yaml is first written, before any delta exists, so an inferred lane cannot decide seeding, and a late delta would silently retroactively require answers no one asked.
+  - option: Make the light lane the default for new changes.
+    reason: It would change gates for every new change without an explicit decision, contradicting the opt-in rule, and an agent forgetting the flag would skip requirement interrogation.
+risks:
+  - An agent may record light to avoid the interrogation pass; the change_lane gate catches any delta spec or scene, and the skills tie the choice to whether a requirement changes.

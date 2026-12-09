@@ -1,0 +1,44 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: record-cli-executed-regression-evidence
+approach:
+  - A new src/regression-evidence.ts owns running the command, the fingerprint, writing evidence.yaml through commitYamlMutation in the change-planning-state family, and the verify analysis, so the command and the gate share one definition of fresh evidence.
+  - evidence-run spawns the configured command through the platform shell from the repository root with stdout and stderr appended to .strict-spec-driven/.runtime/evidence/<change>.log; it creates .strict-spec-driven/.runtime/.gitignore holding * so logs are never committed in any project.
+  - verify gates only when review_evidence.project_regression.require_cli_evidence is true; the diagnostics are archive-time sources that ready filters through one shared list together with the citation sources, and next suggests evidence-run for them.
+  - 'The fingerprint is computed both before and after the command: the after-run digest is recorded because the regression command may rebuild tracked build output, and a before/after difference that the command itself did not cause cannot be told apart from an operator edit, so any difference is recorded as tree_changed_during_run and never counts as passing. In a git work tree it hashes every file git ls-files --cached --others --exclude-standard lists, falling back to a filesystem walk when the listing fails or is empty (a project ignored by an enclosing repository); unreadable files hash to an unreadable marker.'
+decisions:
+  opt-in-evidence-gate:
+    decision: Projects gate on CLI-executed evidence only after setting require_cli_evidence through config-edit.
+    rationale: 'The lesson recorded by gate-delta-requirements-on-test-citations: a new blocking gate without an opt-in blocks every existing project at its next change after a CLI upgrade.'
+  exclude-workflow-state:
+    decision: Exclude .strict-spec-driven/ from the fingerprint.
+    rationale: Writing evidence, marking tasks, recording lessons, and archiving all write workflow state after the run, and none of them changes what the regression command compiles or reads; the operator confirmed this exclusion on 2026-12-09.
+  failed-run-still-recorded:
+    decision: A failing command still writes evidence with its exit status, and evidence-run exits 1.
+    rationale: Recording the failure keeps the log path discoverable and lets verify name the failure precisely instead of reporting missing evidence.
+  refuse-placeholder-command:
+    decision: evidence-run refuses a missing command or the scaffold REPLACE WITH placeholder and writes nothing.
+    rationale: Running the placeholder through a shell would record a meaningless failure, and the operator needs the config-edit command that fixes it.
+  before-and-after-fingerprint:
+    decision: Fingerprint before and after the run, record the after digest, and refuse to pass a run whose two digests differ.
+    rationale: 'Reviewer finding: an after-only fingerprint silently accepted source edits made while a multi-minute suite was running, certifying code the suite never ran.'
+  bind-evidence-to-command:
+    decision: Verify reports evidence stale when its recorded command differs from the configured regression command.
+    rationale: 'Reviewer finding: weakening the configured command after a run would otherwise leave evidence certifying a different contract.'
+  exclude-generated-documents:
+    decision: Exclude ARCHITECTURE.md and DESIGN.md from the fingerprint alongside .strict-spec-driven/.
+    rationale: Archive re-renders these generated documents from workflow state, so without the exclusion every archive would stale its own evidence.
+  expose-mcp-tool:
+    decision: Expose evidence-run as the evidence_run MCP write tool.
+    rationale: An MCP-only host could otherwise never satisfy an opted-in gate; every other mutating workflow command is already mirrored.
+alternatives:
+  - option: Execute each Testing task command recorded in tasks.yaml.
+    reason: Task commands are optional, unordered against each other, and slated to become optional with the task list; the configured project regression command is the one contract every project already declares.
+  - option: Fingerprint with git stash create or git write-tree.
+    reason: Both ignore untracked files or require index writes, while hashing git ls-files output covers untracked sources read-only.
+risks:
+  - A strict fingerprint forces a rerun after any non-workflow edit, which lengthens the loop for a slow suite.
+  - The command runs project code with the operator privileges, the same trust level as a package test script.
+  - A regression command that rebuilds stale build output changes the tree during its own run, so the first run after an unbuilt source edit is recorded as unstable and needs a second run; building before evidence-run avoids it.

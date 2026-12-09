@@ -1,0 +1,19 @@
+schema: strict-spec-driven/lesson/v1
+schema_version: 1
+artifact_type: lesson
+schema_file: templates/strict-spec-driven/schemas/lesson.yaml
+lesson:
+  id: positional-selectors-drift-once-earlier-entries-e9103a
+  title: Positional selectors drift once earlier entries are archived
+category: api
+status: active
+created_at: '2026-12-09T03:57:41.401Z'
+updated_at: '2026-12-09T03:57:41.401Z'
+context: Moving milestone selector resolution into roadmap-recommend, where a bare number could match a milestone's numeric id prefix or its display ordinal.
+observation: A single number tier that matched either key refused '3' as ambiguous between '0003-alpha' and the third displayed milestone as soon as earlier milestones were archived, so the shorthand the skills used to resolve stopped working; the fixture with no archived milestones never showed it.
+takeaway: When a selector can match a stable key and a positional one, try the stable key as its own tier first, and test with a fixture whose positions have shifted away from the stable keys.
+applies_when: Designing a lookup that accepts ids, numeric shorthand, or list positions over a collection whose members can be archived, reordered, or removed.
+occurrences:
+  - origin: change resolve-milestone-selectors-in-cli (2026-12-09)
+    date: '2026-12-09'
+    evidence: Fresh-context review reproduced the refusal with active milestones 0003-alpha, 0004-beta, 0005-gamma; the fix split the tier into id-prefix then ordinal in src/roadmap/selector.ts.

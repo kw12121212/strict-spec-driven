@@ -15996,6 +15996,17 @@ container holding the app. Specify either width or maxWidth, and either height o
     "view.design.rationale": "Rationale",
     "view.design.alternatives": "Rejected alternatives",
     "view.design.risks": "Risks",
+    "view.evidence.title": "Regression evidence",
+    "view.evidence.command": "Command",
+    "view.evidence.exitStatus": "Exit status",
+    "view.evidence.passed": "Passed",
+    "view.evidence.failed": "Failed",
+    "view.evidence.unstable": "Tree changed during the run",
+    "view.evidence.started": "Started",
+    "view.evidence.finished": "Finished",
+    "view.evidence.log": "Log",
+    "view.evidence.fingerprint": "Working-tree fingerprint",
+    "view.evidence.excludes": "Excluded",
     "view.tasks.overall": "Overall completion",
     "view.tasks.done": "Done",
     "view.tasks.pending": "Pending",
@@ -16145,6 +16156,17 @@ container holding the app. Specify either width or maxWidth, and either height o
     "view.design.rationale": "理由",
     "view.design.alternatives": "备选与淘汰方案",
     "view.design.risks": "风险",
+    "view.evidence.title": "回归证据",
+    "view.evidence.command": "命令",
+    "view.evidence.exitStatus": "退出码",
+    "view.evidence.passed": "通过",
+    "view.evidence.failed": "失败",
+    "view.evidence.unstable": "运行期间工作区发生变化",
+    "view.evidence.started": "开始时间",
+    "view.evidence.finished": "结束时间",
+    "view.evidence.log": "日志",
+    "view.evidence.fingerprint": "工作区指纹",
+    "view.evidence.excludes": "排除路径",
     "view.tasks.overall": "总体完成度",
     "view.tasks.done": "已完成",
     "view.tasks.pending": "待完成",
@@ -16279,6 +16301,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       case "change_design":
       case "task_list":
       case "question_list":
+      case "change_evidence":
         return "change";
       case "workflow_config":
       case "architecture":
@@ -16785,6 +16808,35 @@ container holding the app. Specify either width or maxWidth, and either height o
       }
     }
     return { ...partitionDocument(data, QUESTIONS_KEYS), body: { open, resolved } };
+  }
+  var EVIDENCE_KEYS = new Set([
+    "schema",
+    "schema_version",
+    "artifact_type",
+    "schema_file",
+    "change",
+    "project_regression"
+  ]);
+  function evidenceView(data) {
+    const regression = soleValue(data, "project_regression");
+    const fingerprint = soleValue(regression, "fingerprint");
+    return {
+      ...partitionDocument(data, EVIDENCE_KEYS),
+      body: {
+        change: stringField2(data, "change"),
+        command: stringField2(regression, "command"),
+        exitStatus: scalarField(regression, "exit_status"),
+        startedAt: scalarField(regression, "started_at"),
+        finishedAt: scalarField(regression, "finished_at"),
+        logPath: stringField2(regression, "log_path"),
+        treeChangedDuringRun: scalarField(regression, "tree_changed_during_run"),
+        fingerprint: fingerprint === undefined ? undefined : {
+          method: stringField2(fingerprint, "method"),
+          digest: stringField2(fingerprint, "digest"),
+          excludes: stringEntries(soleValue(fingerprint, "excludes"))
+        }
+      }
+    };
   }
 
   // src/view/deltaParts.ts
@@ -18724,6 +18776,40 @@ container holding the app. Specify either width or maxWidth, and either height o
     appendAdditional(ctx, root, view.additional);
     return root;
   }
+  function renderEvidence(ctx, data) {
+    const view = evidenceView(data);
+    const body = view.body;
+    const root = createEl(ctx.doc, "div", { class: "ss-doc-inner", "data-renderer": "change_evidence" });
+    const passed = body.exitStatus === "0" && body.treeChangedDuringRun !== "true";
+    root.appendChild(createEl(ctx.doc, "div", { class: "ss-title-row" }, createEl(ctx.doc, "h2", { class: "ss-title" }, t(ctx, "view.evidence.title")), createEl(ctx.doc, "span", { class: passed ? "ss-badge ss-badge-accent" : "ss-badge", "data-evidence-passed": String(passed) }, t(ctx, passed ? "view.evidence.passed" : "view.evidence.failed"))));
+    const facts = renderHeaderFacts(ctx.doc, view.header);
+    if (facts !== null)
+      root.appendChild(facts);
+    if (body.treeChangedDuringRun === "true") {
+      root.appendChild(createEl(ctx.doc, "div", { class: "ss-warn-box" }, t(ctx, "view.evidence.unstable")));
+    }
+    const row = (label, value, mono = false) => value === undefined ? null : createEl(ctx.doc, "div", { class: "ss-kv-row" }, createEl(ctx.doc, "span", { class: "ss-kv-key" }, `${label}:`), createEl(ctx.doc, "span", mono ? { class: "ss-mono" } : {}, value));
+    const runRows = [
+      row(t(ctx, "view.evidence.command"), body.command, true),
+      row(t(ctx, "view.evidence.exitStatus"), body.exitStatus, true),
+      row(t(ctx, "view.evidence.started"), body.startedAt),
+      row(t(ctx, "view.evidence.finished"), body.finishedAt),
+      row(t(ctx, "view.evidence.log"), body.logPath, true)
+    ].filter((entry) => entry !== null);
+    if (runRows.length > 0)
+      root.appendChild(renderSection(ctx.doc, t(ctx, "view.evidence.title"), runRows));
+    if (body.fingerprint !== undefined) {
+      const fingerprintRows = [
+        row(body.fingerprint.method ?? "", body.fingerprint.digest, true)
+      ].filter((entry) => entry !== null);
+      if (body.fingerprint.excludes.length > 0) {
+        fingerprintRows.push(row(t(ctx, "view.evidence.excludes"), body.fingerprint.excludes.join(", "), true));
+      }
+      root.appendChild(renderSection(ctx.doc, t(ctx, "view.evidence.fingerprint"), fingerprintRows));
+    }
+    appendAdditional(ctx, root, view.additional);
+    return root;
+  }
   function renderDedicatedOrGeneric(ctx, data, artifactType) {
     switch (artifactType) {
       case "change_proposal":
@@ -18734,6 +18820,8 @@ container holding the app. Specify either width or maxWidth, and either height o
         return renderTasks(ctx, data);
       case "question_list":
         return renderQuestions(ctx, data);
+      case "change_evidence":
+        return renderEvidence(ctx, data);
       case "delta_spec":
         return renderDeltaSpec(ctx, data);
       case "delta_scene":

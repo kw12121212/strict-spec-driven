@@ -29,8 +29,8 @@ rules:
     - Implement only what is in scope in proposal.yaml — if scope needs to expand, use strict-spec-modify first, never expand silently
     - When a requirement or task is ambiguous, ask the user before proceeding — do not assume or guess
     - Delta specs must reflect what was actually built, not the original plan
-    - Mark tasks done immediately upon completion — never batch at the end
-    - Every change must include test tasks (validation + unit tests at minimum)
+    - When a change carries a task list, mark each task done immediately upon completion — never batch at the end
+    - Prove every change with the complete project regression command; a task list is optional and written only for work that spans sessions
   code:
     - Read existing code before modifying it
     - Implement only what the current task requires — no speculative features
@@ -347,6 +347,88 @@ json_schema:
       items:
         type: string
 `,
+  "strict-spec-driven/schemas/change-evidence.yaml": `schema: strict-spec-driven/schema/v1
+schema_version: 1
+schema_id: strict-spec-driven/change-evidence/v1
+artifact_type: change_evidence
+artifact_name: change-evidence
+description: Strict YAML change evidence artifact recording a CLI-executed run of the configured project regression command.
+example_ref: ../../../examples/strict-spec-driven/change-evidence.yaml
+json_schema:
+  type: object
+  additionalProperties: false
+  properties:
+    schema:
+      type: string
+      const: strict-spec-driven/change-evidence/v1
+    schema_version:
+      type: integer
+      const: 1
+    artifact_type:
+      type: string
+      const: change_evidence
+    schema_file:
+      type: string
+    change:
+      type: string
+      minLength: 1
+    project_regression:
+      type: object
+      additionalProperties: false
+      properties:
+        command:
+          type: string
+          minLength: 1
+        exit_status:
+          type: integer
+        started_at:
+          type: string
+          minLength: 1
+        finished_at:
+          type: string
+          minLength: 1
+        log_path:
+          type: string
+          minLength: 1
+        fingerprint:
+          type: object
+          additionalProperties: false
+          properties:
+            method:
+              type: string
+              enum:
+                - git-worktree
+                - filesystem-walk
+            digest:
+              type: string
+              pattern: ^sha256:[0-9a-f]{64}$
+            excludes:
+              type: array
+              items:
+                type: string
+          required:
+            - method
+            - digest
+            - excludes
+        tree_changed_during_run:
+          type: boolean
+          description: Present and true when the working-tree fingerprint changed while the command ran, so the run never counts as passing evidence.
+      required:
+        - command
+        - exit_status
+        - started_at
+        - finished_at
+        - log_path
+        - fingerprint
+  $schema: http://json-schema.org/draft-07/schema#
+  required:
+    - schema
+    - schema_version
+    - artifact_type
+    - schema_file
+    - change
+    - project_regression
+`,
   "strict-spec-driven/schemas/change-proposal.yaml": `schema: strict-spec-driven/schema/v1
 schema_version: 1
 schema_id: strict-spec-driven/change-proposal/v1
@@ -394,6 +476,12 @@ json_schema:
             - proposed
             - active
             - complete
+        lane:
+          description: Optional change lane. light marks a change that alters no main-spec requirement or scene; absent means full.
+          type: string
+          enum:
+            - light
+            - full
     summary:
       type: object
       additionalProperties: false
@@ -450,7 +538,7 @@ artifact_name: config
 description: Strict YAML workflow config artifact. Known top-level fields are typed and unknown fields stay allowed so user-edited configs do not break; the review_evidence.project_regression.coverage declaration subtree is strict.
 example_ref: ../../../examples/strict-spec-driven/config.yaml
 json_schema:
-  $schema: "http://json-schema.org/draft-07/schema#"
+  $schema: http://json-schema.org/draft-07/schema#
   type: object
   additionalProperties: true
   required:
@@ -527,6 +615,20 @@ json_schema:
                       items:
                         type: string
                         minLength: 1
+            require_cli_evidence:
+              type: boolean
+              description: When true, verify and archive require regression evidence that evidence-run recorded against the current working tree.
+    requirement_citations:
+      type: object
+      additionalProperties: false
+      description: Requirement citation scanning. test_globs names the repository-relative test sources that verify and citation-status scan for [req:<spec-id>#<requirement-id>] citation tokens.
+      properties:
+        test_globs:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            minLength: 1
 `,
   "strict-spec-driven/schemas/delta-scene.yaml": `schema: strict-spec-driven/schema/v1
 schema_version: 1
@@ -2188,6 +2290,18 @@ entries:
       supersedes: []
       compatible_with: []
       notes: []
+  - schema_id: strict-spec-driven/change-evidence/v1
+    schema_version: 1
+    artifact_type: change_evidence
+    artifact_name: change-evidence
+    schema_file: change-evidence.yaml
+    primary_example: ../../../examples/strict-spec-driven/change-evidence.yaml
+    compatibility:
+      status: current
+      introduced_in: 1
+      supersedes: []
+      compatible_with: []
+      notes: []
 migration:
   legacy_root: .spec-driven
   strict_root: .strict-spec-driven
@@ -3319,7 +3433,7 @@ artifact_name: task-list
 description: Strict YAML task list artifact (v2 keyed-map format).
 example_ref: ../../../examples/strict-spec-driven/task-list.yaml
 json_schema:
-  $schema: "http://json-schema.org/draft-07/schema#"
+  $schema: http://json-schema.org/draft-07/schema#
   type: object
   additionalProperties: false
   required:
@@ -3329,7 +3443,6 @@ json_schema:
     - schema_file
     - change
     - sections
-    - testing_gates
   properties:
     schema:
       type: string
@@ -3730,6 +3843,23 @@ alternatives:
   - option: Keep prose-only Markdown conventions.
     reason: Rejected because strict validation needs structured data, not implicit heading semantics.
 risks: []
+`,
+  "examples/strict-spec-driven/change-evidence.yaml": `schema: strict-spec-driven/change-evidence/v1
+schema_version: 1
+artifact_type: change_evidence
+schema_file: ../../templates/strict-spec-driven/schemas/change-evidence.yaml
+change: example-change
+project_regression:
+  command: npm test
+  exit_status: 0
+  started_at: '2026-01-01T00:00:00.000Z'
+  finished_at: '2026-01-01T00:01:00.000Z'
+  log_path: .strict-spec-driven/.runtime/evidence/example-change.log
+  fingerprint:
+    method: git-worktree
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    excludes:
+      - .strict-spec-driven/
 `,
   "examples/strict-spec-driven/change-proposal.yaml": `schema: strict-spec-driven/change-proposal/v1
 schema_version: 1
@@ -4660,6 +4790,7 @@ artifact_families:
       - change_design
       - task_list
       - question_list
+      - change_evidence
     path_patterns:
       - .strict-spec-driven/changes/*/proposal.yaml
       - .strict-spec-driven/changes/*/design.yaml
@@ -4673,8 +4804,11 @@ artifact_families:
       - examples/strict-spec-driven/change-design.yaml
       - examples/strict-spec-driven/task-list.yaml
       - examples/strict-spec-driven/question-list*.yaml
+      - .strict-spec-driven/changes/*/evidence.yaml
+      - .strict-spec-driven/changes/archive/*/evidence.yaml
+      - examples/strict-spec-driven/change-evidence.yaml
     ownership: repository-owned
-    validation_owner: templates/strict-spec-driven/schemas/change-proposal.yaml, change-design.yaml, task-list.yaml, and question-list.yaml
+    validation_owner: templates/strict-spec-driven/schemas/change-proposal.yaml, change-design.yaml, task-list.yaml, question-list.yaml, and change-evidence.yaml
     operations:
       create: cli-owned
       update: cli-owned
@@ -4684,12 +4818,14 @@ artifact_families:
       - Task state controls apply, verify, review, and archive gates.
       - Proposal roadmap links reconcile planned-change status during archive.
       - roadmap-recommend --create reserves an empty change container through src/scaffold.ts named after the recommended planned change id; it writes no planning artifact, so it is not an owner of this family.
+      - evidence-run records CLI-executed regression evidence that verify and archive require, when the project sets require_cli_evidence, to match the current working tree.
     cli_owners:
       - propose
       - generate
       - apply
       - cancel
       - archive
+      - evidence-run
     direct_write_paths:
       - src/apply.ts
       - src/archive.ts
@@ -4700,6 +4836,7 @@ artifact_families:
     evidence:
       - src/propose-generation.ts
       - src/cli/cmd-generation.ts
+      - src/regression-evidence.ts
     validation_command: verify <change-name>
   change-delta-state:
     artifact_types:
@@ -5054,6 +5191,7 @@ mutation_surfaces:
     path_patterns:
       - src/yaml-mutation.ts
       - src/spec-tech-author.ts
+      - src/regression-evidence.ts
     mechanism: filesystem-writer
     classification: cli-owned
     operations:

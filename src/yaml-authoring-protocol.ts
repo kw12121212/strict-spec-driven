@@ -7,6 +7,7 @@
  * forbids falling back to editing YAML by hand — which is the rule the protocol exists to carry.
  */
 
+import { GENERATABLE_ARTIFACT_TYPES, GENERATABLE_ARTIFACTS } from "./generatable-artifacts.js";
 import {
   YAML_SURFACE_OPERATIONS,
   type YamlSurfaceFamily,
@@ -38,6 +39,14 @@ export type YamlAuthoringProtocolStep = {
    * commands for one family; it never adds a step or drops one.
    */
   commands: string[];
+  /**
+   * `required` steps are performed on every write; an `on-demand` step is performed only when its
+   * `onDemandWhen` condition holds, so a caller whose help already answers the shape question does
+   * not pay for two extra lookups on every write.
+   */
+  necessity: "required" | "on-demand";
+  /** For an on-demand step, the condition under which it is performed. */
+  onDemandWhen?: string;
 };
 
 /**
@@ -58,8 +67,9 @@ export const YAML_AUTHORING_PROTOCOL_STEPS: readonly YamlAuthoringProtocolStep[]
     id: "read-command-help",
     title: "Read the owning command's machine-readable help",
     intent:
-      "Learn the command that owns the operation and its documented named arguments, output keys, and exit codes before shaping any input. Help is the contract; a remembered flag is not.",
+      "Learn the command that owns the operation and its documented named arguments, output keys, and exit codes before shaping any input. Where the command scopes its help to one artifact or selector (generate <change-name> <artifact>, roadmap-generate <milestone|planned-change>), read that slice. Help is the contract; a remembered flag is not.",
     commands: ["<owning-command> --help --json"],
+    necessity: "required",
   },
   {
     order: 2,
@@ -68,6 +78,9 @@ export const YAML_AUTHORING_PROTOCOL_STEPS: readonly YamlAuthoringProtocolStep[]
     intent:
       "Confirm the artifact's required fields, enums, and relationships from its registered schema rather than inferring them from a similar artifact.",
     commands: ["schema-list", "schema-show <schema-key>"],
+    necessity: "on-demand",
+    onDemandWhen:
+      "the owning command's help, scoped to the target artifact where the command supports it, leaves a field, enum, or nesting question unanswered",
   },
   {
     order: 3,
@@ -76,6 +89,9 @@ export const YAML_AUTHORING_PROTOCOL_STEPS: readonly YamlAuthoringProtocolStep[]
     intent:
       "See one known-valid document of this artifact type, which resolves shape questions the schema states abstractly. The example is read-only reference; it is never copied into place as a starting file.",
     commands: ["sample-list", "sample-show <example-key>"],
+    necessity: "on-demand",
+    onDemandWhen:
+      "the owning command's help, scoped to the target artifact where the command supports it, leaves a field, enum, or nesting question unanswered",
   },
   {
     order: 4,
@@ -84,6 +100,7 @@ export const YAML_AUTHORING_PROTOCOL_STEPS: readonly YamlAuthoringProtocolStep[]
     intent:
       "Express the intended change as the command's own semantic arguments. Every value must trace to something confirmed in the request, the schema, or repository evidence — an unconfirmed field is an open question, not a default.",
     commands: [],
+    necessity: "required",
   },
   {
     order: 5,
@@ -92,6 +109,7 @@ export const YAML_AUTHORING_PROTOCOL_STEPS: readonly YamlAuthoringProtocolStep[]
     intent:
       "Perform the mutation through the command that owns it. Raw YAML payloads, heredocs, temporary artifact files, arbitrary output paths, and direct file edits are not part of this protocol.",
     commands: ["<owning-command> --<named-args>"],
+    necessity: "required",
   },
   {
     order: 6,
@@ -100,6 +118,7 @@ export const YAML_AUTHORING_PROTOCOL_STEPS: readonly YamlAuthoringProtocolStep[]
     intent:
       "Read the returned result rather than assuming success. A result reporting incompleteness is a successful write with more work to do, not a failure to retry; diagnostics name what is missing.",
     commands: [],
+    necessity: "required",
   },
   {
     order: 7,
@@ -108,6 +127,7 @@ export const YAML_AUTHORING_PROTOCOL_STEPS: readonly YamlAuthoringProtocolStep[]
     intent:
       "Confirm the artifact and the state it participates in are valid after the write, which catches cross-file consequences a single mutation's own result cannot report.",
     commands: ["<validation-command>"],
+    necessity: "required",
   },
 ];
 
@@ -229,6 +249,20 @@ function assetStep(
 }
 
 /**
+ * The help invocation that answers for this family: the artifact-scoped slice where the owning
+ * command offers one, so a caller reads only the flags of the artifacts it is about to write.
+ */
+function scopedHelpCommand(command: string, family: YamlSurfaceFamily): string {
+  if (command === "generate") {
+    const familyTypes = new Set(family.artifactTypes.map((entry) => entry.artifactType));
+    const artifacts = GENERATABLE_ARTIFACTS.filter((artifact) => familyTypes.has(GENERATABLE_ARTIFACT_TYPES[artifact]));
+    if (artifacts.length > 0) return `generate <change-name> <${artifacts.join("|")}> --help --json`;
+  }
+  if (command === "roadmap-generate") return "roadmap-generate <milestone|planned-change> --help --json";
+  return `${command} --help --json`;
+}
+
+/**
  * Binds the protocol to one inventoried family. Every family fact — owning commands, operation
  * states, asset keys and cached paths, validation command — is read from the mutation surface
  * rather than restated here, so this can never claim coverage the inventory does not record.
@@ -258,7 +292,7 @@ export function bindYamlAuthoringProtocol(family: YamlSurfaceFamily): BoundYamlA
           : {
             ...step,
             commands: mutatingCommands.map((command) =>
-              step.id === "read-command-help" ? `${command} --help --json` : `${command} --<named-args>`
+              step.id === "read-command-help" ? scopedHelpCommand(command, family) : `${command} --<named-args>`
             ),
           };
       case "resolve-schema":

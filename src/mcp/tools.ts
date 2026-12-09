@@ -40,6 +40,10 @@ const sceneStatusSchema = z.strictObject({
   scene: z.string().min(1).optional(),
 });
 
+const citationStatusSchema = z.strictObject({
+  spec: z.string().min(1).optional(),
+});
+
 type ReadToolArgs = Record<string, unknown>;
 
 export type McpToolResult = {
@@ -104,6 +108,11 @@ export const READ_ONLY_TOOL_DEFINITIONS: McpToolDefinition[] = [
     if (typeof args.scene === "string") cliArgs.push("--scene", args.scene);
     return cliArgs;
   }, sceneStatusSchema),
+  command(inventoryFor("citation_status"), (args) => {
+    const cliArgs = ["citation-status"];
+    if (typeof args.spec === "string") cliArgs.push("--spec", args.spec);
+    return cliArgs;
+  }, citationStatusSchema),
 ];
 
 export const MUTATING_TOOL_DEFINITIONS: McpToolDefinition[] = [
@@ -143,6 +152,7 @@ export const MUTATING_TOOL_DEFINITIONS: McpToolDefinition[] = [
     if (args.materializePlannedChanges === true) cliArgs.push("--materialize-planned-changes");
     return cliArgs;
   }, roadmapSyncSchema),
+  command(inventoryFor("evidence_run"), (args) => ["evidence-run", String(args.change)], changeConfirmSchema),
   command(inventoryFor("archive_change"), (args) => ["archive", String(args.change)], changeConfirmSchema),
 ];
 

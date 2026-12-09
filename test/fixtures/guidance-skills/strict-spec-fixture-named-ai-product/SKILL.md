@@ -21,9 +21,11 @@ check-workflow-state: strict-spec-cli check-workflow-state
 roadmap-status: strict-spec-cli roadmap-status
 ```
 
-## Preferred Human Language
+## Shared Guidance
 
-Comply with `preferred_human_language` from `.strict-spec-driven/config.yaml` — the user's common human language, not a programming language — for all user-facing and generated operator-facing text, unless that file is absent or the active user message asks otherwise.
+Run `strict-spec-cli check-workflow-state` first for the preferred human
+language of user-facing text, and before any YAML write, run `strict-spec-cli
+yaml-authoring-protocol <artifact-kind>` for the kind it writes and follow it.
 
 ## Steps
 

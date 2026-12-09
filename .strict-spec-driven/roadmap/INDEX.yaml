@@ -39,3 +39,7 @@ milestones:
     title: Streamline bundled skill guidance for current models
     path: roadmap/milestones/streamline-skill-guidance.yaml
     status: complete
+  contract-and-evidence-gates:
+    title: Contract and evidence gates over planning ceremony
+    path: roadmap/milestones/contract-and-evidence-gates.yaml
+    status: complete

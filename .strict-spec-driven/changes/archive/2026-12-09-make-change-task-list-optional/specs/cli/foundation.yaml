@@ -1,0 +1,115 @@
+schema: strict-spec-driven/delta-spec/v1
+schema_version: 1
+artifact_type: delta_spec
+schema_file: templates/strict-spec-driven/schemas/delta-spec.yaml
+target_spec: cli-foundation
+operations:
+  ADDED:
+    cli-change-task-list-is-optional:
+      strength: MUST
+      statement: verify, ready, next, and archive MUST accept an active change that has no tasks.yaml, reporting no missing-artifact or task diagnostic for it and zero total tasks, while a change that has tasks.yaml MUST still have that task list parsed, schema-validated, and checked for pending tasks and set testing gates.
+      scenarios:
+        change-without-task-list-verifies:
+          - GIVEN: an active change with a valid proposal, design, resolved questions, and no tasks.yaml
+          - WHEN: verify runs for the change
+          - THEN: no missing-artifact or task diagnostic is reported and totalTasks is 0
+        change-without-task-list-archives:
+          - GIVEN: an otherwise valid active change with no tasks.yaml
+          - WHEN: archive runs for the change
+          - THEN: the change is archived
+        present-task-list-still-blocks:
+          - GIVEN: an active change whose tasks.yaml holds a pending task
+          - WHEN: verify runs for the change
+          - THEN: verify reports the pending task as a blocking diagnostic
+  MODIFIED:
+    cli-verify-reads-active-change-artifacts:
+      strength: MUST
+      statement: The system MUST provide a verify subcommand that reads the planning artifacts proposal.yaml, design.yaml, and questions.yaml, tasks.yaml when the change carries one, and any delta spec files under specs/ from a named active strict change directory under .strict-spec-driven/changes/<name>/.
+      scenarios:
+        verify-locates-artifacts-for-an-existing-change:
+          - GIVEN: '''.strict-spec-driven/changes/<name>/'' exists with planning artifacts'
+          - WHEN: '''strict-spec-driven verify <name>'' is executed'
+          - THEN: the command reads and parses each planning artifact present in the change directory
+        verify-rejects-missing-change:
+          - GIVEN: '''.strict-spec-driven/changes/<name>/'' does not exist'
+          - WHEN: '''strict-spec-driven verify <name>'' is executed'
+          - THEN: the command exits non-zero with an error on stderr indicating the change was not found
+    cli-verify-checks-task-list-completeness:
+      strength: MUST
+      statement: verify MUST accept a present change task list whose Implementation, Testing, or Verification sections are partly or wholly absent, reporting no completeness diagnostic for an absent section.
+      scenarios:
+        partial-task-list-produces-no-completeness-diagnostics:
+          - GIVEN: a strict change has tasks.yaml holding only an Implementation section with no placeholder content
+          - WHEN: the verify command is executed for that change
+          - THEN: no task list completeness diagnostics are emitted
+    cli-verify-validates-testing-gates:
+      strength: MUST
+      statement: The system MUST validate that every testing gate a present tasks.yaml sets to a non-empty task id references an existing task in the Testing section and report a diagnostic when it does not; an absent testing_gates block or an empty gate value MUST produce no diagnostic.
+      scenarios:
+        missing-testing-gate-target-produces-diagnostic:
+          - GIVEN: a strict change has tasks.yaml where testing_gates.validation_task references a task ID that does not exist in the Testing section
+          - WHEN: '''strict-spec-driven verify <name>'' is executed'
+          - THEN: a diagnostic is emitted identifying the invalid testing gate reference
+        valid-testing-gates-produce-no-diagnostics:
+          - GIVEN: a strict change has tasks.yaml where both testing gates reference existing task IDs in the Testing section
+          - WHEN: '''strict-spec-driven verify <name>'' is executed'
+          - THEN: no testing-gate diagnostics are emitted
+        unset-testing-gates-produce-no-diagnostics:
+          - GIVEN: a strict change has tasks.yaml with no testing_gates block, or with empty gate values
+          - WHEN: '''strict-spec-driven verify <name>'' is executed'
+          - THEN: no testing-gate diagnostics are emitted
+    cli-generate-tasks-upserts-single-tasks:
+      strength: MUST
+      statement: The system MUST populate the strict task list through a generate tasks artifact that merges one task at a time by section and task id into the existing tasks.yaml, preserves task fields the invocation does not supply, writes testing gates only when a named gate argument or the existing file sets one, removes a named task on request, offers no flag that discards completed work as part of an edit, and reports write success separately from task list readiness, which names only a set gate referencing a missing Testing task.
+      scenarios:
+        no-edit-flag-discards-completed-work:
+          - GIVEN: a strict change tasks.yaml contains at least one task whose status is complete
+          - WHEN: any generate tasks invocation that edits the list is run
+          - THEN: the completed task survives unless it is named by a removal flag, and no flag rebuilds the list in place
+        removal-deletes-a-named-task:
+          - GIVEN: a strict change tasks.yaml contains a task in a known section
+          - WHEN: an agent runs generate tasks with a remove argument naming that task id, and then repeats it
+          - THEN: the task is deleted, and the repeated removal succeeds and reports the removal as a no-op
+        restatement-preserves-unsupplied-fields:
+          - GIVEN: a strict change tasks.yaml contains a task whose status is complete and which carries a command value
+          - WHEN: an agent runs generate tasks for that same section and task id supplying only new text
+          - THEN: the task text is updated while its completed status and command value are preserved
+        values-may-begin-with-a-dash:
+          - GIVEN: a strict change exists
+          - WHEN: an agent supplies a task text or command whose value begins with a dash using the inline argument syntax
+          - THEN: the value is stored verbatim in the task entry
+        gates-omitted-when-unset:
+          - GIVEN: a strict change with no tasks.yaml
+          - WHEN: an agent runs generate tasks adding one Implementation task without a gate argument
+          - THEN: the written tasks.yaml carries no testing_gates block and the readiness report names no unset gate or empty section
+    cli-apply-reads-tasks-yaml:
+      strength: MUST
+      statement: The system MUST provide an apply subcommand that reads tasks.yaml from a named active strict change directory under .strict-spec-driven/changes/<name>/, and MUST exit non-zero without writing when the change exists but carries no task list, stating that the change has no task list and naming generate tasks as the way to create one.
+      scenarios:
+        apply-locates-tasks-for-an-existing-change:
+          - GIVEN: '''.strict-spec-driven/changes/<name>/tasks.yaml'' exists with at least one pending task'
+          - WHEN: '''strict-spec-driven apply <name>'' is executed'
+          - THEN: the command reads and parses the tasks artifact from the change directory
+        apply-rejects-missing-change:
+          - GIVEN: '''.strict-spec-driven/changes/<name>/'' does not exist'
+          - WHEN: '''strict-spec-driven apply <name>'' is executed'
+          - THEN: the command exits non-zero with an error on stderr indicating the change was not found
+        apply-reports-change-without-task-list:
+          - GIVEN: '''.strict-spec-driven/changes/<name>/'' exists without tasks.yaml'
+          - WHEN: '''strict-spec-driven apply <name>'' is executed'
+          - THEN: the command exits non-zero, writes nothing, and states that the change has no task list, naming generate tasks
+    cli-checks-proposal-readiness:
+      strength: MUST
+      statement: The system MUST provide deterministic proposal-readiness checks that can be run before implementation to identify missing or incomplete strict planning artifacts, treating the task list as optional.
+      scenarios:
+        readiness-check-finds-incomplete-planning-artifacts:
+          - GIVEN: a strict change has been scaffolded and partially populated
+          - WHEN: proposal-readiness CLI behavior is executed for that change
+          - THEN: the output reports missing proposal, design, question-list, or delta-spec structure, or an invalid task list when one exists, that prevents a decision-ready handoff, identifying the affected artifact path and field or workflow condition deterministically
+        readiness-accepts-missing-task-list:
+          - GIVEN: a strict change whose proposal, design, questions, and delta artifacts are complete and which has no tasks.yaml
+          - WHEN: proposal-readiness CLI behavior is executed for that change
+          - THEN: the change is reported ready
+  REMOVED:
+    cli-propose-scaffolds-lint-testing-task:
+      reason: propose creates only the change container and no longer scaffolds a task list, and a task list is now optional, so a scaffolded lint Testing task describes behavior that no longer exists.

@@ -347,8 +347,13 @@ export async function runDshPluginHostSuite(context: TestContext): Promise<void>
     plainInvocation,
   );
   context.assert(
-    protocolCarrier.includes("yaml-authoring-protocol"),
-    "the rewrite keeps the yaml-authoring-protocol pointer subcommand a served body states",
+    /yaml-authoring-protocol/.test(protocolCarrier)
+      && new RegExp(`${plainInvocation.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+yaml-authoring-protocol`).test(protocolCarrier),
+    "the rewrite keeps the yaml-authoring-protocol pointer subcommand a served body states as a bundled invocation",
+  );
+  context.assert(
+    protocolCarrier.includes(`${plainInvocation} check-workflow-state`),
+    "the rewrite keeps the check-workflow-state shared-guidance pointer a served body states as a bundled invocation",
   );
   context.assert(
     protocolCarrier.includes(`${plainInvocation} verify`),

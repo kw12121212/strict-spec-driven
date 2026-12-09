@@ -1,0 +1,20 @@
+schema: strict-spec-driven/delta-scene/v1
+schema_version: 1
+artifact_type: delta_scene
+schema_file: templates/strict-spec-driven/schemas/delta-scene.yaml
+target_scene: roadmap-backed-change-reaches-archive
+operations:
+  ADDED:
+    exception_flows:
+      regression-evidence-not-fresh:
+        trigger: In a project that requires CLI evidence, the change has no recorded regression evidence, its recorded run failed, or files outside the workflow state changed after the run.
+        steps:
+          refuse-without-fresh-evidence:
+            action: Verification and archive refuse the change and name the evidence command that reruns the configured regression and records fresh evidence.
+            covered_by:
+              - spec_id: cli-foundation
+                requirement_id: cli-verify-requires-passing-regression-evidence
+              - spec_id: cli-foundation
+                requirement_id: cli-evidence-run-records-regression-evidence
+  MODIFIED: {}
+  REMOVED: {}

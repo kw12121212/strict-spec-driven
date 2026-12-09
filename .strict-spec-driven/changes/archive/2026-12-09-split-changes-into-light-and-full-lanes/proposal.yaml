@@ -1,0 +1,30 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: split-changes-into-light-and-full-lanes
+  status: proposed
+summary:
+  what:
+    - Add an optional change.lane field (light or full) to the change-proposal schema, recorded with generate <change> proposal --lane; a proposal without the field is a full-lane change, so every existing and archived change keeps its current gates.
+    - verify and ready block a light-lane change that holds a delta spec or a delta scene with a change_lane diagnostic naming the upgrade command generate <change> proposal --lane full, which records lane full and seeds any missing canonical requirement questions open in questions.yaml, keeping questions already recorded.
+    - strict-spec-propose, strict-spec-bugfix, strict-spec-auto, and WORKFLOW_GUIDE in English and Chinese choose the lane by whether a main-spec requirement changes, and run the requirement-interrogation pass only for full-lane changes.
+    - 'A light-lane change alters no main-spec requirement: generate questions seeds none of the five canonical requirement questions for it, questions.yaml and design.yaml become optional for verify, ready, and archive, ready treats the lane as the explicit no-delta-spec decision, and requirement-intake checks only the canonical questions it records.'
+  why:
+    - 'Every change today carries the five seeded requirement questions and a design file even when it changes no requirement: the fix-retired-list-check-ignores-renames change spent 49 of its 134 artifact lines on seeded questions for a 149-line fix, so small technical changes pay the full planning ceremony.'
+scope:
+  in:
+    - Schema field, generate proposal --lane with the upgrade seeding, lane-aware required artifacts and checks in verify, ready, and archive, the change_lane diagnostic, help metadata, and tests for light creation, upgrade, blocking, archive, and backward compatibility.
+    - Delta specs restating cli-verify-reads-active-change-artifacts, cli-propose-seeds-requirement-questions, cli-ready-requirement-intake-diagnostics, cli-requirement-questions-remain-enforceable-workflow-state, cli-question-gate-readiness-validation, and proposal-skills-requirement-interrogation-pass, plus one added lane requirement and a delta scene; skill, guide, README, MCP prompt, modify output, and dsh proposal-view updates.
+  out:
+    - A lane flag on the propose command, which writes no planning artifact and so has nowhere to record it.
+    - Lane-specific rules for delta tech, tasks, regression evidence, or scenes beyond blocking a delta scene in the light lane.
+    - Removing other skill guidance, which prune-generic-skill-guidance owns.
+unchanged_behavior:
+  - 'A change whose proposal records no lane, or lane full, keeps every current gate: required design.yaml and questions.yaml, seeded canonical requirement questions, requirement-intake diagnostics, and the missing-delta-spec readiness diagnostic.'
+  - Requirement-kind questions still cannot be removed by any flag, and open questions still block ready and verify in either lane.
+  - Delta tech, tasks, requirement citations, regression evidence, and scene coverage gates behave the same in both lanes.
+roadmap:
+  milestone: contract-and-evidence-gates
+  planned_change: split-changes-into-light-and-full-lanes

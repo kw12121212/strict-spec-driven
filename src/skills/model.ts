@@ -102,24 +102,22 @@ export const REQUIREMENT_INTERROGATION_SKILLS = [
 ] as const;
 
 /**
- * The command a mutation-capable skill points at instead of restating the protocol. Its output
- * carries the ordered steps, the validation command, and the no-fallback boundary bound to the
- * artifact kind, so the pointer is the whole of what the skill needs to say.
+ * The command a mutation-capable skill names in its shared guidance instead of restating the
+ * protocol. Its output carries the ordered steps, the validation command, and the no-fallback
+ * boundary bound to the artifact kind, so the pointer is the whole of what the skill needs to say;
+ * it stays in the skill body so a serve-time CLI rewrite keeps it runnable.
  */
 export const AUTHORING_PROTOCOL_POINTER_COMMAND = `${COMMAND_PREFIX} yaml-authoring-protocol`;
 
 export const REQUIREMENT_INTERROGATION_HEADING = "## Requirement Interrogation";
 export const CHANGE_INTAKE_GATE_HEADING = "## Change Intake Question Gate";
-export const PREFERRED_HUMAN_LANGUAGE_HEADING = "## Preferred Human Language";
 
 /**
- * The identifiers the preferred-human-language sentence must name: the config file and its field.
- * They are identifiers rather than phrases, so the sentence around them is free to change.
+ * The identifier the shared-guidance sentence must name: the first command every skill runs, whose
+ * output reports the preferred human language and the YAML authoring protocol pointer. It is an
+ * identifier rather than a phrase, so the sentence around it is free to change.
  */
-export const PREFERRED_HUMAN_LANGUAGE_IDENTIFIERS: readonly string[] = [
-  ".strict-spec-driven/config.yaml",
-  "preferred_human_language",
-];
+export const SHARED_GUIDANCE_IDENTIFIERS: readonly string[] = [CHECK_WORKFLOW_STATE_COMMAND];
 
 const TASK_GENERATOR_PATTERNS: readonly RegExp[] = [
   /generate\s+<change(?:-name)?>\s+tasks/,
@@ -203,6 +201,10 @@ export type DelegableObligation = {
 };
 
 export const DELEGABLE_OBLIGATIONS: Record<string, DelegableObligation> = {
+  "change-lane": {
+    element: "the decision between the light and full change lane",
+    anchor: "Change Lane",
+  },
   "requirement-interrogation": {
     element: "the requirement-interrogation guidance",
     anchor: "Requirement Interrogation",

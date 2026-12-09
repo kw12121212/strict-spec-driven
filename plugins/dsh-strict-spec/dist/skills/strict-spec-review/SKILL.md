@@ -19,23 +19,18 @@ tech-status: strict-spec-cli tech-status
 modify: strict-spec-cli modify [change-name|archive-dir]
 scene-status: strict-spec-cli scene-status [--area <area>] [--scene <scene-id>]
 verify: strict-spec-cli verify <change-name>
+evidence-run: strict-spec-cli evidence-run <change-name>
 lesson-status: strict-spec-cli lesson-status [--category <category>]
 lesson-create: strict-spec-cli lesson-create --title <text> --category <category> --context <text> --observation <text> --takeaway <text> --applies-when <text> --origin <text> --evidence <text>
 lesson-edit: strict-spec-cli lesson-edit <lesson-id> --origin <text> --evidence <text>
 ```
 
-## CLI-Only YAML Authoring Protocol
+## Shared Guidance
 
-This skill writes `lessons-state`. Before its first mutation, run
-`strict-spec-cli yaml-authoring-protocol <artifact-kind>` for each kind and
-follow it, including its rule to stop and report a missing command rather than
-work around it; validate the result with `strict-spec-cli lesson-status`.
-
-## Preferred Human Language
-
-Write user-facing and generated operator-facing text in the human language named
-by `preferred_human_language` in `.strict-spec-driven/config.yaml`, unless the
-active user message asks otherwise.
+Run `strict-spec-cli check-workflow-state` first for the preferred human
+language of user-facing text, and before this skill's first write of
+`lessons-state`, run `strict-spec-cli yaml-authoring-protocol <artifact-kind>`
+for that kind and follow it.
 
 ## Review Independence
 
@@ -115,12 +110,14 @@ run `init` from this skill.
    is MUST FIX: fix the code when the implementation is wrong, correct the
    delta spec through `strict-spec-modify` when it is stale and scope is
    unchanged, and stop for a human scope decision through `strict-spec-modify`
-   when scope would change. An unjustified or malformed
-   delta-tech operation
+   when scope would change. An unjustified or malformed delta-tech operation
    (`schema-show delta-tech`) is MUST FIX. For each delta scene, run
    `scene-status --scene <scene-id>` and judge what `verify` cannot: whether a
    no-coverage reason is a real decision and a covering requirement truly
    covers its step; a hollow waiver or mismatched reference is MUST FIX.
+   `verify` proves each ADDED or MODIFIED MUST requirement is cited by a test;
+   read each citing test and judge whether it exercises the requirement — a
+   citation on an unrelated assertion is MUST FIX.
 
 7. **Fix safe in-scope findings** — repair MUST FIX issues safe within scope,
    then rerun `verify` and the configured complete regression command. Unsafe,
@@ -128,7 +125,9 @@ run `init` from this skill.
 
 8. **Confirm complete regression evidence** — require a passing run of the
    complete project regression command configured under
-   `review_evidence.project_regression.command` for the final state. With a
+   `review_evidence.project_regression.command` for the final state; when the
+   project sets `require_cli_evidence`, that run is `evidence-run
+   <change-name>`, whose recorded evidence `verify` checks against the tree. With a
    declared coverage contract, that command is the coverage gate: its non-zero
    exit is blocking evidence, never advisory, and you never measure coverage
    yourself. When it cannot run (dependencies, services, credentials,
@@ -173,7 +172,6 @@ run `init` from this skill.
 - Never recommend archive without direct code review evidence, a verdict for
   every acceptance item, and passing complete regression evidence or setup
   guidance explaining why it is blocked.
-- Review from repository evidence, never from authorship; focus on real
-  issues, not style churn handled elsewhere.
+- Review from repository evidence, never from authorship.
 - A checked task is not proof by itself; the current YAML artifacts and
   repository state are the source of truth.

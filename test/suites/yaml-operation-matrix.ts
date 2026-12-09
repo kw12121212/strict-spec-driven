@@ -165,7 +165,7 @@ const OPERATION_MATRIX: Record<string, FamilyMatrix> = {
     },
   },
   "change-planning-state": {
-    owners: ["propose", "generate", "apply", "cancel", "archive"],
+    owners: ["propose", "generate", "apply", "evidence-run", "cancel", "archive"],
     cells: {
       "create": coveredBy("foundation-and-fixtures.ts", "propose is idempotent against an artifact-free container so an interrupted first write can be retried"),
       "scalar-update": coveredBy("foundation-and-fixtures.ts", "generate proposal leaves unrelated planning artifacts unchanged"),
@@ -440,6 +440,7 @@ const MCP_FAMILY_TOOLS: Record<string, string[]> = {
     "propose_change",
     "generate_change_artifact",
     "mark_next_task_complete",
+    "evidence_run",
     "cancel_change",
     "archive_change",
   ],

@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { describeInvalidCitationGlob } from "./requirement-citations.js";
 import { loadBundledSchemaByArtifactType, validateArtifact } from "./validation.js";
 import { commitYamlMutation, type YamlMutationResult } from "./yaml-mutation.js";
 import { parseYamlFile } from "./yaml.js";
@@ -25,6 +26,8 @@ export type WorkflowConfigAuthorInput = {
   removeCoverageIncludes: string[];
   removeCoverageExcludes: string[];
   removeMaintenanceChecks: string[];
+  citationTestGlobs: string[];
+  removeCitationTestGlobs: string[];
   removePreferredHumanLanguage: boolean;
   removeContext: boolean;
   removeRegressionMethod: boolean;
@@ -32,6 +35,8 @@ export type WorkflowConfigAuthorInput = {
   removeRegressionMeaning: boolean;
   removeRegressionUnavailableBehavior: boolean;
   removeCoverage: boolean;
+  requireRegressionEvidence: boolean;
+  removeRequireRegressionEvidence: boolean;
 };
 
 export type WorkflowConfigAuthorResult = YamlMutationResult & {
@@ -75,13 +80,17 @@ function hasIntent(input: WorkflowConfigAuthorInput): boolean {
     || input.removeCoverageIncludes.length > 0
     || input.removeCoverageExcludes.length > 0
     || input.removeMaintenanceChecks.length > 0
+    || input.citationTestGlobs.length > 0
+    || input.removeCitationTestGlobs.length > 0
     || input.removePreferredHumanLanguage
     || input.removeContext
     || input.removeRegressionMethod
     || input.removeRegressionCommand
     || input.removeRegressionMeaning
     || input.removeRegressionUnavailableBehavior
-    || input.removeCoverage;
+    || input.removeCoverage
+    || input.requireRegressionEvidence
+    || input.removeRequireRegressionEvidence;
 }
 
 function mutateRules(candidate: RawRecord, input: WorkflowConfigAuthorInput): void {
@@ -113,6 +122,11 @@ function mutateReviewEvidence(candidate: RawRecord, input: WorkflowConfigAuthorI
   if (input.removeRegressionCommand) delete regression.command;
   if (input.removeRegressionMeaning) delete regression.meaning;
   if (input.removeRegressionUnavailableBehavior) delete regression.unavailable_behavior;
+  if (input.requireRegressionEvidence && input.removeRequireRegressionEvidence) {
+    throw new Error("--require-regression-evidence and --remove-require-regression-evidence cannot be combined");
+  }
+  if (input.requireRegressionEvidence) regression.require_cli_evidence = true;
+  if (input.removeRequireRegressionEvidence) delete regression.require_cli_evidence;
 
   if (input.removeCoverage) {
     delete regression.coverage;
@@ -173,6 +187,22 @@ function mutateMaintenance(candidate: RawRecord, input: WorkflowConfigAuthorInpu
   }
 }
 
+function mutateRequirementCitations(candidate: RawRecord, input: WorkflowConfigAuthorInput): void {
+  const additions = input.citationTestGlobs;
+  const removals = input.removeCitationTestGlobs;
+  if (additions.length === 0 && removals.length === 0) return;
+  for (const glob of additions) {
+    const problem = describeInvalidCitationGlob(glob);
+    if (problem) throw new Error(problem);
+  }
+  const citations = asRecord(candidate.requirement_citations);
+  const globs = appendUnique(strings(citations.test_globs), additions).filter((entry) => !removals.includes(entry));
+  if (globs.length === 0) delete citations.test_globs;
+  else citations.test_globs = globs;
+  if (Object.keys(citations).length === 0) delete candidate.requirement_citations;
+  else candidate.requirement_citations = citations;
+}
+
 export function authorWorkflowConfig(rootDir: string, input: WorkflowConfigAuthorInput): WorkflowConfigAuthorResult {
   if (!hasIntent(input)) throw new Error("config-edit requires named semantic fields or removals");
   const absolutePath = path.join(rootDir, CONFIG_ARTIFACT_PATH);
@@ -188,6 +218,7 @@ export function authorWorkflowConfig(rootDir: string, input: WorkflowConfigAutho
   mutateRules(candidate, input);
   mutateReviewEvidence(candidate, input);
   mutateMaintenance(candidate, input);
+  mutateRequirementCitations(candidate, input);
 
   const mutation = commitYamlMutation({
     rootDir,

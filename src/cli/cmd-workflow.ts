@@ -1,6 +1,8 @@
 import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { loadBundledSchemaByArtifactType, validateArtifact } from "../validation.js";
+import { runRegressionEvidence } from "../regression-evidence.js";
+import { sharedGuidanceLines } from "../shared-guidance.js";
 import { authorWorkflowConfig, type WorkflowConfigAuthorInput } from "../workflow-config-author.js";
 import { checkProposalReadiness, getWorkflowState } from "../workflow-state.js";
 import { parseYamlFile } from "../yaml.js";
@@ -16,13 +18,13 @@ const CONFIG_VALUE_FLAGS = new Set([
   "preferred-human-language", "context", "rule", "regression-method", "regression-command",
   "regression-meaning", "regression-unavailable-behavior", "coverage-threshold", "coverage-include",
   "coverage-exclude", "maintenance-check", "remove-rule", "remove-coverage-include",
-  "remove-coverage-exclude", "remove-maintenance-check",
+  "remove-coverage-exclude", "remove-maintenance-check", "citation-test-glob", "remove-citation-test-glob",
 ]);
 
 const CONFIG_BOOLEAN_FLAGS = new Set([
   "remove-preferred-human-language", "remove-context", "remove-regression-method",
   "remove-regression-command", "remove-regression-meaning", "remove-regression-unavailable-behavior",
-  "remove-coverage",
+  "remove-coverage", "require-regression-evidence", "remove-require-regression-evidence",
 ]);
 
 function parseConfigEditArgs(argv: string[]): WorkflowConfigAuthorInput {
@@ -74,6 +76,8 @@ function parseConfigEditArgs(argv: string[]): WorkflowConfigAuthorInput {
     removeCoverageIncludes: flags["remove-coverage-include"] ?? [],
     removeCoverageExcludes: flags["remove-coverage-exclude"] ?? [],
     removeMaintenanceChecks: flags["remove-maintenance-check"] ?? [],
+    citationTestGlobs: flags["citation-test-glob"] ?? [],
+    removeCitationTestGlobs: flags["remove-citation-test-glob"] ?? [],
     removePreferredHumanLanguage: flags["remove-preferred-human-language"] !== undefined,
     removeContext: flags["remove-context"] !== undefined,
     removeRegressionMethod: flags["remove-regression-method"] !== undefined,
@@ -81,7 +85,27 @@ function parseConfigEditArgs(argv: string[]): WorkflowConfigAuthorInput {
     removeRegressionMeaning: flags["remove-regression-meaning"] !== undefined,
     removeRegressionUnavailableBehavior: flags["remove-regression-unavailable-behavior"] !== undefined,
     removeCoverage: flags["remove-coverage"] !== undefined,
+    requireRegressionEvidence: flags["require-regression-evidence"] !== undefined,
+    removeRequireRegressionEvidence: flags["remove-require-regression-evidence"] !== undefined,
   };
+}
+
+export function runEvidenceRun(argv: string[]): number {
+  if (handleHelpRequest("evidence-run", argv)) return 0;
+  const [changeName, ...rest] = argv;
+  if (changeName === undefined || changeName.startsWith("--") || rest.length > 0 || !CHANGE_NAME_PATTERN.test(changeName)) {
+    writeUsage(getCommandUsage("evidence-run"));
+    return 1;
+  }
+  try {
+    const result = runRegressionEvidence(process.cwd(), changeName);
+    writeJson(result);
+    return result.passed ? 0 : 1;
+  } catch (error) {
+    writeError(error instanceof Error ? error.message : String(error));
+    writeUsage(getCommandUsage("evidence-run"));
+    return 1;
+  }
 }
 
 export function runConfigEdit(argv: string[]): number {
@@ -149,6 +173,7 @@ export function runCheckWorkflowState(argv: string[]): number {
       return 1;
     }
     writeOut("strict workflow state exists: .strict-spec-driven/\n");
+    for (const line of sharedGuidanceLines(workflowStatePath)) writeOut(`${line}\n`);
     return 0;
   }
 

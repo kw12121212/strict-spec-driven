@@ -278,7 +278,7 @@ export async function runCoverageGateSuite(context: TestContext): Promise<void> 
       maintenanceTasks.includes("run-project-regression:")
         && maintenanceTasks.includes("npm run build && npm test -- --coverage")
         && !maintenanceTasks.includes("bun run build"),
-      "maintenance-generated tasks carry the configured regression command instead of hardcoded toolchain commands",
+      "[req:testing-coverage-gate#coverage-consistent-generated-surfaces] maintenance-generated tasks carry the configured regression command instead of hardcoded toolchain commands",
     );
     context.assert(
       maintenanceTasks.includes("validation_task: run-project-regression")

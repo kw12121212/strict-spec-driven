@@ -366,19 +366,20 @@ requirements:
         - THEN: the skill recommends strict-spec-auto as a next step without invoking it automatically
   yaml-task-testing-gates:
     strength: MUST
-    statement: The system MUST represent validation and unit test task gates in task-list artifacts through structured fields, referencing task keys that exist within the Testing section.
+    statement: The system MUST treat validation and unit test task gates as optional structured fields of a task-list artifact, so a task list without testing_gates is schema-valid, and MUST require every gate that is set to reference a task key that exists within the Testing section.
     scenarios:
       testing-gates-are-machine-readable:
-        - GIVEN: a strict YAML task-list artifact is reviewed
+        - GIVEN: a strict YAML task-list artifact that sets testing gates is reviewed
         - WHEN: testing gates are inspected
-        - THEN: the validation task reference is available as structured YAML data
-        - AND: the unit test task reference is available as structured YAML data
-        - AND: testing tasks expose explicit runnable command fields
+        - THEN: the validation and unit test task references are available as structured YAML data
       testing-gates-reference-existing-task-keys:
-        - GIVEN: a strict YAML task-list artifact with testing_gates is validated
-        - WHEN: each gate reference is checked
+        - GIVEN: a strict YAML task-list artifact with a set testing gate is validated
+        - WHEN: each set gate reference is checked
         - THEN: the referenced task key exists within the Testing section
-        - AND: the referenced task exposes a command field
+      testing-gates-are-optional:
+        - GIVEN: a strict YAML task-list artifact without a testing_gates block
+        - WHEN: it is validated against the task-list schema
+        - THEN: no schema violation is reported
   structured-yaml-semantics:
     strength: MUST
     statement: The system MUST represent workflow artifact meaning through structured YAML fields rather than Markdown headings, frontmatter, list indentation, or free-form prose conventions.
@@ -1060,12 +1061,12 @@ requirements:
         - THEN: the skill blocks archive instead of inferring review success from deterministic validation
   strict-roadmap-scripted-selection:
     strength: MUST
-    statement: The strict-roadmap-recommend skill MUST obtain the planned-change recommendation from the scripted roadmap-recommend command before scaffolding a strict change, and when a user provides a roadmap hint it MUST resolve exact milestone ids or unambiguous numeric milestone-prefix shorthand to an exact milestone id before passing it to roadmap-recommend with --milestone.
+    statement: The strict-roadmap-recommend skill MUST obtain the planned-change recommendation from the scripted roadmap-recommend command before scaffolding a strict change, and when a user provides a roadmap hint it MUST pass that hint unchanged to roadmap-recommend with --milestone, leaving milestone resolution to the command, and MUST stop and report the command's refusal and candidates when the hint matches no milestone or several.
     scenarios:
       skill-resolves-fuzzy-milestone-hint:
-        - GIVEN: a user invokes the roadmap-backed recommendation skill with a milestone hint such as an exact milestone id or a standalone number
+        - GIVEN: a user invokes the roadmap-backed recommendation skill with a milestone hint such as an exact milestone id, a standalone number, or part of a title
         - WHEN: the skill obtains the scripted recommendation
-        - THEN: the skill resolves the hint to exactly one milestone id, runs roadmap-recommend --milestone with the resolved id, treats the returned recommendation as authoritative, and stops with a clear blocker if the hint matches no milestone or several instead of manually selecting a planned change
+        - THEN: the skill runs roadmap-recommend --milestone with the hint as given, treats the returned recommendation as authoritative, and stops with the command's candidates as a clear blocker if the hint matches no milestone or several instead of resolving it or manually selecting a planned change
   strict-roadmap-plan-detail-and-review-guidance:
     strength: MUST
     statement: The system MUST ensure strict-roadmap-plan skill guidance requires agents to elaborate roadmap milestones and standalone planned changes into executable, reviewable planning detail and to perform a roadmap planning review after roadmap synchronization before handoff.
@@ -1316,7 +1317,7 @@ requirements:
         - THEN: validation fails with a diagnostic naming the offending field and its permitted values
   proposal-skills-requirement-interrogation-pass:
     strength: MUST
-    statement: Proposal-oriented skill guidance MUST run a requirement-interrogation pass before the change-intake checklist on every path that starts from a human request, MUST answer requirement-kind items only from the active human request or replayed roadmap planned-change detail and never from repository evidence, MUST explain why each question matters and what a sufficient answer contains before posing it rather than assuming the requester knows how to answer, MUST explain the reason when an answer cannot be used yet instead of silently re-asking, and MUST record each canonical requirement answer in questions.yaml with its answered_by attribution before implementation continues.
+    statement: Proposal-oriented skill guidance MUST decide a change's lane before authoring it, recording light only when no main-spec requirement or scene changes, and MUST run a requirement-interrogation pass before the change-intake checklist on every full-lane path that starts from a human request, MUST answer requirement-kind items only from the active human request or replayed roadmap planned-change detail and never from repository evidence, MUST explain why each question matters and what a sufficient answer contains before posing it rather than assuming the requester knows how to answer, MUST explain the reason when an answer cannot be used yet instead of silently re-asking, and MUST record each canonical requirement answer in questions.yaml with its answered_by attribution before implementation continues; when a light change turns out to need a delta spec or scene, the guidance MUST upgrade it to full and run the pass before continuing.
     scenarios:
       requirement-items-are-never-answered-from-code:
         - GIVEN: a proposal-oriented skill has repository evidence that suggests a plausible answer to a canonical requirement question
@@ -1335,9 +1336,13 @@ requirements:
         - WHEN: the skill performs the requirement-interrogation pass
         - THEN: the skill resolves the canonical requirement questions with answered_by roadmap and does not re-ask the human
       auto-stops-once-at-the-interrogation-checkpoint:
-        - GIVEN: strict-spec-auto is started from a human request whose canonical requirement questions are unanswered
+        - GIVEN: strict-spec-auto is started from a human request for a full-lane change whose canonical requirement questions are unanswered
         - WHEN: the automatic workflow reaches the requirement-interrogation checkpoint
         - THEN: the workflow stops for human answers before proposing and resumes unattended through archive once the canonical requirement questions are resolved
+      light-lane-skips-interrogation-until-upgraded:
+        - GIVEN: a request whose change alters no main-spec requirement or scene
+        - WHEN: a proposal-oriented skill authors the change
+        - THEN: the guidance records lane light through generate proposal --lane light, poses no canonical requirement question, and upgrades with --lane full and runs the pass if a delta spec or scene becomes necessary
   yaml-scene-artifact-family:
     strength: MUST
     statement: The system MUST define strict YAML schemas for a scene artifact and a scene index artifact, register both in the bundled schema registry, and provide at least one minimal valid example for each.

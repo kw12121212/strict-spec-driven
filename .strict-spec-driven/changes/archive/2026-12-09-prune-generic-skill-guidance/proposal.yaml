@@ -1,0 +1,26 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: prune-generic-skill-guidance
+  status: proposed
+  lane: light
+summary:
+  what:
+    - Remove or shorten skill guidance that teaches generic method a current model already follows — the long inventory of where repository evidence lives, the list of technical-change examples, the misread-need rationale, reading code before editing it, and style-churn advice — while keeping every project-specific rule, every identifier the skill tests pin, and every concept a main-spec requirement mandates, including the one-question-at-a-time technique the README documents and the full proposal-checkpoint criteria.
+    - 'Measured on 2026-12-09: the 20 bundled SKILL.md files total 2203 lines before and 2188 after (15 fewer); per skill: strict-spec-propose 250 to 239, strict-spec-bugfix 160 to 158, strict-spec-brainstorm 123 to 123, strict-spec-auto 163 to 164 (checkpoint criteria restored), strict-spec-review 179 to 177, strict-spec-apply 105 to 104, the other 14 unchanged. Across the milestone the total fell from 2308 before report-shared-guidance-from-workflow-state to 2188, and strict-spec-propose returns below its 250-line budget.'
+  why:
+    - Every agent reads these skills on every load; generic method costs reading time without changing behavior, and the light-lane change left strict-spec-propose exactly at its 250-line budget with no room for the next project rule.
+scope:
+  in:
+    - Wording edits to strict-spec-propose, strict-spec-bugfix, strict-spec-brainstorm, strict-spec-auto, strict-spec-review, and strict-spec-apply, with their dsh plugin bundle copies rebuilt.
+  out:
+    - 'Changing any requirement, scene, or standard: text a main-spec requirement mandates — requirement interrogation and its explain-before-asking and pushback rules, the change-intake gate, the proposal checkpoint, review independence, and human-judgment checkpoints — is compressed at most, never removed.'
+    - CLI, validator, or test changes.
+unchanged_behavior:
+  - validate-skills reports zero diagnostics and every skill stays within its line budget.
+  - Every delegated procedure anchor, the Shared Guidance sentence, and each skill's command list are unchanged.
+roadmap:
+  milestone: contract-and-evidence-gates
+  planned_change: prune-generic-skill-guidance

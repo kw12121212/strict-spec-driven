@@ -1,0 +1,18 @@
+schema: strict-spec-driven/change-evidence/v1
+schema_version: 1
+artifact_type: change_evidence
+schema_file: templates/strict-spec-driven/schemas/change-evidence.yaml
+change: record-cli-executed-regression-evidence
+project_regression:
+  command: bun scripts/coverage-gate.ts --threshold 78
+  exit_status: 0
+  started_at: '2026-12-08T17:05:06.885Z'
+  finished_at: '2026-12-08T17:12:29.294Z'
+  log_path: .strict-spec-driven/.runtime/evidence/record-cli-executed-regression-evidence.log
+  fingerprint:
+    method: git-worktree
+    digest: sha256:d8b775eec456425fa11ff92fffa359288f06f02f322b4d0f3f3883bbf07e5d2c
+    excludes:
+      - .strict-spec-driven/
+      - ARCHITECTURE.md
+      - DESIGN.md

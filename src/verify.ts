@@ -6,8 +6,10 @@ import {
   validateArtifact,
   type ValidationDiagnostic,
 } from "./validation.js";
-import { TASK_SECTION_NAMES } from "./propose-generation.js";
 import { collectSceneCoverageDiagnostics } from "./scenes.js";
+import { collectCitationDiagnostics } from "./requirement-citations.js";
+import { collectRegressionEvidenceDiagnostics } from "./regression-evidence.js";
+import { checkChangeLane, readChangeLane } from "./change-lane.js";
 
 const STRICT_WORKFLOW_DIR = ".strict-spec-driven";
 const FORBIDDEN_SPEC_SUBDIRS = new Set([".strict-spec-driven", "changes", "archive"]);
@@ -212,7 +214,8 @@ function checkTestingGates(
   ];
 
   for (const [gateName, taskId] of gateRefs) {
-    if (taskId !== undefined && !testingTaskIds.has(taskId)) {
+    // Gates are optional: an absent or empty gate names nothing to check.
+    if (taskId !== undefined && taskId !== "" && !testingTaskIds.has(taskId)) {
       diagnostics.push({
         source: "testing_gates",
         artifactPath,
@@ -226,32 +229,6 @@ function checkTestingGates(
 
   return diagnostics;
 }
-
-function checkTaskListCompleteness(
-  artifact: TaskListArtifact,
-  artifactPath: string,
-): VerifyDiagnostic[] {
-  const diagnostics: VerifyDiagnostic[] = [];
-  const sections = artifact.sections ?? {};
-
-  // A change task list must exercise all three phases; an empty required section means the phase
-  // was never planned and would otherwise sail through to archive.
-  for (const sectionName of TASK_SECTION_NAMES) {
-    if (Object.keys(sections[sectionName] ?? {}).length === 0) {
-      diagnostics.push({
-        source: "task_completeness",
-        artifactPath,
-        fieldPath: `$.sections.${sectionName}`,
-        message: `task list section '${sectionName}' has no tasks; add at least one before archiving`,
-        expected: "at least one task",
-        actual: "no tasks",
-      });
-    }
-  }
-
-  return diagnostics;
-}
-
 
 function validateDeltaSpecs(
   changeDir: string,
@@ -1042,16 +1019,22 @@ export function verifyChange(
   // Artifacts are created only when something has real content for them, so an unauthored artifact
   // is literally absent rather than present-but-placeholder. Each diagnostic therefore names the
   // authoring command, which is the only way the artifact can come into existence.
-  const artifactConfigs: [string, string, string][] = [
-    ["change_proposal", "proposal.yaml", "proposal"],
-    ["change_design", "design.yaml", "design"],
-    ["task_list", "tasks.yaml", "tasks"],
-    ["question_list", "questions.yaml", "questions"],
+  // The task list is optional: a change records one only for work that spans sessions, so its
+  // absence is not a diagnostic, while a present task list is checked in full.
+  // A light-lane change alters no requirement, so its design and questions are recorded only for a
+  // real trade-off or decision and are optional, though still checked in full when present.
+  const fullLane = readChangeLane(rootDir, changeName) === "full";
+  const artifactConfigs: [string, string, string, boolean][] = [
+    ["change_proposal", "proposal.yaml", "proposal", true],
+    ["change_design", "design.yaml", "design", fullLane],
+    ["task_list", "tasks.yaml", "tasks", false],
+    ["question_list", "questions.yaml", "questions", fullLane],
   ];
 
-  for (const [artifactType, fileName, generateArtifactName] of artifactConfigs) {
+  for (const [artifactType, fileName, generateArtifactName, required] of artifactConfigs) {
     const filePath = path.join(changeDir, fileName);
     const artifactPath = `.strict-spec-driven/changes/${changeName}/${fileName}`;
+    if (!existsSync(filePath) && !required) continue;
     if (!existsSync(filePath)) {
       allDiagnostics.push({
         source: "missing_artifact",
@@ -1086,7 +1069,6 @@ export function verifyChange(
       completeTasks = taskResult.completeTasks;
 
       allDiagnostics.push(...checkTestingGates(taskArtifact, artifactPath));
-      allDiagnostics.push(...checkTaskListCompleteness(taskArtifact, artifactPath));
     }
 
     if (artifactType === "question_list") {
@@ -1104,6 +1086,9 @@ export function verifyChange(
   allDiagnostics.push(...checkUnresolvableDeltaTargets(rootDir, changeDir));
 
   allDiagnostics.push(...checkExclusiveActiveTargets(rootDir, changeName));
+  allDiagnostics.push(...checkChangeLane(rootDir, changeName));
+  allDiagnostics.push(...collectCitationDiagnostics(rootDir, changeName));
+  allDiagnostics.push(...collectRegressionEvidenceDiagnostics(rootDir, changeName));
 
   const scenesPrefix = `.strict-spec-driven/changes/${changeName}/scenes`;
   const sceneSchemaDiagnostics = validateDeltaScenes(changeDir, scenesPrefix);
