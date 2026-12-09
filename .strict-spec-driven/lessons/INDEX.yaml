@@ -407,6 +407,11 @@ categories:
       status: active
       occurrences: 1
       path: .strict-spec-driven/lessons/tooling/bundled-asset-edits-re-serialize-the-whole-file-55809b.yaml
+    a-generate-removal-substring-also-matches-the-en-aa8bf8:
+      title: A generate removal substring also matches the entry appended in the same invocation
+      status: active
+      occurrences: 1
+      path: .strict-spec-driven/lessons/tooling/a-generate-removal-substring-also-matches-the-en-aa8bf8.yaml
   ui:
     a-shared-dsh-ui-package-drags-its-dependency-clo-81fa91:
       title: A shared dsh UI package drags its dependency closure into the plugin

@@ -2,6 +2,7 @@ import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { loadBundledSchemaByArtifactType, validateArtifact } from "../validation.js";
 import { runRegressionEvidence } from "../regression-evidence.js";
+import { sharedGuidanceLines } from "../shared-guidance.js";
 import { authorWorkflowConfig, type WorkflowConfigAuthorInput } from "../workflow-config-author.js";
 import { checkProposalReadiness, getWorkflowState } from "../workflow-state.js";
 import { parseYamlFile } from "../yaml.js";
@@ -172,6 +173,7 @@ export function runCheckWorkflowState(argv: string[]): number {
       return 1;
     }
     writeOut("strict workflow state exists: .strict-spec-driven/\n");
+    for (const line of sharedGuidanceLines(workflowStatePath)) writeOut(`${line}\n`);
     return 0;
   }
 

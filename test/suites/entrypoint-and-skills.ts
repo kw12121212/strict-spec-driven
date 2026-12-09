@@ -1458,9 +1458,9 @@ try {
       "demo: strict-spec-cli verify demo",
       "```",
       "",
-      "## Preferred Human Language",
+      "## Shared Guidance",
       "",
-      "Comply with `preferred_human_language` from `.strict-spec-driven/config.yaml` — the user's common human language, not a programming language — for all user-facing and generated operator-facing text, unless that file is absent or the active user message asks otherwise.",
+      "Run `strict-spec-cli check-workflow-state` first: it reports the preferred human language for user-facing text and the YAML authoring protocol to follow before any YAML write.",
       "",
       "## Steps",
       "",
@@ -1528,9 +1528,9 @@ try {
       "demo: strict-spec-cli verify demo",
       "```",
       "",
-      "## Preferred Human Language",
+      "## Shared Guidance",
       "",
-      "Comply with `preferred_human_language` from `.strict-spec-driven/config.yaml` — the user's common human language, not a programming language — for all user-facing and generated operator-facing text, unless that file is absent or the active user message asks otherwise.",
+      "Run `strict-spec-cli check-workflow-state` first: it reports the preferred human language for user-facing text and the YAML authoring protocol to follow before any YAML write.",
       "",
       "## Steps",
       "",
@@ -2360,9 +2360,9 @@ try {
       "roadmap-status: strict-spec-cli roadmap-status",
       "```",
       "",
-      "## Preferred Human Language",
+      "## Shared Guidance",
       "",
-      "Comply with `preferred_human_language` from `.strict-spec-driven/config.yaml` — the user's common human language, not a programming language — for all user-facing and generated operator-facing text, unless that file is absent or the active user message asks otherwise.",
+      "Run `strict-spec-cli check-workflow-state` first: it reports the preferred human language for user-facing text and the YAML authoring protocol to follow before any YAML write.",
       "",
       "## Steps",
       "",
@@ -3078,9 +3078,9 @@ try {
         ...commandLines,
         "```",
         "",
-        "## Preferred Human Language",
+        "## Shared Guidance",
         "",
-        "Write user-facing text in the language named by `preferred_human_language` in `.strict-spec-driven/config.yaml`.",
+        "Run `strict-spec-cli check-workflow-state` first: it reports the preferred human language for user-facing text and the YAML authoring protocol to follow before any YAML write.",
         "",
         "## Steps",
         "",
@@ -3168,12 +3168,13 @@ context.assert(
 const protocolModule = await loadDistModule<YamlAuthoringProtocolModule>("yaml-authoring-protocol.js");
 const protocolStepTitles = protocolModule.YAML_AUTHORING_PROTOCOL_STEPS.map((step) => step.title);
 const protocolBoundary = protocolModule.YAML_AUTHORING_PROTOCOL_BOUNDARY;
-const PROTOCOL_HEADING = "## CLI-Only YAML Authoring Protocol";
+const PROTOCOL_HEADING = "## Shared Guidance";
+const RETIRED_GUIDANCE_HEADINGS = ["## Preferred Human Language", "## CLI-Only YAML Authoring Protocol"];
 
-// The protocol section itself names owning commands, so classifying from the whole file would be
-// circular: deleting the section could drop a skill's only command mention and silently reclassify
-// it as read-only, passing the "carries no section" branch instead of failing the missing one.
-// Membership is therefore decided from the skill body with the section removed.
+// The shared-guidance section names artifact kinds and commands, so classifying from the whole file
+// would be circular: deleting the section could drop a skill's only command mention and silently
+// reclassify it as read-only, passing the "carries no section" branch instead of failing the
+// missing one. Membership is therefore decided from the skill body with the section removed.
 function bodyWithoutProtocolSection(skillText: string): string {
   const start = skillText.indexOf(PROTOCOL_HEADING);
   if (start === -1) return skillText;
@@ -3198,7 +3199,7 @@ for (const skillName of strictSkillNames) {
 context.assert(
   bodyWithoutProtocolSection(`intro\n\n${PROTOCOL_HEADING}\n\nstrict-spec-cli spec-edit\n\n## Next\n\ntail`)
     === "intro\n\n## Next\n\ntail",
-  "the membership scan removes the protocol section before looking for owning commands",
+  "the membership scan removes the shared-guidance section before looking for owning commands",
 );
 // The bundled set no longer holds a read-only skill since strict-spec-ship folded into archive, so
 // the derivation's read-only branch is proved against a synthetic body that maps only inspection
@@ -3210,7 +3211,7 @@ context.assert(
   "the derivation separates mutation-capable skills from read-only skills",
 );
 
-// The protocol section a skill carries, so the pointer requirement is checked against the region
+// The shared-guidance section a skill carries, so the pointer requirement is checked against the region
 // the rule governs rather than against incidental wording elsewhere in the file.
 function protocolSectionOf(skillText: string): string | undefined {
   const start = skillText.indexOf(PROTOCOL_HEADING);
@@ -3235,15 +3236,16 @@ for (const skillName of expectedProtocolSkills) {
   const skillText = readFileSync(path.join(ROOT, "skills", skillName, "SKILL.md"), "utf8");
   const section = protocolSectionOf(skillText);
   context.assert(
-    section !== undefined,
-    `${skillName} presents the CLI-only YAML authoring pointer section`,
+    section !== undefined && RETIRED_GUIDANCE_HEADINGS.every((heading) => !skillText.includes(heading)),
+    `[req:cli-foundation#cli-mutation-capable-skills-carry-authoring-protocol] ${skillName} presents the shared-guidance section and no retired authoring or language section`,
   );
   if (section === undefined) continue;
   const normalized = section.replace(/\s+/g, " ");
 
   context.assert(
-    normalized.includes("strict-spec-cli yaml-authoring-protocol"),
-    `${skillName} names the live yaml-authoring-protocol lookup`,
+    normalized.includes("strict-spec-cli check-workflow-state")
+      && normalized.includes("strict-spec-cli yaml-authoring-protocol <artifact-kind>"),
+    `[req:cli-foundation#cli-mutation-capable-skills-carry-authoring-protocol] ${skillName} names check-workflow-state and the live yaml-authoring-protocol lookup in its shared guidance`,
   );
   // The kinds are read from the inventory rather than from the skill, so a skill naming an
   // artifact kind nobody registers does not satisfy the requirement.
@@ -3304,18 +3306,28 @@ function pointerDiagnosticCodes(text: string): string[] {
   );
   return diagnostics
     .map((diagnostic) => diagnostic.code)
-    .filter((code) => code.startsWith("skill.authoring_protocol."));
+    .filter((code) => code.startsWith("skill.authoring_protocol.") || code.startsWith("skill.shared_guidance."));
 }
 const pointerNegativeCases: Array<{ label: string; code: string; text: string }> = [
   {
-    label: "a skill with no pointer section",
-    code: "skill.authoring_protocol.section.missing",
-    text: pointerSubject.replace(/## CLI-Only YAML Authoring Protocol[\s\S]*?(?=\n## )/, ""),
+    label: "a skill with no shared-guidance section",
+    code: "skill.shared_guidance.section.missing",
+    text: pointerSubject.replace(/## Shared Guidance[\s\S]*?(?=\n## )/, ""),
   },
   {
-    label: "a skill that names no pointer command",
+    label: "a skill whose shared guidance names no check-workflow-state",
+    code: "skill.shared_guidance.element.missing",
+    text: pointerSubject.replace(/`strict-spec-cli\s+check-workflow-state`\s+first/, "the shared notes first"),
+  },
+  {
+    label: "a skill whose shared guidance names no pointer command",
     code: "skill.authoring_protocol.pointer.missing",
-    text: pointerSubject.replace("strict-spec-cli yaml-authoring-protocol", "the protocol documentation"),
+    text: pointerSubject.replace(/`strict-spec-cli\s+yaml-authoring-protocol\s+<artifact-kind>`/, "the protocol documentation"),
+  },
+  {
+    label: "a skill that restores the retired authoring protocol section",
+    code: "skill.shared_guidance.retired_section",
+    text: pointerSubject.replace("## Steps", "## CLI-Only YAML Authoring Protocol\n\nRun the protocol command.\n\n## Steps"),
   },
   {
     label: "a skill that names no registered artifact kind",
@@ -3326,8 +3338,8 @@ const pointerNegativeCases: Array<{ label: string; code: string; text: string }>
     label: "a skill that restates a protocol step title",
     code: "skill.authoring_protocol.step.restated",
     text: pointerSubject.replace(
-      "## CLI-Only YAML Authoring Protocol\n",
-      `## CLI-Only YAML Authoring Protocol\n\n1. **${protocolStepTitles[0]}**\n`,
+      "## Shared Guidance\n",
+      `## Shared Guidance\n\n1. **${protocolStepTitles[0]}**\n`,
     ),
   },
 ];
@@ -3339,7 +3351,7 @@ for (const negativeCase of pointerNegativeCases) {
   const codes = pointerDiagnosticCodes(negativeCase.text);
   context.assert(
     codes.includes(negativeCase.code),
-    `validate-skills reports ${negativeCase.code} for ${negativeCase.label} (got: ${codes.join(", ") || "none"})`,
+    `[req:cli-foundation#cli-mutation-capable-skills-carry-authoring-protocol] validate-skills reports ${negativeCase.code} for ${negativeCase.label} (got: ${codes.join(", ") || "none"})`,
   );
   context.assert(
     negativeCase.text !== pointerSubject,
@@ -3347,10 +3359,48 @@ for (const negativeCase of pointerNegativeCases) {
   );
 }
 
-for (const skillName of expectedReadOnlySkills) {
+// The bundled set holds no read-only skill, so the exemption is driven through a synthetic package
+// that maps only inspection commands and whose shared guidance names no kind and no pointer.
+{
+  const readOnlyName = "strict-spec-fixture-read-only";
+  const readOnlyText = [
+    "---",
+    `name: ${readOnlyName}`,
+    "description: Inspect strict workflow state.",
+    "---",
+    "",
+    "## This Skill's Commands",
+    "",
+    "```yaml",
+    "check-workflow-state: strict-spec-cli check-workflow-state",
+    "list: strict-spec-cli list",
+    "```",
+    "",
+    "## Shared Guidance",
+    "",
+    "Run `strict-spec-cli check-workflow-state` first for the preferred human language of user-facing text.",
+    "",
+    "## Steps",
+    "",
+    "1. Inspect the change list.",
+    "",
+  ].join("\n");
+  const readOnlyDiagnostics: Array<{ code: string }> = [];
+  skillContentModule.validateCommandSection(readOnlyName, readOnlyText, `skills/${readOnlyName}/SKILL.md`, readOnlyDiagnostics);
+  const readOnlyCodes = readOnlyDiagnostics.map((diagnostic) => diagnostic.code)
+    .filter((code) => code.startsWith("skill.authoring_protocol.") || code.startsWith("skill.shared_guidance."));
   context.assert(
-    !readFileSync(path.join(ROOT, "skills", skillName, "SKILL.md"), "utf8").includes(PROTOCOL_HEADING),
-    `${skillName} directs no YAML mutation and carries no authoring protocol section`,
+    !bodyDirectsMutation(readOnlyText) && readOnlyCodes.length === 0,
+    "[req:cli-foundation#cli-mutation-capable-skills-carry-authoring-protocol] an inspection-only skill is not required to name the pointer command or artifact kinds in its shared guidance",
+    readOnlyCodes.join(", "),
+  );
+}
+
+for (const skillName of expectedReadOnlySkills) {
+  const readOnlyText = readFileSync(path.join(ROOT, "skills", skillName, "SKILL.md"), "utf8");
+  context.assert(
+    RETIRED_GUIDANCE_HEADINGS.every((heading) => !readOnlyText.includes(heading)),
+    `${skillName} directs no YAML mutation and carries no retired authoring protocol section`,
   );
 }
 
@@ -3385,7 +3435,7 @@ for (const skillName of expectedProtocolSkills) {
     }
     context.assert(
       instructing.length === 0,
-      `${skillName} contains no ${label} instruction (found: ${instructing.join(" | ") || "none"})`,
+      `[req:cli-foundation#cli-mutation-capable-skills-carry-authoring-protocol] ${skillName} contains no ${label} instruction (found: ${instructing.join(" | ") || "none"})`,
     );
   }
 }
@@ -3511,12 +3561,12 @@ context.assert(
   "a skill that invokes an inventory-registered mutation command is classified mutation-capable",
 );
 const strippedOfProtocol = mutationCapableSample.replace(
-  /## CLI-Only YAML Authoring Protocol[\s\S]*?(?=\n## )/,
+  /## Shared Guidance[\s\S]*?(?=\n## )/,
   "",
 );
 context.assert(
-  policy.isMutationCapableSkill(strippedOfProtocol),
-  "deleting the protocol section leaves the skill mutation-capable rather than exempting it",
+  strippedOfProtocol !== mutationCapableSample && policy.isMutationCapableSkill(strippedOfProtocol),
+  "deleting the shared-guidance section leaves the skill mutation-capable rather than exempting it",
 );
 
 // The classification set itself is pinned, not just its stability for one sample. Replacing the
@@ -4780,8 +4830,7 @@ context.assert(
 // requirement from a deleted one.
 
 type SkillsModelModule = {
-  PREFERRED_HUMAN_LANGUAGE_IDENTIFIERS: ReadonlyArray<string>;
-  PREFERRED_HUMAN_LANGUAGE_HEADING: string;
+  SHARED_GUIDANCE_IDENTIFIERS: ReadonlyArray<string>;
   REVIEW_INDEPENDENCE_HEADING: string;
   REVIEW_INDEPENDENCE_SKILLS: ReadonlyArray<string>;
 };
@@ -4806,101 +4855,121 @@ context.assert(
   `status ${probeControl.status}; ${describeDiagnostics(probeControl.diagnostics)}`,
 );
 
+const SHARED_GUIDANCE_HEADING = "## Shared Guidance";
 context.assert(
-  skillsModel.PREFERRED_HUMAN_LANGUAGE_IDENTIFIERS.length > 0,
-  "the preferred-human-language identifier list is not empty, so the probes below are not vacuous",
+  skillsModel.SHARED_GUIDANCE_IDENTIFIERS.length > 0,
+  "the shared-guidance identifier list is not empty, so the probes below are not vacuous",
 );
-const languageSectionOf = (text: string): string => {
-  const start = text.indexOf(skillsModel.PREFERRED_HUMAN_LANGUAGE_HEADING);
-  const end = text.indexOf("\n## ", start + skillsModel.PREFERRED_HUMAN_LANGUAGE_HEADING.length);
+const guidanceSectionOf = (text: string): string => {
+  const start = text.indexOf(SHARED_GUIDANCE_HEADING);
+  const end = text.indexOf("\n## ", start + SHARED_GUIDANCE_HEADING.length);
   return text.slice(start, end);
 };
-for (const identifier of skillsModel.PREFERRED_HUMAN_LANGUAGE_IDENTIFIERS) {
-  const section = languageSectionOf(probeSkillText);
-  const withoutIdentifier = probeSkillText.replace(section, section.split(identifier).join("the setting"));
+
+// Every bundled skill carries the one-sentence section naming check-workflow-state, and none keeps
+// a retired per-skill language or authoring section.
+const sentenceCount = (prose: string): number =>
+  (prose.replace(/`[^`]*`/g, "CODE").replace(/\b(e\.g|i\.e|etc|vs|cf)\./g, "$1").match(/[.!?](\s|$)/g) ?? []).length;
+const guidanceGaps = strictSkillNames.filter((skillName) => {
+  const text = readFileSync(path.join(ROOT, "skills", skillName, "SKILL.md"), "utf8");
+  const section = guidanceSectionOf(text).replace(/\s+/g, " ");
+  return !text.includes(SHARED_GUIDANCE_HEADING)
+    || text.split(SHARED_GUIDANCE_HEADING).length !== 2
+    || sentenceCount(section.slice(SHARED_GUIDANCE_HEADING.length)) !== 1
+    || !section.includes("strict-spec-cli check-workflow-state")
+    || text.includes("## Preferred Human Language")
+    || text.includes("## CLI-Only YAML Authoring Protocol");
+});
+context.assert(
+  guidanceGaps.length === 0,
+  "[req:cli-foundation#all-skills-preferred-human-language-guidance] every bundled skill carries exactly one single-sentence Shared Guidance section naming check-workflow-state and no retired section",
+  guidanceGaps.join(", "),
+);
+
+for (const identifier of skillsModel.SHARED_GUIDANCE_IDENTIFIERS) {
+  const section = guidanceSectionOf(probeSkillText);
+  const withoutIdentifier = probeSkillText.replace(section, section.replace(flexibleWhitespace(identifier), "the workflow check"));
   context.assert(
     withoutIdentifier !== probeSkillText,
-    `the probe skill's language sentence names ${identifier}, so removing it is a real change`,
+    `the probe skill's shared-guidance sentence names ${identifier}, so removing it is a real change`,
   );
   const probed = validateSkillsOverPackage(PROBE_SKILL, withoutIdentifier);
   context.assert(
     probed.status !== 0
-      && probed.diagnostics.some((diagnostic) => diagnostic.code === "skill.preferred_human_language.element.missing"),
-    `removing ${identifier} makes validate-skills report the missing preferred-human-language identifier`,
+      && probed.diagnostics.some((diagnostic) => diagnostic.code === "skill.shared_guidance.element.missing"
+        && (diagnostic as { path?: string }).path === `skills/${PROBE_SKILL}/SKILL.md`),
+    `[req:cli-foundation#all-skills-preferred-human-language-guidance] removing ${identifier} makes validate-skills report the missing shared-guidance identifier`,
     `status ${probed.status}; ${describeDiagnostics(probed.diagnostics)}`,
   );
 }
 
-// The sentence around the identifiers is free: rewording it passes.
-const rewordedLanguage = probeSkillText.replace(
-  languageSectionOf(probeSkillText),
-  `${skillsModel.PREFERRED_HUMAN_LANGUAGE_HEADING}\n\nAnswer people in the language set by \`preferred_human_language\` in \`.strict-spec-driven/config.yaml\`.\n`,
+// The sentence around the identifier is free: rewording it passes.
+const rewordedGuidance = probeSkillText.replace(
+  guidanceSectionOf(probeSkillText),
+  `${SHARED_GUIDANCE_HEADING}\n\nStart with \`strict-spec-cli check-workflow-state\`, which names the language to write in, and run \`strict-spec-cli yaml-authoring-protocol <artifact-kind>\` before writing \`change-planning-state\`.\n`,
 );
-const rewordedLanguageProbe = validateSkillsOverPackage(PROBE_SKILL, rewordedLanguage);
+const rewordedGuidanceProbe = validateSkillsOverPackage(PROBE_SKILL, rewordedGuidance);
 context.assert(
-  rewordedLanguage !== probeSkillText
-    && rewordedLanguageProbe.status === 0 && rewordedLanguageProbe.diagnostics.length === 0,
-  "a reworded one-sentence preferred-human-language section naming both identifiers validates cleanly",
-  `status ${rewordedLanguageProbe.status}; ${describeDiagnostics(rewordedLanguageProbe.diagnostics)}`,
+  rewordedGuidance !== probeSkillText
+    && rewordedGuidanceProbe.status === 0 && rewordedGuidanceProbe.diagnostics.length === 0,
+  "a reworded one-sentence shared-guidance section naming check-workflow-state validates cleanly",
+  `status ${rewordedGuidanceProbe.status}; ${describeDiagnostics(rewordedGuidanceProbe.diagnostics)}`,
 );
 
 // Deleting the whole section must fail too, so the collapsed sentence cannot be dropped entirely.
-const languageStart = probeSkillText.indexOf(skillsModel.PREFERRED_HUMAN_LANGUAGE_HEADING);
-const languageEnd = probeSkillText.indexOf("\n## ", languageStart + skillsModel.PREFERRED_HUMAN_LANGUAGE_HEADING.length);
-const withoutLanguageSection = probeSkillText.slice(0, languageStart) + probeSkillText.slice(languageEnd + 1);
-const languageSectionRemoved = validateSkillsOverPackage(PROBE_SKILL, withoutLanguageSection);
+const guidanceStart = probeSkillText.indexOf(SHARED_GUIDANCE_HEADING);
+const guidanceEnd = probeSkillText.indexOf("\n## ", guidanceStart + SHARED_GUIDANCE_HEADING.length);
+const withoutGuidanceSection = probeSkillText.slice(0, guidanceStart) + probeSkillText.slice(guidanceEnd + 1);
+const guidanceSectionRemoved = validateSkillsOverPackage(PROBE_SKILL, withoutGuidanceSection);
 context.assert(
-  languageSectionRemoved.diagnostics.some((diagnostic) => diagnostic.code === "skill.preferred_human_language.section.missing"),
-  "deleting the preferred-human-language section makes validate-skills report the missing section",
-  describeDiagnostics(languageSectionRemoved.diagnostics),
+  guidanceSectionRemoved.diagnostics.some((diagnostic) => diagnostic.code === "skill.shared_guidance.section.missing"),
+  "deleting the shared-guidance section makes validate-skills report the missing section",
+  describeDiagnostics(guidanceSectionRemoved.diagnostics),
 );
 
-// Restating the guidance as a paragraph must fail, or the collapse is a one-time edit rather than
-// an enforced shape and the nine-line copy can grow straight back.
-const paragraphRestated = probeSkillText.replace(
-  `${skillsModel.PREFERRED_HUMAN_LANGUAGE_HEADING}\n`,
-  `${skillsModel.PREFERRED_HUMAN_LANGUAGE_HEADING}\n\nThis field is a human-language preference.\n`,
-);
-const paragraphProbe = validateSkillsOverPackage(PROBE_SKILL, paragraphRestated);
-context.assert(
-  paragraphProbe.diagnostics.some((diagnostic) => diagnostic.code === "skill.preferred_human_language.not_single_sentence"),
-  "expanding the preferred-human-language guidance past one sentence makes validate-skills report it",
-  describeDiagnostics(paragraphProbe.diagnostics),
-);
+// Restoring a retired per-skill section must fail, or the boilerplate can grow straight back.
+for (const retired of ["## Preferred Human Language", "## CLI-Only YAML Authoring Protocol"]) {
+  const restored = probeSkillText.replace("## Steps", `${retired}\n\nWrite in the configured language.\n\n## Steps`);
+  const restoredProbe = validateSkillsOverPackage(PROBE_SKILL, restored);
+  context.assert(
+    restored !== probeSkillText
+      && restoredProbe.status !== 0
+      && restoredProbe.diagnostics.some((diagnostic) => diagnostic.code === "skill.shared_guidance.retired_section"
+        && (diagnostic as { path?: string }).path === `skills/${PROBE_SKILL}/SKILL.md`),
+    `[req:cli-foundation#all-skills-preferred-human-language-guidance] restoring the retired ${retired.slice(3)} section makes validate-skills report it`,
+    describeDiagnostics(restoredProbe.diagnostics),
+  );
+}
 
-// An ordinary abbreviation inside that one sentence is not a second sentence. Before the mask, a
-// rider worded with `e.g.` would have been reported as two sentences, with a message naming the
-// paragraph shape rather than the punctuation that actually tripped it.
+// An ordinary abbreviation inside that one sentence is not a second sentence, and a genuine second
+// sentence in the same position, with the same terminator, is still reported.
+const guidanceSentenceEnd = flexibleWhitespace("for that kind and follow it.");
 const abbreviatedGuidance = probeSkillText.replace(
-  flexibleWhitespace("the active user message asks otherwise."),
-  "the active user message asks otherwise, e.g. by naming another language.",
+  guidanceSentenceEnd,
+  "for that kind and follow it, e.g. when recording a task.",
 );
 context.assert(
   abbreviatedGuidance !== probeSkillText,
-  "the abbreviation probe found the preferred-human-language sentence to extend",
+  "the abbreviation probe found the shared-guidance sentence to extend",
 );
 const abbreviatedProbe = validateSkillsOverPackage(PROBE_SKILL, abbreviatedGuidance);
 context.assert(
   abbreviatedProbe.status === 0 && abbreviatedProbe.diagnostics.length === 0,
-  "an abbreviation inside the preferred-human-language sentence is not counted as a sentence end",
+  "[req:cli-foundation#all-skills-preferred-human-language-guidance] an abbreviation inside the shared-guidance sentence is not counted as a sentence end",
   `status ${abbreviatedProbe.status}; ${describeDiagnostics(abbreviatedProbe.diagnostics)}`,
 );
-// The mask must not have disabled the count: a genuine second sentence in the same position, with
-// the same terminator, must still be reported.
 const secondSentenceGuidance = probeSkillText.replace(
-  flexibleWhitespace("the active user message asks otherwise."),
-  "the active user message asks otherwise. Restate that rule in your own words first.",
-);
-context.assert(
-  secondSentenceGuidance !== probeSkillText,
-  "the second-sentence probe found the preferred-human-language sentence to extend",
+  guidanceSentenceEnd,
+  "for that kind and follow it. Restate that rule in your own words first.",
 );
 const secondSentenceProbe = validateSkillsOverPackage(PROBE_SKILL, secondSentenceGuidance);
 context.assert(
-  secondSentenceProbe.diagnostics.some(
-    (diagnostic) => diagnostic.code === "skill.preferred_human_language.not_single_sentence",
-  ),
-  "a genuine second sentence is still reported after the abbreviation mask",
+  secondSentenceGuidance !== probeSkillText
+    && secondSentenceProbe.status !== 0
+    && secondSentenceProbe.diagnostics.some(
+      (diagnostic) => diagnostic.code === "skill.shared_guidance.not_single_sentence",
+    ),
+  "[req:cli-foundation#all-skills-preferred-human-language-guidance] a genuine second shared-guidance sentence is still reported after the abbreviation mask",
   describeDiagnostics(secondSentenceProbe.diagnostics),
 );
 

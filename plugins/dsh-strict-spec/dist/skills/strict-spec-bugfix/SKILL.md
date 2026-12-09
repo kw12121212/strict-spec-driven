@@ -29,20 +29,13 @@ verify: strict-spec-cli verify <change-name>
 archive: strict-spec-cli archive <change-name>
 ```
 
-## CLI-Only YAML Authoring Protocol
+## Shared Guidance
 
-This skill writes `change-planning-state`, `change-delta-state`, `spec-state`,
-`tech-state`, `lessons-state`. Before its first mutation, run
-`strict-spec-cli yaml-authoring-protocol <artifact-kind>` for each kind and
-follow it, including its rule to stop and report a missing command rather than
-work around it; validate the result with `strict-spec-cli verify <change-name>`,
-`strict-spec-cli lesson-status`.
-
-## Preferred Human Language
-
-Write user-facing and generated operator-facing text in the human language named
-by `preferred_human_language` in `.strict-spec-driven/config.yaml`, unless the
-active user message asks otherwise.
+Run `strict-spec-cli check-workflow-state` first for the preferred human
+language of user-facing text, and before this skill's first write of
+`change-planning-state`, `change-delta-state`, `spec-state`, `tech-state`, or
+`lessons-state`, run `strict-spec-cli yaml-authoring-protocol <artifact-kind>`
+for that kind and follow it.
 
 ## Delegated Procedures
 

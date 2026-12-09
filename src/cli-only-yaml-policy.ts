@@ -253,19 +253,41 @@ export function resetPolicyRegistryCache(): void {
   cachedRegistry = undefined;
 }
 
-/** The heading that delimits a skill's authoring-protocol section, shared by every check on it. */
-export const AUTHORING_PROTOCOL_HEADING = "## CLI-Only YAML Authoring Protocol";
+/**
+ * The heading of a skill's one shared-guidance section, which points at check-workflow-state for
+ * the preferred human language and the YAML authoring protocol and names the kinds the skill writes.
+ */
+export const SHARED_GUIDANCE_HEADING = "## Shared Guidance";
+
+/** Sections the shared-guidance section replaced; a skill carrying one is reported. */
+export const RETIRED_GUIDANCE_HEADINGS: readonly string[] = [
+  "## Preferred Human Language",
+  "## CLI-Only YAML Authoring Protocol",
+];
 
 /**
- * The protocol section names owning commands, so classifying from the whole file would be
- * circular: deleting the section could drop a skill's only command mention and reclassify it as
- * read-only. Membership is decided from the body with the section removed.
+ * The offsets at which `heading` opens a section: a line holding exactly that heading, so a deeper
+ * heading or a prose mention of the same words is not mistaken for it.
  */
-export function bodyWithoutProtocolSection(skillText: string): string {
-  const start = skillText.indexOf(AUTHORING_PROTOCOL_HEADING);
-  if (start === -1) return skillText;
-  const next = skillText.indexOf("\n## ", start + AUTHORING_PROTOCOL_HEADING.length);
-  return skillText.slice(0, start) + (next === -1 ? "" : skillText.slice(next + 1));
+export function headingOffsets(text: string, heading: string): number[] {
+  const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return [...text.matchAll(new RegExp(`^${escaped}[ \\t]*$`, "gm"))].map((match) => match.index ?? 0);
+}
+
+function withoutSection(text: string, heading: string): string {
+  const start = headingOffsets(text, heading)[0];
+  if (start === undefined) return text;
+  const next = text.indexOf("\n## ", start + heading.length);
+  return text.slice(0, start) + (next === -1 ? "" : text.slice(next + 1));
+}
+
+/**
+ * The guidance sections name commands and artifact kinds, so classifying from the whole file would
+ * be circular: deleting a section could drop a skill's only command mention and reclassify it as
+ * read-only. Membership is decided from the body with those sections removed.
+ */
+export function bodyWithoutGuidanceSections(skillText: string): string {
+  return [SHARED_GUIDANCE_HEADING, ...RETIRED_GUIDANCE_HEADINGS].reduce(withoutSection, skillText);
 }
 
 /**
@@ -276,7 +298,7 @@ export function bodyWithoutProtocolSection(skillText: string): string {
  * than writes — and that skill is no longer packaged.
  */
 export function isMutationCapableSkill(skillText: string): boolean {
-  const body = bodyWithoutProtocolSection(skillText);
+  const body = bodyWithoutGuidanceSections(skillText);
   const { mutatingOwnerCommands } = loadPolicyRegistry();
   return [...mutatingOwnerCommands].some((command) =>
     new RegExp(`strict-spec-cli\\s+${command}(?![a-z0-9-])`).test(body),

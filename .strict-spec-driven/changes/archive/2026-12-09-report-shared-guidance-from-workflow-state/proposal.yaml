@@ -1,0 +1,28 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: report-shared-guidance-from-workflow-state
+  status: proposed
+summary:
+  what:
+    - Make check-workflow-state, which every skill runs first, also report the preferred human language read from the preferred_human_language field of .strict-spec-driven/config.yaml and a pointer to the yaml-authoring-protocol command with its stop-rather-than-edit rule, keeping its existing first line and exit behavior.
+    - Replace each SKILL.md's Preferred Human Language and CLI-Only YAML Authoring Protocol sections with one Shared Guidance section holding one sentence that names check-workflow-state for the language and, for a skill that writes repository-owned YAML, the artifact kinds it writes and the strict-spec-cli yaml-authoring-protocol <artifact-kind> command to run before the first write; restate the two main-spec requirements that pin the old sections, update the static-surface technical rule's enforcement detail, and update validate-skills to check the new section.
+  why:
+    - All 20 skills repeat the same two boilerplate sections (about 10 lines each, roughly 200 lines in total), which every agent reads on every skill load while the first command it runs could state the same facts from the live config and protocol.
+scope:
+  in:
+    - check-workflow-state output lines for the preferred human language and the authoring-protocol pointer, with tests.
+    - One Shared Guidance section per bundled skill, the validate-skills checks for it, and the policy and guidance test fixtures that carry the old sections.
+    - Delta specs restating all-skills-preferred-human-language-guidance and cli-mutation-capable-skills-carry-authoring-protocol.
+  out:
+    - Removing other skill guidance, which prune-generic-skill-guidance owns.
+    - Changing check-workflow-state's exit codes, its missing-state message, or adding arguments to it.
+unchanged_behavior:
+  - 'check-workflow-state still prints ''strict workflow state exists: .strict-spec-driven/'' as its first line, exits 0 for valid state and 1 for missing or invalid state, and accepts no arguments.'
+  - validate-skills still classifies mutation-capable skills from the mutation inventory, still rejects direct-YAML-mutation guidance, and still reports a restated protocol step.
+  - The yaml-authoring-protocol command output and the language setting's meaning are unchanged.
+roadmap:
+  milestone: contract-and-evidence-gates
+  planned_change: report-shared-guidance-from-workflow-state

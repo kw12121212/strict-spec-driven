@@ -1,0 +1,33 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: report-shared-guidance-from-workflow-state
+approach:
+  - check-workflow-state keeps its first line and exit codes, and after a valid config also prints the preferred human language with its source field, and a pointer naming strict-spec-cli yaml-authoring-protocol <artifact-kind> with the rule to stop and report a missing command rather than edit YAML directly. When preferred_human_language is unset it reports English, the scaffold default, and says the field is unset.
+  - bodyWithoutProtocolSection and the mutation-capable classification strip the Shared Guidance section instead of the old protocol section, so classification still comes from the skill body and the inventory.
+  - 'Every SKILL.md replaces its two boilerplate sections with one ''## Shared Guidance'' section holding one sentence: it names strict-spec-cli check-workflow-state as the source of the preferred human language, and a mutation-capable skill also names, in backticks, the artifact kinds it writes and the strict-spec-cli yaml-authoring-protocol <artifact-kind> command to run before the first write. validate-skills checks that section by whole-line heading match: present exactly once in every skill, one sentence, naming check-workflow-state, retired headings reported, and for a mutation-capable skill naming the pointer command and at least one inventoried artifact kind with no restated step.'
+  - 'Measured on 2026-12-09: the 20 bundled SKILL.md files total 2308 lines before and 2184 after (124 fewer, 5.4%), each skill''s two boilerplate sections (13 lines with headings) becoming one 4-7 line Shared Guidance section; check-workflow-state output grows from 1 line to 3 lines (763 bytes).'
+decisions:
+  one-shared-guidance-section:
+    decision: Merge the two sections into one Shared Guidance section of one sentence rather than keeping two one-line sections.
+    rationale: One section with one sentence-bound check keeps the guidance from regrowing and gives the classification one section to strip; two headings for one sentence each would keep most of the per-skill boilerplate.
+  artifact-kinds-stay-in-skills:
+    decision: Keep naming the written artifact kinds in each mutation-capable skill; drop the per-skill validation command.
+    rationale: Which kinds a skill writes is per-skill knowledge check-workflow-state cannot know, while the bound protocol output already reports each kind's validation command.
+  language-default-when-unset:
+    decision: Report English, marked as the default, when preferred_human_language is absent.
+    rationale: The field is optional and the scaffold defaults it to English, so a config without it still has a defined language.
+  no-scene-technical-change:
+    decision: Record no delta scene.
+    rationale: The change alters skill guidance packaging, its validator, and diagnostic output of a workflow command, with no actor flow of its own, so no scene applies.
+  pointer-stays-in-skill-body:
+    decision: Keep the strict-spec-cli yaml-authoring-protocol <artifact-kind> pointer in each mutation-capable skill's Shared Guidance sentence; check-workflow-state adds a reminder line rendered from the protocol module.
+    rationale: The static-surface rule binds skills to name the pointer, and the dsh host rewrites only skill bodies to its bundled CLI invocation, so a pointer living only in runtime output would be unrunnable without a global install.
+alternatives:
+  - option: Keep the sections and only shorten them.
+    reason: The repetition, not the length, is the cost; 20 copies of a shortened section still drift and are still read on every skill load.
+  - option: Add a --json mode to check-workflow-state carrying the guidance.
+    reason: No caller parses it today; plain lines are read directly by the agent, and a JSON mode can come later without breaking them.
+risks:
+  - An agent that skips check-workflow-state loses the language and protocol guidance; every skill's first step already runs it and the Shared Guidance sentence names it.

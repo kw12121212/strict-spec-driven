@@ -105,20 +105,23 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
   "check-workflow-state": {
     name: "check-workflow-state",
     group: "workflow",
-    summary: "Report whether .strict-spec-driven/ exists and its config.yaml validates.",
-    mcpDescription: "Check whether strict workflow state exists.",
+    summary: "Report whether .strict-spec-driven/ exists and its config.yaml validates, and the guidance every strict skill shares.",
+    mcpDescription: "Check whether strict workflow state exists, and report the preferred human language and the YAML authoring protocol pointer.",
     usage: "Usage: strict-spec-cli check-workflow-state\n",
     arguments: [],
     flags: [],
     output: {
       format: "text",
-      description: "A confirmation line on stdout, or a missing-state error plus remediation hint on stderr.",
+      description: "A confirmation line on stdout followed by the preferred human language (from preferred_human_language in config.yaml, English when unset) and a pointer to yaml-authoring-protocol with its stop-rather-than-edit rule; or a missing-state error plus remediation hint on stderr.",
     },
     exitCodes: [
       { code: 0, meaning: "Workflow state exists and its config validates." },
       { code: 1, meaning: "Workflow state is missing or config.yaml is invalid." },
     ],
-    notes: ["Run this before any other workflow command; run /strict-spec-init when it reports missing state."],
+    notes: [
+      "Run this before any other workflow command; run /strict-spec-init when it reports missing state.",
+      "Skills do not restate the language or authoring-protocol guidance; they point here, so its lines are the guidance to follow.",
+    ],
   },
 
   "evidence-run": {

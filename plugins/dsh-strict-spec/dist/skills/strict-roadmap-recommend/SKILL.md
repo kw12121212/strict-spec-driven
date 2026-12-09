@@ -31,19 +31,12 @@ Each owner's guidance is authoritative; follow it at the step that needs it.
 - task-list-authoring: owned by `strict-spec-propose`
 - delta-artifact-authoring: owned by `strict-spec-propose`
 
-## CLI-Only YAML Authoring Protocol
+## Shared Guidance
 
-This skill writes `change-planning-state`, `change-delta-state`. Before its
-first mutation, run `strict-spec-cli yaml-authoring-protocol <artifact-kind>`
-for each kind and follow it, including its rule to stop and report a missing
-command rather than work around it; validate the result with
-`strict-spec-cli verify <change-name>`.
-
-## Preferred Human Language
-
-Write user-facing and generated operator-facing text in the human language named
-by `preferred_human_language` in `.strict-spec-driven/config.yaml`, unless the
-active user message asks otherwise.
+Run `strict-spec-cli check-workflow-state` first for the preferred human
+language of user-facing text, and before this skill's first write of
+`change-planning-state` or `change-delta-state`, run `strict-spec-cli
+yaml-authoring-protocol <artifact-kind>` for that kind and follow it.
 
 ## Steps
 
@@ -74,7 +67,8 @@ run `init` from this skill.
    instead of asking again, extracting only what concerns this planned change.
    Where they are thin and focused search leaves scope, spec delta,
    implementation files, tests, dependencies, or technical standards unknown,
-   the delegated change-intake-gate records a `questions.yaml.open` entry.
+   the delegated change-intake-gate records a `questions.yaml.open` entry,
+   worded in the `preferred_human_language` that check-workflow-state reports.
 
 4. **Populate the change** — proposal, design, and questions, then delta
    artifacts and, for work spanning sessions, an optional task list through the

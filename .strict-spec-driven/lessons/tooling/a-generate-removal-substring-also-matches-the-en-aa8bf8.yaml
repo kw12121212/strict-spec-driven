@@ -1,0 +1,19 @@
+schema: strict-spec-driven/lesson/v1
+schema_version: 1
+artifact_type: lesson
+schema_file: templates/strict-spec-driven/schemas/lesson.yaml
+lesson:
+  id: a-generate-removal-substring-also-matches-the-en-aa8bf8
+  title: A generate removal substring also matches the entry appended in the same invocation
+category: tooling
+status: active
+created_at: '2026-12-09T03:20:08.037Z'
+updated_at: '2026-12-09T03:20:08.037Z'
+context: Replacing a design approach or proposal what entry in one generate call during reduce-cli-authoring-overhead and report-shared-guidance-from-workflow-state.
+observation: 'generate <change> design --remove-approach <substring> --approach <new text> refused with ''matched 2 entries'' whenever the new text contained the removal substring: the append is applied before the removal, so the substring matched both the old entry and the one being added. The same happened for proposal --remove-what with --what.'
+takeaway: When replacing an entry in one invocation, pick a removal substring that occurs only in the old entry (for example a number or phrase the rewrite changes), or remove in one call and append in the next.
+applies_when: Rewording an existing approach, what, why, scope, risk, or other substring-addressed list entry through generate or roadmap-generate.
+occurrences:
+  - origin: change report-shared-guidance-from-workflow-state
+    date: '2026-12-09'
+    evidence: Three refusals across two changes on 2026-12-09, each fixed by choosing a substring unique to the old entry.

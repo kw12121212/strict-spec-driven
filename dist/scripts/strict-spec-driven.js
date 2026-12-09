@@ -23762,21 +23762,24 @@ var COMMAND_METADATA_ENTRIES = {
   "check-workflow-state": {
     name: "check-workflow-state",
     group: "workflow",
-    summary: "Report whether .strict-spec-driven/ exists and its config.yaml validates.",
-    mcpDescription: "Check whether strict workflow state exists.",
+    summary: "Report whether .strict-spec-driven/ exists and its config.yaml validates, and the guidance every strict skill shares.",
+    mcpDescription: "Check whether strict workflow state exists, and report the preferred human language and the YAML authoring protocol pointer.",
     usage: `Usage: strict-spec-cli check-workflow-state
 `,
     arguments: [],
     flags: [],
     output: {
       format: "text",
-      description: "A confirmation line on stdout, or a missing-state error plus remediation hint on stderr."
+      description: "A confirmation line on stdout followed by the preferred human language (from preferred_human_language in config.yaml, English when unset) and a pointer to yaml-authoring-protocol with its stop-rather-than-edit rule; or a missing-state error plus remediation hint on stderr."
     },
     exitCodes: [
       { code: 0, meaning: "Workflow state exists and its config validates." },
       { code: 1, meaning: "Workflow state is missing or config.yaml is invalid." }
     ],
-    notes: ["Run this before any other workflow command; run /strict-spec-init when it reports missing state."]
+    notes: [
+      "Run this before any other workflow command; run /strict-spec-init when it reports missing state.",
+      "Skills do not restate the language or authoring-protocol guidance; they point here, so its lines are the guidance to follow."
+    ]
   },
   "evidence-run": {
     name: "evidence-run",
@@ -34934,12 +34937,210 @@ function runCancel(argv) {
 }
 
 // src/cli/cmd-workflow.ts
-import { existsSync as existsSync28, statSync as statSync15 } from "node:fs";
-import path29 from "node:path";
+import { existsSync as existsSync29, statSync as statSync15 } from "node:fs";
+import path30 from "node:path";
 
-// src/workflow-config-author.ts
+// src/shared-guidance.ts
 import { existsSync as existsSync26 } from "node:fs";
 import path27 from "node:path";
+
+// src/yaml-authoring-protocol.ts
+var YAML_AUTHORING_PROTOCOL_STEPS = [
+  {
+    order: 1,
+    id: "read-command-help",
+    title: "Read the owning command's machine-readable help",
+    intent: "Learn the command that owns the operation and its documented named arguments, output keys, and exit codes before shaping any input. Where the command scopes its help to one artifact or selector (generate <change-name> <artifact>, roadmap-generate <milestone|planned-change>), read that slice. Help is the contract; a remembered flag is not.",
+    commands: ["<owning-command> --help --json"],
+    necessity: "required"
+  },
+  {
+    order: 2,
+    id: "resolve-schema",
+    title: "Resolve the target artifact's schema",
+    intent: "Confirm the artifact's required fields, enums, and relationships from its registered schema rather than inferring them from a similar artifact.",
+    commands: ["schema-list", "schema-show <schema-key>"],
+    necessity: "on-demand",
+    onDemandWhen: "the owning command's help, scoped to the target artifact where the command supports it, leaves a field, enum, or nesting question unanswered"
+  },
+  {
+    order: 3,
+    id: "inspect-example",
+    title: "Inspect the registered minimal example",
+    intent: "See one known-valid document of this artifact type, which resolves shape questions the schema states abstractly. The example is read-only reference; it is never copied into place as a starting file.",
+    commands: ["sample-list", "sample-show <example-key>"],
+    necessity: "on-demand",
+    onDemandWhen: "the owning command's help, scoped to the target artifact where the command supports it, leaves a field, enum, or nesting question unanswered"
+  },
+  {
+    order: 4,
+    id: "translate-to-named-arguments",
+    title: "Translate confirmed facts into documented named arguments",
+    intent: "Express the intended change as the command's own semantic arguments. Every value must trace to something confirmed in the request, the schema, or repository evidence — an unconfirmed field is an open question, not a default.",
+    commands: [],
+    necessity: "required"
+  },
+  {
+    order: 5,
+    id: "execute-owning-command",
+    title: "Execute the owning command with those arguments",
+    intent: "Perform the mutation through the command that owns it. Raw YAML payloads, heredocs, temporary artifact files, arbitrary output paths, and direct file edits are not part of this protocol.",
+    commands: ["<owning-command> --<named-args>"],
+    necessity: "required"
+  },
+  {
+    order: 6,
+    id: "inspect-structured-result",
+    title: "Inspect the structured result and changed paths",
+    intent: "Read the returned result rather than assuming success. A result reporting incompleteness is a successful write with more work to do, not a failure to retry; diagnostics name what is missing.",
+    commands: [],
+    necessity: "required"
+  },
+  {
+    order: 7,
+    id: "validate-artifact",
+    title: "Run the artifact's validation command",
+    intent: "Confirm the artifact and the state it participates in are valid after the write, which catches cross-file consequences a single mutation's own result cannot report.",
+    commands: ["<validation-command>"],
+    necessity: "required"
+  }
+];
+var YAML_AUTHORING_PROTOCOL_BOUNDARY = {
+  id: "no-direct-edit-fallback",
+  title: "Stop rather than edit YAML directly",
+  statement: "When a required command, argument, or artifact kind is unavailable, stop and report the missing capability. Editing the YAML directly, writing a raw payload, or scripting around the CLI is never an available fallback, and an unavailable command is a reason to stop rather than a reason to improvise.",
+  reportContains: [
+    "the operation that could not be completed",
+    "the artifact kind and target artifact it would have written",
+    "the command or argument that is missing",
+    "the discovery commands already consulted"
+  ]
+};
+function getYamlAuthoringProtocol() {
+  return {
+    steps: YAML_AUTHORING_PROTOCOL_STEPS,
+    boundary: YAML_AUTHORING_PROTOCOL_BOUNDARY
+  };
+}
+function unique(values) {
+  return [...new Set(values)];
+}
+function assetStep(step, listCommand, showCommandPrefix, artifactTypes, keyOf, cachedPathOf, assetLabel) {
+  const withKey = artifactTypes.filter((entry) => keyOf(entry) !== undefined);
+  const showCommands = unique(withKey.flatMap((entry) => entry.inspectWith.filter((command) => command.startsWith(showCommandPrefix))));
+  if (withKey.length === 0 || showCommands.length === 0) {
+    return {
+      ...step,
+      commands: [listCommand],
+      unavailable: `no registered ${assetLabel} covers this artifact kind`
+    };
+  }
+  const uncached = withKey.filter((entry) => cachedPathOf(entry) === undefined);
+  return {
+    ...step,
+    commands: showCommands,
+    ...uncached.length === 0 ? {} : {
+      unavailable: `the shared schema cache does not hold the ${assetLabel} for ${uncached.map((entry) => entry.artifactType).join(", ")}; use the bundled key`
+    }
+  };
+}
+function scopedHelpCommand(command, family) {
+  if (command === "generate") {
+    const familyTypes = new Set(family.artifactTypes.map((entry) => entry.artifactType));
+    const artifacts = GENERATABLE_ARTIFACTS.filter((artifact) => familyTypes.has(GENERATABLE_ARTIFACT_TYPES[artifact]));
+    if (artifacts.length > 0)
+      return `generate <change-name> <${artifacts.join("|")}> --help --json`;
+  }
+  if (command === "roadmap-generate")
+    return "roadmap-generate <milestone|planned-change> --help --json";
+  return `${command} --help --json`;
+}
+function bindYamlAuthoringProtocol(family) {
+  const mutatingCommands = family.cliOwners;
+  const artifactTypes = family.artifactTypes.map((entry) => ({
+    artifactType: entry.artifactType,
+    ...entry.schemaId !== undefined ? { schemaId: entry.schemaId } : {},
+    ...entry.schemaKey !== undefined ? { schemaKey: entry.schemaKey } : {},
+    ...entry.schemaFilePath !== undefined ? { schemaFilePath: entry.schemaFilePath } : {},
+    ...entry.exampleKey !== undefined ? { exampleKey: entry.exampleKey } : {},
+    ...entry.exampleFilePath !== undefined ? { exampleFilePath: entry.exampleFilePath } : {},
+    inspectWith: entry.inspectWith
+  }));
+  const steps = YAML_AUTHORING_PROTOCOL_STEPS.map((step) => {
+    switch (step.id) {
+      case "read-command-help":
+      case "execute-owning-command":
+        return mutatingCommands.length === 0 ? {
+          ...step,
+          commands: [],
+          unavailable: "the inventory records no CLI owner for this artifact kind"
+        } : {
+          ...step,
+          commands: mutatingCommands.map((command) => step.id === "read-command-help" ? scopedHelpCommand(command, family) : `${command} --<named-args>`)
+        };
+      case "resolve-schema":
+        return assetStep(step, "schema-list", "schema-show ", artifactTypes, (entry) => entry.schemaKey, (entry) => entry.schemaFilePath, "schema");
+      case "inspect-example":
+        return assetStep(step, "sample-list", "sample-show ", artifactTypes, (entry) => entry.exampleKey, (entry) => entry.exampleFilePath, "example");
+      case "validate-artifact":
+        return family.validationCommand === undefined ? {
+          ...step,
+          commands: [],
+          unavailable: "the inventory records no validation command for this artifact kind"
+        } : { ...step, commands: [family.validationCommand] };
+      default:
+        return { ...step };
+    }
+  });
+  return {
+    artifactKind: family.kind,
+    ownership: family.ownership,
+    artifactTypes,
+    pathPatterns: family.pathPatterns,
+    ...family.schemaKey !== undefined ? { schemaKey: family.schemaKey } : {},
+    ...family.schemaFilePath !== undefined ? { schemaFilePath: family.schemaFilePath } : {},
+    ...family.exampleKey !== undefined ? { exampleKey: family.exampleKey } : {},
+    ...family.exampleFilePath !== undefined ? { exampleFilePath: family.exampleFilePath } : {},
+    ...family.validationCommand !== undefined ? { validationCommand: family.validationCommand } : {},
+    operations: YAML_SURFACE_OPERATIONS.map((operation) => ({
+      operation,
+      state: family.operations[operation].state,
+      cliOwned: family.operations[operation].cliOwned,
+      commands: family.operations[operation].commands
+    })),
+    steps,
+    boundary: YAML_AUTHORING_PROTOCOL_BOUNDARY
+  };
+}
+
+// src/shared-guidance.ts
+var DEFAULT_PREFERRED_HUMAN_LANGUAGE = "English";
+var CONFIG_PATH3 = ".strict-spec-driven/config.yaml";
+function readPreferredHumanLanguage(workflowStatePath) {
+  const configPath = path27.join(workflowStatePath, "config.yaml");
+  if (!existsSync26(configPath))
+    return { source: "no-config", language: DEFAULT_PREFERRED_HUMAN_LANGUAGE };
+  const config = parseYamlFile(configPath);
+  const value = config?.preferred_human_language;
+  const language = typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+  return language.length > 0 ? { source: "config", language } : { source: "unset", language: DEFAULT_PREFERRED_HUMAN_LANGUAGE };
+}
+function sharedGuidanceLines(workflowStatePath) {
+  const preferred = readPreferredHumanLanguage(workflowStatePath);
+  const source = {
+    config: `preferred_human_language in ${CONFIG_PATH3}`,
+    unset: `the default; preferred_human_language is not set in ${CONFIG_PATH3}`,
+    "no-config": `the default; the project has no ${CONFIG_PATH3}`
+  }[preferred.source];
+  return [
+    `preferred human language: ${preferred.language} (${source}); write user-facing and generated operator-facing text in it unless the active user message asks otherwise`,
+    "yaml authoring: before the first mutation of a repository-owned YAML artifact, run yaml-authoring-protocol <artifact-kind>, " + "through the same CLI invocation as this command, for each kind written and follow it; " + YAML_AUTHORING_PROTOCOL_BOUNDARY.statement
+  ];
+}
+
+// src/workflow-config-author.ts
+import { existsSync as existsSync27 } from "node:fs";
+import path28 from "node:path";
 var CONFIG_SCHEMA_ID = "strict-spec-driven/config/v1";
 var CONFIG_ARTIFACT_PATH = ".strict-spec-driven/config.yaml";
 function asRecord7(value) {
@@ -35097,8 +35298,8 @@ function mutateRequirementCitations(candidate, input) {
 function authorWorkflowConfig(rootDir, input) {
   if (!hasIntent(input))
     throw new Error("config-edit requires named semantic fields or removals");
-  const absolutePath = path27.join(rootDir, CONFIG_ARTIFACT_PATH);
-  if (!existsSync26(absolutePath)) {
+  const absolutePath = path28.join(rootDir, CONFIG_ARTIFACT_PATH);
+  if (!existsSync27(absolutePath)) {
     throw new Error(`workflow config is missing: ${CONFIG_ARTIFACT_PATH}; run strict-spec-cli init first`);
   }
   const candidate = parseYamlFile(absolutePath);
@@ -35120,7 +35321,7 @@ function authorWorkflowConfig(rootDir, input) {
       artifactFamily: "workflow-config",
       artifactId: "config",
       schemaId: CONFIG_SCHEMA_ID,
-      familyRoot: path27.join(rootDir, ".strict-spec-driven"),
+      familyRoot: path28.join(rootDir, ".strict-spec-driven"),
       absolutePath,
       operation: "update",
       candidate,
@@ -35140,8 +35341,8 @@ function authorWorkflowConfig(rootDir, input) {
 }
 
 // src/workflow-state.ts
-import { existsSync as existsSync27, readdirSync as readdirSync11, readFileSync as readFileSync21 } from "fs";
-import path28 from "path";
+import { existsSync as existsSync28, readdirSync as readdirSync11, readFileSync as readFileSync21 } from "fs";
+import path29 from "path";
 
 // src/task-list.ts
 function flattenTasks(artifact) {
@@ -35166,19 +35367,19 @@ var EMPTY_SPEC_DECISION_IDS = new Set([
   "empty-spec-decision"
 ]);
 function changeDir(rootDir, changeName) {
-  return path28.join(rootDir, STRICT_WORKFLOW_DIR12, "changes", changeName);
+  return path29.join(rootDir, STRICT_WORKFLOW_DIR12, "changes", changeName);
 }
 function toRepoPath(rootDir, absolutePath) {
-  return path28.relative(rootDir, absolutePath).split(path28.sep).join("/");
+  return path29.relative(rootDir, absolutePath).split(path29.sep).join("/");
 }
 function listDeltaSpecFiles(rootDir, changeName) {
-  const specsDir = path28.join(changeDir(rootDir, changeName), "specs");
-  if (!existsSync27(specsDir))
+  const specsDir = path29.join(changeDir(rootDir, changeName), "specs");
+  if (!existsSync28(specsDir))
     return [];
   const files = [];
   function walk(currentPath) {
     for (const entry of readdirSync11(currentPath, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-      const fullPath = path28.join(currentPath, entry.name);
+      const fullPath = path29.join(currentPath, entry.name);
       if (entry.isDirectory()) {
         walk(fullPath);
         continue;
@@ -35198,8 +35399,8 @@ function hasExplicitEmptySpecDecision(rootDir, changeName) {
   return Object.keys(design.decisions).some((decisionId) => EMPTY_SPEC_DECISION_IDS.has(decisionId.toLowerCase()));
 }
 function readChangeArtifact(rootDir, changeName, artifactName) {
-  const artifactPath = path28.join(changeDir(rootDir, changeName), artifactName);
-  if (!existsSync27(artifactPath))
+  const artifactPath = path29.join(changeDir(rootDir, changeName), artifactName);
+  if (!existsSync28(artifactPath))
     return;
   try {
     return parseYamlDocument(readFileSync21(artifactPath, "utf8"), {
@@ -35210,8 +35411,8 @@ function readChangeArtifact(rootDir, changeName, artifactName) {
   }
 }
 function readOpenQuestionIds(rootDir, changeName) {
-  const questionsPath = path28.join(changeDir(rootDir, changeName), "questions.yaml");
-  if (!existsSync27(questionsPath))
+  const questionsPath = path29.join(changeDir(rootDir, changeName), "questions.yaml");
+  if (!existsSync28(questionsPath))
     return [];
   const artifact = parseYamlDocument(readFileSync21(questionsPath, "utf8"), {
     source: toRepoPath(rootDir, questionsPath)
@@ -35219,8 +35420,8 @@ function readOpenQuestionIds(rootDir, changeName) {
   return (artifact.open ?? []).map((question) => question.id).filter((id) => typeof id === "string" && id.length > 0).sort();
 }
 function readFirstPendingTask(rootDir, changeName) {
-  const tasksPath = path28.join(changeDir(rootDir, changeName), "tasks.yaml");
-  if (!existsSync27(tasksPath))
+  const tasksPath = path29.join(changeDir(rootDir, changeName), "tasks.yaml");
+  if (!existsSync28(tasksPath))
     return;
   const artifact = parseYamlDocument(readFileSync21(tasksPath, "utf8"), { source: toRepoPath(rootDir, tasksPath) });
   return flattenTasks(artifact).find((task) => task.status !== "complete");
@@ -35533,8 +35734,8 @@ function runConfigEdit(argv) {
   }
 }
 function checkWorkflowConfig(workflowStatePath) {
-  const configPath = path29.join(workflowStatePath, "config.yaml");
-  if (!existsSync28(configPath)) {
+  const configPath = path30.join(workflowStatePath, "config.yaml");
+  if (!existsSync29(configPath)) {
     return 0;
   }
   let artifact;
@@ -35573,12 +35774,15 @@ function runCheckWorkflowState(argv) {
     writeUsage(getCommandUsage("check-workflow-state"));
     return 1;
   }
-  const workflowStatePath = path29.join(process.cwd(), STRICT_WORKFLOW_STATE_DIR);
-  if (existsSync28(workflowStatePath) && statSync15(workflowStatePath).isDirectory()) {
+  const workflowStatePath = path30.join(process.cwd(), STRICT_WORKFLOW_STATE_DIR);
+  if (existsSync29(workflowStatePath) && statSync15(workflowStatePath).isDirectory()) {
     if (checkWorkflowConfig(workflowStatePath) !== 0) {
       return 1;
     }
     writeOut(`strict workflow state exists: .strict-spec-driven/
+`);
+    for (const line of sharedGuidanceLines(workflowStatePath))
+      writeOut(`${line}
 `);
     return 0;
   }
@@ -35634,14 +35838,14 @@ function runNext(argv) {
 }
 
 // src/roadmap/archive.ts
-import { existsSync as existsSync29 } from "fs";
-import path30 from "path";
+import { existsSync as existsSync30 } from "fs";
+import path31 from "path";
 function archivePlannedChangePath(rootDir, plannedChange) {
   const relative = plannedChange.relativeRoadmapPath.startsWith("planned-changes/") ? plannedChange.relativeRoadmapPath.slice("planned-changes/".length) : plannedChange.relativeRoadmapPath;
-  return path30.join(rootDir, ROADMAP_ARCHIVE_PLANNED_CHANGES_DIR, relative);
+  return path31.join(rootDir, ROADMAP_ARCHIVE_PLANNED_CHANGES_DIR, relative);
 }
 function archiveMilestonePath(rootDir, milestone) {
-  return path30.join(rootDir, ROADMAP_ARCHIVE_MILESTONES_DIR, milestone.relativeMilestonePath);
+  return path31.join(rootDir, ROADMAP_ARCHIVE_MILESTONES_DIR, milestone.relativeMilestonePath);
 }
 function buildSkippedMilestone(status) {
   return {
@@ -35660,11 +35864,11 @@ function buildSkippedMilestone(status) {
 }
 function appendCollisionDiagnostics(targets, diagnostics, rootDir) {
   for (const target of targets) {
-    if (existsSync29(target.milestoneArchivePath)) {
+    if (existsSync30(target.milestoneArchivePath)) {
       diagnostics.push(makeDiagnostic("semantic", target.milestone.repoRelativePath, "$", "roadmap milestone archive destination already exists", "available archive destination", normalizeRepoRelativePath3(rootDir, target.milestoneArchivePath)));
     }
     for (const plannedChange of target.plannedChanges) {
-      if (!existsSync29(plannedChange.archivePath))
+      if (!existsSync30(plannedChange.archivePath))
         continue;
       diagnostics.push(makeDiagnostic("semantic", plannedChange.plannedChange.repoRelativePath, "$", "roadmap planned-change archive destination already exists", "available archive destination", normalizeRepoRelativePath3(rootDir, plannedChange.archivePath)));
     }
@@ -35775,7 +35979,7 @@ function archiveRoadmapMilestones(rootDir, milestoneId) {
       });
       archivedPlannedChanges.push({
         id: plannedChangeTarget.plannedChange.artifact.planned_change.id,
-        sourcePath: toPosix3(path30.join("roadmap", plannedChangeTarget.plannedChange.relativeRoadmapPath)),
+        sourcePath: toPosix3(path31.join("roadmap", plannedChangeTarget.plannedChange.relativeRoadmapPath)),
         archivePath: normalizeRepoRelativePath3(rootDir, plannedChangeTarget.archivePath).replace(/^\.strict-spec-driven\//, "")
       });
     }
@@ -35791,7 +35995,7 @@ function archiveRoadmapMilestones(rootDir, milestoneId) {
     const archivedMilestonePaths = new Set(targets.map((target) => target.milestone.absolutePath));
     const remainingMilestones = roadmap.milestones.filter((milestone) => !archivedMilestonePaths.has(milestone.absolutePath));
     mutations.push({
-      absolutePath: path30.join(rootDir, ROADMAP_INDEX_PATH),
+      absolutePath: path31.join(rootDir, ROADMAP_INDEX_PATH),
       artifactId: "roadmap-index",
       schemaId: ROADMAP_INDEX_SCHEMA_ID,
       role: "reference",
@@ -35824,8 +36028,8 @@ function archiveRoadmapMilestones(rootDir, milestoneId) {
 }
 
 // src/roadmap/author.ts
-import { existsSync as existsSync30 } from "fs";
-import path31 from "path";
+import { existsSync as existsSync31 } from "fs";
+import path32 from "path";
 var MILESTONE_ID_PATTERN2 = /^(\d{4}-)?([a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9])$/;
 function uniqueStrings2(values) {
   const seen = new Set;
@@ -36010,9 +36214,9 @@ function generateRoadmapMilestone(rootDir, input) {
     };
   }
   const existing = findExistingMilestone(roadmap.milestones, input.id);
-  const milestonePath = existing?.absolutePath ?? path31.join(rootDir, ROADMAP_MILESTONES_DIR, `${input.id}.yaml`);
+  const milestonePath = existing?.absolutePath ?? path32.join(rootDir, ROADMAP_MILESTONES_DIR, `${input.id}.yaml`);
   const artifactPath = normalizeRepoRelativePath3(rootDir, milestonePath);
-  if (!existing && existsSync30(milestonePath)) {
+  if (!existing && existsSync31(milestonePath)) {
     diagnostics.push(makeDiagnostic("semantic", artifactPath, "$.milestone", "milestone destination already exists for a different or invalid milestone", "unused milestone file path", artifactPath));
   }
   const nextArtifact = buildArtifact(input, existing, nextAppendedMilestoneOrder(roadmap.milestones), artifactPath, diagnostics);
@@ -36199,9 +36403,9 @@ function generateRoadmapPlannedChange(rootDir, input) {
       milestones: []
     };
   }
-  const plannedChangePath = existing?.absolutePath ?? path31.join(rootDir, plannedChangesDir, canonicalPlannedChangeFileName(input.milestone, input.id));
+  const plannedChangePath = existing?.absolutePath ?? path32.join(rootDir, plannedChangesDir, canonicalPlannedChangeFileName(input.milestone, input.id));
   const artifactPath = normalizeRepoRelativePath3(rootDir, plannedChangePath);
-  if (!existing && existsSync30(plannedChangePath)) {
+  if (!existing && existsSync31(plannedChangePath)) {
     diagnostics.push(makeDiagnostic("semantic", artifactPath, "$.planned_change", "planned change destination already exists for a different or invalid planned change", "unused planned change file path", artifactPath));
   }
   const nextArtifact = buildPlannedChangeArtifact(input, existing, artifactPath, diagnostics);
@@ -36349,8 +36553,8 @@ function deletePlannedChange(rootDir, input) {
 }
 
 // src/roadmap/move.ts
-import { existsSync as existsSync31 } from "fs";
-import path32 from "path";
+import { existsSync as existsSync32 } from "fs";
+import path33 from "path";
 function invalidMoveResult(warnings, diagnostics) {
   return {
     valid: false,
@@ -36362,7 +36566,7 @@ function invalidMoveResult(warnings, diagnostics) {
 }
 function archivedMilestoneExists(rootDir, milestoneId) {
   const diagnostics = [];
-  const archiveDir = path32.join(rootDir, ROADMAP_ARCHIVE_MILESTONES_DIR);
+  const archiveDir = path33.join(rootDir, ROADMAP_ARCHIVE_MILESTONES_DIR);
   for (const filePath of listYamlFiles2(archiveDir)) {
     const artifact = validateMilestoneArtifact(readYamlFile(filePath), filePath, diagnostics);
     if (artifact?.milestone.id === milestoneId)
@@ -36458,10 +36662,10 @@ function movePlannedChangeToMilestone(rootDir, input) {
       makeDiagnostic("semantic", plannedChange.repoRelativePath, "$.planned_change.milestone", "roadmap-move-planned-change refuses to move a completed planned change because it can flip the source milestone from complete back to proposed and make the target milestone report work it never contained; rerun with --allow-complete to move it deliberately", "planned change with unstarted or in-progress strict change state", "archived strict change state")
     ]);
   }
-  const destinationAbsolutePath = path32.join(path32.dirname(plannedChange.absolutePath), canonicalPlannedChangeFileName(input.targetMilestoneId, input.plannedChangeId));
+  const destinationAbsolutePath = path33.join(path33.dirname(plannedChange.absolutePath), canonicalPlannedChangeFileName(input.targetMilestoneId, input.plannedChangeId));
   const destinationPath = normalizeRepoRelativePath3(rootDir, destinationAbsolutePath);
   const renames = destinationAbsolutePath !== plannedChange.absolutePath;
-  if (renames && existsSync31(destinationAbsolutePath)) {
+  if (renames && existsSync32(destinationAbsolutePath)) {
     return invalidMoveResult(roadmap.warnings, [
       makeDiagnostic("semantic", destinationPath, "$.planned_change", "roadmap-move-planned-change destination filename is already occupied", "unused canonical planned change file path", destinationPath)
     ]);
@@ -36527,7 +36731,7 @@ function movePlannedChangeToMilestone(rootDir, input) {
 }
 
 // src/roadmap/pause.ts
-import path33 from "path";
+import path34 from "path";
 var DEFAULT_PAUSE_REASON = "operator applied a deliberate hold";
 var DEFAULT_RESUME_REASON = "operator cleared a deliberate hold";
 var PAUSED_NOT_SET = "milestone is not paused";
@@ -36604,7 +36808,7 @@ function pauseMilestone(rootDir, milestoneId, options = {}) {
   const status = buildMilestoneStatus(milestone, changeStates, archivedPlannedChangeIds, plannedChangeEntries);
   const milestoneIdResolved = status.id;
   const milestoneTitleResolved = status.title;
-  const milestonePathResolved = toPosix3(path33.join("roadmap", "milestones", milestone.relativeMilestonePath));
+  const milestonePathResolved = toPosix3(path34.join("roadmap", "milestones", milestone.relativeMilestonePath));
   const previousStatus = milestone.artifact.status;
   const pausedOn = buildPauseDate();
   const nextPaused = {
@@ -36688,7 +36892,7 @@ function resumeMilestone(rootDir, milestoneId, options = {}) {
   const status = buildMilestoneStatus(milestone, changeStates, archivedPlannedChangeIds, plannedChangeEntries);
   const milestoneIdResolved = status.id;
   const milestoneTitleResolved = status.title;
-  const milestonePathResolved = toPosix3(path33.join("roadmap", "milestones", milestone.relativeMilestonePath));
+  const milestonePathResolved = toPosix3(path34.join("roadmap", "milestones", milestone.relativeMilestonePath));
   const previousStatus = milestone.artifact.status;
   const previousPaused = milestone.artifact.paused ?? null;
   if (!previousPaused) {
@@ -36763,7 +36967,7 @@ function resumeMilestone(rootDir, milestoneId, options = {}) {
 }
 
 // src/roadmap/refinement.ts
-import path34 from "path";
+import path35 from "path";
 var DEFAULT_DEFER_REASON = "a precondition has not matured yet";
 var DEFAULT_REFINE_REASON = "operator declared the milestone refined";
 var NOT_AWAITING_REFINEMENT = "milestone is not awaiting refinement";
@@ -36838,7 +37042,7 @@ function deferMilestoneRefinement(rootDir, milestoneId, options = {}) {
   const status = buildMilestoneStatus(milestone, changeStates, archivedPlannedChangeIds, plannedChangeEntries);
   const milestoneIdResolved = status.id;
   const milestoneTitleResolved = status.title;
-  const milestonePathResolved = toPosix3(path34.join("roadmap", "milestones", milestone.relativeMilestonePath));
+  const milestonePathResolved = toPosix3(path35.join("roadmap", "milestones", milestone.relativeMilestonePath));
   if (status.derivedStatus === "complete") {
     return {
       ...emptyDeferResult(milestoneId),
@@ -36930,7 +37134,7 @@ function refineMilestone(rootDir, milestoneId, options = {}) {
   const status = buildMilestoneStatus(milestone, changeStates, archivedPlannedChangeIds, plannedChangeEntries);
   const milestoneIdResolved = status.id;
   const milestoneTitleResolved = status.title;
-  const milestonePathResolved = toPosix3(path34.join("roadmap", "milestones", milestone.relativeMilestonePath));
+  const milestonePathResolved = toPosix3(path35.join("roadmap", "milestones", milestone.relativeMilestonePath));
   const previousAwaitingRefinement = milestone.artifact.awaiting_refinement ?? null;
   if (!previousAwaitingRefinement) {
     return {
@@ -37004,8 +37208,8 @@ function refineMilestone(rootDir, milestoneId, options = {}) {
 }
 
 // src/roadmap/reopen.ts
-import { existsSync as existsSync32 } from "fs";
-import path35 from "path";
+import { existsSync as existsSync33 } from "fs";
+import path36 from "path";
 var DEFAULT_REOPEN_REASON = "gaps discovered after completion";
 var PLANNED_CHANGES_DIRNAME2 = "planned-changes";
 var FOLLOWUP_SCHEMA_FILE = "../../templates/strict-spec-driven/schemas/planned-change.yaml";
@@ -37024,14 +37228,14 @@ function findMilestoneById3(roadmap, milestoneId) {
   return roadmap.milestones.find((milestone) => milestone.artifact.milestone.id === milestoneId);
 }
 function seedFollowUpPlannedChange(roadmap, rootDir, milestone, frozenPlannedChanges, reason) {
-  const plannedChangesDir = path35.join(rootDir, ".strict-spec-driven", "roadmap", PLANNED_CHANGES_DIRNAME2);
+  const plannedChangesDir = path36.join(rootDir, ".strict-spec-driven", "roadmap", PLANNED_CHANGES_DIRNAME2);
   const milestoneId = milestone.artifact.milestone.id;
   const existingIds = new Set(roadmap.plannedChanges.map((plannedChange) => plannedChange.artifact.planned_change.id));
   const baseId = `${milestoneId}-followup`;
   let id = baseId;
   let suffix = 2;
   let fileName = canonicalPlannedChangeFileName(milestoneId, id);
-  while (existingIds.has(id) || existsSync32(path35.join(plannedChangesDir, fileName))) {
+  while (existingIds.has(id) || existsSync33(path36.join(plannedChangesDir, fileName))) {
     id = `${baseId}-${suffix}`;
     suffix += 1;
     fileName = canonicalPlannedChangeFileName(milestoneId, id);
@@ -37051,8 +37255,8 @@ function seedFollowUpPlannedChange(roadmap, rootDir, milestone, frozenPlannedCha
     details: `Scope and plan the follow-up work discovered when reopening milestone ${milestoneId}. Reason: ${reason}. Refine this placeholder into concrete planned-change detail.`,
     depends_on: latestArchived ? [latestArchived.id] : []
   };
-  const absolutePath = path35.join(plannedChangesDir, fileName);
-  return { id, path: toPosix3(path35.join("roadmap", PLANNED_CHANGES_DIRNAME2, fileName)), absolutePath, artifact };
+  const absolutePath = path36.join(plannedChangesDir, fileName);
+  return { id, path: toPosix3(path36.join("roadmap", PLANNED_CHANGES_DIRNAME2, fileName)), absolutePath, artifact };
 }
 function reopenMilestone(rootDir, milestoneId, options = {}) {
   const reason = (options.reason ?? "").trim() || DEFAULT_REOPEN_REASON;
@@ -37081,7 +37285,7 @@ function reopenMilestone(rootDir, milestoneId, options = {}) {
   const status = buildMilestoneStatus(milestone, changeStates, archivedPlannedChangeIds, plannedChangeEntries);
   const milestoneIdResolved = status.id;
   const milestoneTitleResolved = status.title;
-  const milestonePathResolved = toPosix3(path35.join("roadmap", "milestones", milestone.relativeMilestonePath));
+  const milestonePathResolved = toPosix3(path36.join("roadmap", "milestones", milestone.relativeMilestonePath));
   const previousStatus = milestone.artifact.status;
   const priorCanonical = normalizeMilestoneStatus(previousStatus);
   const diagnostics = [];
@@ -37166,11 +37370,11 @@ function emptyReopened(milestoneId) {
 }
 
 // src/roadmap/order.ts
-import { existsSync as existsSync33 } from "fs";
-import path36 from "path";
+import { existsSync as existsSync34 } from "fs";
+import path37 from "path";
 function archivedMilestoneExists2(rootDir, milestoneId) {
   const diagnostics = [];
-  const archiveDir = path36.join(rootDir, ROADMAP_ARCHIVE_MILESTONES_DIR);
+  const archiveDir = path37.join(rootDir, ROADMAP_ARCHIVE_MILESTONES_DIR);
   for (const filePath of listYamlFiles2(archiveDir)) {
     const artifact = validateMilestoneArtifact(readYamlFile(filePath), filePath, diagnostics);
     if (artifact?.milestone.id === milestoneId)
@@ -37298,7 +37502,7 @@ function renumberRoadmapMilestones(rootDir) {
   if (!status.valid)
     return invalidOrderResult(status.warnings, status.diagnostics);
   const roadmap = loadRoadmap(rootDir);
-  if (!existsSync33(path36.join(rootDir, ROADMAP_INDEX_PATH))) {
+  if (!existsSync34(path37.join(rootDir, ROADMAP_INDEX_PATH))) {
     return invalidOrderResult(roadmap.warnings, [
       makeDiagnostic("schema", ROADMAP_INDEX_PATH, "$", "roadmap index is missing", ROADMAP_INDEX_PATH, "missing")
     ]);
@@ -38023,21 +38227,21 @@ function runRoadmapRefine(argv) {
 }
 
 // src/sops.ts
-import { existsSync as existsSync35, readdirSync as readdirSync13, statSync as statSync17 } from "fs";
-import path38 from "path";
+import { existsSync as existsSync36, readdirSync as readdirSync13, statSync as statSync17 } from "fs";
+import path39 from "path";
 import { createHash as createHash3 } from "crypto";
 
 // src/sop-categories.ts
-import { existsSync as existsSync34, readFileSync as readFileSync22, readdirSync as readdirSync12, statSync as statSync16 } from "fs";
-import path37 from "path";
+import { existsSync as existsSync35, readFileSync as readFileSync22, readdirSync as readdirSync12, statSync as statSync16 } from "fs";
+import path38 from "path";
 import { fileURLToPath as fileURLToPath4 } from "url";
 var CATEGORY_TEMPLATE_PREFIX = "strict-spec-driven/sop-categories/";
 function getBundledCategoryDir() {
-  const thisDir = path37.dirname(fileURLToPath4(import.meta.url));
-  const distPath = path37.join(thisDir, "templates", "strict-spec-driven", "sop-categories");
-  if (existsSync34(distPath))
+  const thisDir = path38.dirname(fileURLToPath4(import.meta.url));
+  const distPath = path38.join(thisDir, "templates", "strict-spec-driven", "sop-categories");
+  if (existsSync35(distPath))
     return distPath;
-  return path37.join(thisDir, "..", "templates", "strict-spec-driven", "sop-categories");
+  return path38.join(thisDir, "..", "templates", "strict-spec-driven", "sop-categories");
 }
 function categoryDiagnostic(message, fieldPath = "$") {
   return { source: "schema", artifactPath: CATEGORY_TEMPLATE_PREFIX, fieldPath, message };
@@ -38050,7 +38254,7 @@ function listSopCategoryIds() {
     }
   }
   const dir = getBundledCategoryDir();
-  if (existsSync34(dir) && statSync16(dir).isDirectory()) {
+  if (existsSync35(dir) && statSync16(dir).isDirectory()) {
     for (const name of readdirSync12(dir)) {
       if (name.endsWith(".yaml")) {
         ids.add(name.slice(0, -".yaml".length));
@@ -38063,8 +38267,8 @@ function loadSopCategoryDefinition(categoryId) {
   const embedded = readEmbeddedTemplate(`${CATEGORY_TEMPLATE_PREFIX}${categoryId}.yaml`);
   let content = embedded;
   if (content === undefined) {
-    const diskPath = path37.join(getBundledCategoryDir(), `${categoryId}.yaml`);
-    if (!existsSync34(diskPath)) {
+    const diskPath = path38.join(getBundledCategoryDir(), `${categoryId}.yaml`);
+    if (!existsSync35(diskPath)) {
       return null;
     }
     content = readFileSync22(diskPath, "utf8");
@@ -38116,16 +38320,16 @@ var SECTION_FIELDS = {
   references: "references"
 };
 function sopsDir(rootDir) {
-  return path38.join(rootDir, SOPS_DIR);
+  return path39.join(rootDir, SOPS_DIR);
 }
 function sopsIndexPath(rootDir) {
-  return path38.join(rootDir, SOPS_INDEX_PATH);
+  return path39.join(rootDir, SOPS_INDEX_PATH);
 }
 function sopFilePath(rootDir, sopId) {
-  return path38.join(sopsDir(rootDir), `${sopId}.yaml`);
+  return path39.join(sopsDir(rootDir), `${sopId}.yaml`);
 }
 function repoRelative2(rootDir, absolutePath) {
-  return path38.relative(rootDir, absolutePath).split(path38.sep).join("/");
+  return path39.relative(rootDir, absolutePath).split(path39.sep).join("/");
 }
 function slugify(value) {
   const slug = value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).replace(/^-+|-+$/g, "");
@@ -38147,10 +38351,10 @@ function makeDiagnostic2(rootDir, message, fieldPath = "$", absolutePath) {
 }
 function listSopFiles(rootDir) {
   const dir = sopsDir(rootDir);
-  if (!existsSync35(dir) || !statSync17(dir).isDirectory()) {
+  if (!existsSync36(dir) || !statSync17(dir).isDirectory()) {
     return [];
   }
-  return readdirSync13(dir).filter((name) => name.endsWith(".yaml") && name !== "INDEX.yaml").map((name) => path38.join(dir, name)).sort();
+  return readdirSync13(dir).filter((name) => name.endsWith(".yaml") && name !== "INDEX.yaml").map((name) => path39.join(dir, name)).sort();
 }
 function compareSops(left, right) {
   const order = left.createdAt.localeCompare(right.createdAt);
@@ -38272,7 +38476,7 @@ function commitSopAndIndex(rootDir, filePath, artifact) {
         schemaId: SOP_SCHEMA_ID,
         familyRoot: sopsDir(rootDir),
         absolutePath: filePath,
-        operation: existsSync35(filePath) ? "update" : "create",
+        operation: existsSync36(filePath) ? "update" : "create",
         candidate: artifact,
         validateCandidate: (candidate) => validationIssues(validateSopArtifact(rootDir, candidate, filePath))
       },
@@ -38282,7 +38486,7 @@ function commitSopAndIndex(rootDir, filePath, artifact) {
         schemaId: SOPS_INDEX_SCHEMA_ID,
         familyRoot: sopsDir(rootDir),
         absolutePath: indexPath,
-        operation: existsSync35(indexPath) ? "update" : "create",
+        operation: existsSync36(indexPath) ? "update" : "create",
         role: "reference",
         candidate: indexArtifact,
         validateCandidate: (candidate) => validationIssues(validateArtifact(loadBundledSchemaBySchemaId(SOPS_INDEX_SCHEMA_ID), candidate, repoRelative2(rootDir, indexPath)).diagnostics)
@@ -38294,28 +38498,28 @@ function nonEmptyArray(value) {
   return Array.isArray(value) && value.length > 0;
 }
 function resolveSpecLink(rootDir, target) {
-  if (existsSync35(path38.join(rootDir, target))) {
+  if (existsSync36(path39.join(rootDir, target))) {
     return true;
   }
-  const indexPath = path38.join(rootDir, STRICT_WORKFLOW_DIR13, "specs", "INDEX.yaml");
-  if (!existsSync35(indexPath)) {
+  const indexPath = path39.join(rootDir, STRICT_WORKFLOW_DIR13, "specs", "INDEX.yaml");
+  if (!existsSync36(indexPath)) {
     return false;
   }
   const index = parseYamlFile(indexPath);
   return Array.isArray(index?.specs) && index.specs.some((spec) => spec?.id === target);
 }
 function resolveChangeLink(rootDir, target) {
-  const active = path38.join(rootDir, STRICT_WORKFLOW_DIR13, "changes", target);
-  const archived = path38.join(rootDir, STRICT_WORKFLOW_DIR13, "changes", "archive", target);
-  return existsSync35(active) || existsSync35(archived);
+  const active = path39.join(rootDir, STRICT_WORKFLOW_DIR13, "changes", target);
+  const archived = path39.join(rootDir, STRICT_WORKFLOW_DIR13, "changes", "archive", target);
+  return existsSync36(active) || existsSync36(archived);
 }
 function resolveRoadmapLink(rootDir, target) {
-  const milestoneFile = path38.join(rootDir, STRICT_WORKFLOW_DIR13, "roadmap", "milestones", `${target}.yaml`);
-  if (existsSync35(milestoneFile)) {
+  const milestoneFile = path39.join(rootDir, STRICT_WORKFLOW_DIR13, "roadmap", "milestones", `${target}.yaml`);
+  if (existsSync36(milestoneFile)) {
     return true;
   }
-  const indexPath = path38.join(rootDir, STRICT_WORKFLOW_DIR13, "roadmap", "INDEX.yaml");
-  if (!existsSync35(indexPath)) {
+  const indexPath = path39.join(rootDir, STRICT_WORKFLOW_DIR13, "roadmap", "INDEX.yaml");
+  if (!existsSync36(indexPath)) {
     return false;
   }
   const index = parseYamlFile(indexPath);
@@ -38420,7 +38624,7 @@ function createSop(rootDir, input) {
   }
   const sopId = deriveSopId(input);
   const filePath = sopFilePath(rootDir, sopId);
-  if (existsSync35(filePath)) {
+  if (existsSync36(filePath)) {
     return { valid: true, created: false, sopId, path: repoRelative2(rootDir, filePath), diagnostics: [] };
   }
   const artifact = buildSopArtifact(input, sopId);
@@ -38463,7 +38667,7 @@ function listSops(rootDir) {
 }
 function showSop(rootDir, sopId) {
   const filePath = sopFilePath(rootDir, sopId);
-  if (!existsSync35(filePath)) {
+  if (!existsSync36(filePath)) {
     return { valid: false, sopId, path: null, sop: null, diagnostics: [makeDiagnostic2(rootDir, `sop '${sopId}' not found`, "$.sop.id")] };
   }
   const sop = parseYamlFile(filePath);
@@ -38474,7 +38678,7 @@ function validateSops(rootDir, sopId) {
   let checkedCount = 0;
   const targetFiles = sopId ? [sopFilePath(rootDir, sopId)] : listSopFiles(rootDir);
   for (const filePath of targetFiles) {
-    if (!existsSync35(filePath)) {
+    if (!existsSync36(filePath)) {
       diagnostics.push(makeDiagnostic2(rootDir, `sop '${sopId}' not found`, "$.sop.id"));
       continue;
     }
@@ -38484,7 +38688,7 @@ function validateSops(rootDir, sopId) {
   }
   if (!sopId) {
     const indexPath = sopsIndexPath(rootDir);
-    if (existsSync35(indexPath)) {
+    if (existsSync36(indexPath)) {
       const indexSchema = loadBundledSchemaBySchemaId(SOPS_INDEX_SCHEMA_ID);
       const indexArtifact = parseYamlFile(indexPath);
       diagnostics.push(...validateArtifact(indexSchema, indexArtifact, repoRelative2(rootDir, indexPath)).diagnostics);
@@ -38494,7 +38698,7 @@ function validateSops(rootDir, sopId) {
 }
 function editSop(rootDir, input) {
   const filePath = sopFilePath(rootDir, input.sopId);
-  if (!existsSync35(filePath)) {
+  if (!existsSync36(filePath)) {
     return { valid: false, edited: false, sopId: input.sopId, path: null, sop: null, diagnostics: [makeDiagnostic2(rootDir, `sop '${input.sopId}' not found`, "$.sop.id")] };
   }
   const artifact = parseYamlFile(filePath);
@@ -39047,11 +39251,11 @@ function runSopCategoryShow(argv) {
 
 // src/lessons.ts
 import {
-  existsSync as existsSync36,
+  existsSync as existsSync37,
   readdirSync as readdirSync14,
   statSync as statSync18
 } from "fs";
-import path39 from "path";
+import path40 from "path";
 import { createHash as createHash4 } from "crypto";
 var STRICT_WORKFLOW_DIR14 = ".strict-spec-driven";
 var LESSONS_DIR = `${STRICT_WORKFLOW_DIR14}/lessons`;
@@ -39059,16 +39263,16 @@ var LESSONS_INDEX_PATH = `${LESSONS_DIR}/INDEX.yaml`;
 var LESSON_SCHEMA_ID = "strict-spec-driven/lesson/v1";
 var LESSONS_INDEX_SCHEMA_ID = "strict-spec-driven/lessons-index/v2";
 function lessonsDir(rootDir) {
-  return path39.join(rootDir, LESSONS_DIR);
+  return path40.join(rootDir, LESSONS_DIR);
 }
 function lessonsIndexPath(rootDir) {
-  return path39.join(rootDir, LESSONS_INDEX_PATH);
+  return path40.join(rootDir, LESSONS_INDEX_PATH);
 }
 function categoryLessonFilePath(rootDir, category, lessonId) {
-  return path39.join(lessonsDir(rootDir), category, `${lessonId}.yaml`);
+  return path40.join(lessonsDir(rootDir), category, `${lessonId}.yaml`);
 }
 function repoRelative3(rootDir, absolutePath) {
-  return path39.relative(rootDir, absolutePath).split(path39.sep).join("/");
+  return path40.relative(rootDir, absolutePath).split(path40.sep).join("/");
 }
 function slugify2(value) {
   const slug = value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).replace(/^-+|-+$/g, "");
@@ -39094,22 +39298,22 @@ function makeDiagnostic3(rootDir, message, fieldPath = "$", absolutePath) {
   };
 }
 function listLegacyLessonFilesInDir(dir) {
-  if (!existsSync36(dir) || !statSync18(dir).isDirectory()) {
+  if (!existsSync37(dir) || !statSync18(dir).isDirectory()) {
     return [];
   }
-  return readdirSync14(dir).filter((name) => name.endsWith(".yaml") && name !== "INDEX.yaml").map((name) => path39.join(dir, name)).sort();
+  return readdirSync14(dir).filter((name) => name.endsWith(".yaml") && name !== "INDEX.yaml").map((name) => path40.join(dir, name)).sort();
 }
 function listCategorizedLessonFilesInDir(dir, category) {
-  if (!existsSync36(dir) || !statSync18(dir).isDirectory()) {
+  if (!existsSync37(dir) || !statSync18(dir).isDirectory()) {
     return [];
   }
   const categories = category === undefined ? getLessonCategories().sort() : [category];
   const files = [];
   for (const candidateCategory of categories) {
-    const categoryDir = path39.join(dir, candidateCategory);
-    if (!existsSync36(categoryDir) || !statSync18(categoryDir).isDirectory())
+    const categoryDir = path40.join(dir, candidateCategory);
+    if (!existsSync37(categoryDir) || !statSync18(categoryDir).isDirectory())
       continue;
-    files.push(...readdirSync14(categoryDir).filter((name) => name.endsWith(".yaml")).map((name) => path39.join(categoryDir, name)).sort());
+    files.push(...readdirSync14(categoryDir).filter((name) => name.endsWith(".yaml")).map((name) => path40.join(categoryDir, name)).sort());
   }
   return files;
 }
@@ -39229,7 +39433,7 @@ function validateMigrationSources(rootDir, legacyFiles) {
     }
     seenIds.set(lessonId, filePath);
     const expectedPath = categoryLessonFilePath(rootDir, artifact.category, lessonId);
-    if (existingFiles.includes(filePath) && path39.resolve(filePath) !== path39.resolve(expectedPath)) {
+    if (existingFiles.includes(filePath) && path40.resolve(filePath) !== path40.resolve(expectedPath)) {
       diagnostics.push(makeDiagnostic3(rootDir, `categorized lesson path must be ${repoRelative3(rootDir, expectedPath)}`, "$.lesson.id", filePath));
       continue;
     }
@@ -39285,7 +39489,7 @@ function prepareLessonStore(rootDir) {
     schemaId: LESSONS_INDEX_SCHEMA_ID,
     familyRoot: storeDir,
     absolutePath: indexPath,
-    operation: existsSync36(indexPath) ? "update" : "create",
+    operation: existsSync37(indexPath) ? "update" : "create",
     role: "reference",
     candidate: indexArtifact,
     validateCandidate: (value) => validateArtifact(loadBundledSchemaBySchemaId(LESSONS_INDEX_SCHEMA_ID), value, repoRelative3(rootDir, indexPath)).diagnostics.map((entry) => ({
@@ -39315,13 +39519,13 @@ function prepareLessonStore(rootDir) {
 }
 function findLessonFilePath(rootDir, lessonId) {
   const indexPath = lessonsIndexPath(rootDir);
-  if (existsSync36(indexPath)) {
+  if (existsSync37(indexPath)) {
     try {
       const index = parseYamlFile(indexPath);
       for (const category of Object.keys(index.categories ?? {}).sort()) {
         if (index.categories[category]?.[lessonId] !== undefined) {
           const candidate = categoryLessonFilePath(rootDir, category, lessonId);
-          if (existsSync36(candidate))
+          if (existsSync37(candidate))
             return candidate;
         }
       }
@@ -39398,7 +39602,7 @@ function writeValidatedLessonArtifact(rootDir, filePath, artifact, operation) {
         schemaId: LESSONS_INDEX_SCHEMA_ID,
         familyRoot: lessonsDir(rootDir),
         absolutePath: indexPath,
-        operation: existsSync36(indexPath) ? "update" : "create",
+        operation: existsSync37(indexPath) ? "update" : "create",
         role: "reference",
         candidate: indexArtifact,
         validateCandidate: (value) => validateArtifact(loadBundledSchemaBySchemaId(LESSONS_INDEX_SCHEMA_ID), value, repoRelative3(rootDir, indexPath)).diagnostics.map((entry) => ({
@@ -39444,7 +39648,7 @@ function createLesson(rootDir, input) {
   }
   const lessonId = deriveLessonId(input);
   const filePath = categoryLessonFilePath(rootDir, input.category, lessonId);
-  if (existsSync36(filePath)) {
+  if (existsSync37(filePath)) {
     return { valid: true, created: false, lessonId, path: repoRelative3(rootDir, filePath), diagnostics: [] };
   }
   const artifact = buildLessonArtifact(input, lessonId);
@@ -39943,12 +40147,12 @@ function runLessonObsolete(argv) {
 }
 
 // src/maintenance.ts
-import { existsSync as existsSync38, readFileSync as readFileSync24, readdirSync as readdirSync16, statSync as statSync20, writeFileSync as writeFileSync7 } from "fs";
-import path41 from "path";
+import { existsSync as existsSync39, readFileSync as readFileSync24, readdirSync as readdirSync16, statSync as statSync20, writeFileSync as writeFileSync7 } from "fs";
+import path42 from "path";
 
 // src/cli-only-yaml-policy.ts
-import { existsSync as existsSync37, readFileSync as readFileSync23, readdirSync as readdirSync15, statSync as statSync19 } from "fs";
-import path40 from "path";
+import { existsSync as existsSync38, readFileSync as readFileSync23, readdirSync as readdirSync15, statSync as statSync19 } from "fs";
+import path41 from "path";
 var MAX_EXCERPT_LENGTH = 120;
 function excerptOf(text) {
   const collapsed = text.replace(/\s+/g, " ").trim();
@@ -40065,17 +40269,28 @@ function loadPolicyRegistry() {
   };
   return cachedRegistry;
 }
-var AUTHORING_PROTOCOL_HEADING = "## CLI-Only YAML Authoring Protocol";
-function bodyWithoutProtocolSection(skillText) {
-  const start = skillText.indexOf(AUTHORING_PROTOCOL_HEADING);
-  if (start === -1)
-    return skillText;
-  const next = skillText.indexOf(`
-## `, start + AUTHORING_PROTOCOL_HEADING.length);
-  return skillText.slice(0, start) + (next === -1 ? "" : skillText.slice(next + 1));
+var SHARED_GUIDANCE_HEADING = "## Shared Guidance";
+var RETIRED_GUIDANCE_HEADINGS = [
+  "## Preferred Human Language",
+  "## CLI-Only YAML Authoring Protocol"
+];
+function headingOffsets(text, heading) {
+  const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return [...text.matchAll(new RegExp(`^${escaped}[ \\t]*$`, "gm"))].map((match) => match.index ?? 0);
+}
+function withoutSection(text, heading) {
+  const start = headingOffsets(text, heading)[0];
+  if (start === undefined)
+    return text;
+  const next = text.indexOf(`
+## `, start + heading.length);
+  return text.slice(0, start) + (next === -1 ? "" : text.slice(next + 1));
+}
+function bodyWithoutGuidanceSections(skillText) {
+  return [SHARED_GUIDANCE_HEADING, ...RETIRED_GUIDANCE_HEADINGS].reduce(withoutSection, skillText);
 }
 function isMutationCapableSkill(skillText) {
-  const body = bodyWithoutProtocolSection(skillText);
+  const body = bodyWithoutGuidanceSections(skillText);
   const { mutatingOwnerCommands } = loadPolicyRegistry();
   return [...mutatingOwnerCommands].some((command) => new RegExp(`strict-spec-cli\\s+${command}(?![a-z0-9-])`).test(body));
 }
@@ -40145,7 +40360,7 @@ function scanSourceForUnregisteredWriters(rootDir, relativeDir) {
   const suppressions = [];
   const { registeredWriterPaths } = loadPolicyRegistry();
   for (const relativeFile of listTypeScriptSources(rootDir, relativeDir)) {
-    const absolute = path40.join(rootDir, relativeFile);
+    const absolute = path41.join(rootDir, relativeFile);
     let text;
     try {
       text = readFileSync23(absolute, "utf8");
@@ -40173,12 +40388,12 @@ function scanSourceForUnregisteredWriters(rootDir, relativeDir) {
   return { matches, suppressions };
 }
 function listTypeScriptSources(rootDir, relativeDir) {
-  const absolute = path40.join(rootDir, relativeDir);
-  if (!existsSync37(absolute) || !statSync19(absolute).isDirectory())
+  const absolute = path41.join(rootDir, relativeDir);
+  if (!existsSync38(absolute) || !statSync19(absolute).isDirectory())
     return [];
   const files = [];
   for (const entry of readdirSync15(absolute, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    const relativeEntry = path40.posix.join(relativeDir, entry.name);
+    const relativeEntry = path41.posix.join(relativeDir, entry.name);
     if (entry.isDirectory()) {
       files.push(...listTypeScriptSources(rootDir, relativeEntry));
       continue;
@@ -40195,7 +40410,7 @@ var EXEMPT_PATH_PREFIXES = [
   { prefix: ".strict-spec-driven/changes/archive/", reason: "archived change, kept as historical record" }
 ];
 function exemptPathReason(relativeFile) {
-  const posixPath = relativeFile.split(path40.sep).join("/");
+  const posixPath = relativeFile.split(path41.sep).join("/");
   return EXEMPT_PATH_PREFIXES.find((entry) => posixPath.startsWith(entry.prefix))?.reason;
 }
 var GENERATED_DOCUMENT_BANNER = "Generated file — do not edit by hand.";
@@ -40212,16 +40427,16 @@ function configuredRegressionCommand(config) {
   return typeof command === "string" && command.trim().length > 0 ? command : REGRESSION_COMMAND_FALLBACK;
 }
 function getChangesDir2(rootDir) {
-  return path41.join(rootDir, STRICT_WORKFLOW_DIR15, "changes");
+  return path42.join(rootDir, STRICT_WORKFLOW_DIR15, "changes");
 }
 function generateChangeName(rootDir, date) {
   const changesDir = getChangesDir2(rootDir);
   let candidate = `maintenance-${date}`;
-  if (!existsSync38(path41.join(changesDir, candidate)))
+  if (!existsSync39(path42.join(changesDir, candidate)))
     return candidate;
   for (let i = 2;i <= 99; i++) {
     candidate = `maintenance-${date}-${i}`;
-    if (!existsSync38(path41.join(changesDir, candidate)))
+    if (!existsSync39(path42.join(changesDir, candidate)))
       return candidate;
   }
   throw new Error(`Could not generate a unique maintenance change name for date ${date}`);
@@ -40234,8 +40449,8 @@ function runRoadmapSyncCheck(rootDir) {
   }));
 }
 function runSpecsDirectoryStructureCheck(rootDir) {
-  const specsDir = path41.join(rootDir, STRICT_WORKFLOW_DIR15, "specs");
-  if (!existsSync38(specsDir) || !statSync20(specsDir).isDirectory())
+  const specsDir = path42.join(rootDir, STRICT_WORKFLOW_DIR15, "specs");
+  if (!existsSync39(specsDir) || !statSync20(specsDir).isDirectory())
     return [];
   const findings = [];
   for (const entry of readdirSync16(specsDir, { withFileTypes: true })) {
@@ -40275,7 +40490,7 @@ function referencedPathsThatVanished(rootDir, text) {
   for (const token of text.match(PATH_TOKEN_PATTERN) ?? []) {
     if (token.includes("://") || token.startsWith(".."))
       continue;
-    if (existsSync38(path41.join(rootDir, token)))
+    if (existsSync39(path42.join(rootDir, token)))
       continue;
     if (!missing.includes(token))
       missing.push(token);
@@ -40283,7 +40498,7 @@ function referencedPathsThatVanished(rootDir, text) {
   return missing;
 }
 function changeIsArchived(rootDir, changeName) {
-  return existsSync38(path41.join(getChangesDir2(rootDir), "archive", changeName));
+  return existsSync39(path42.join(getChangesDir2(rootDir), "archive", changeName));
 }
 function daysSince(isoDate) {
   const parsed = Date.parse(isoDate);
@@ -40333,17 +40548,17 @@ var POLICY_TEXT_SURFACES = [
   { dir: "docs", extensions: [".md"] }
 ];
 function listRootDocuments(rootDir) {
-  if (!existsSync38(rootDir) || !statSync20(rootDir).isDirectory())
+  if (!existsSync39(rootDir) || !statSync20(rootDir).isDirectory())
     return [];
   return readdirSync16(rootDir, { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name.endsWith(".md")).map((entry) => entry.name).sort((a, b) => a.localeCompare(b));
 }
 function listFilesWithExtensions(rootDir, relativeDir, extensions) {
-  const absolute = path41.join(rootDir, relativeDir);
-  if (!existsSync38(absolute) || !statSync20(absolute).isDirectory())
+  const absolute = path42.join(rootDir, relativeDir);
+  if (!existsSync39(absolute) || !statSync20(absolute).isDirectory())
     return [];
   const files = [];
   for (const entry of readdirSync16(absolute, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    const relativeEntry = path41.posix.join(relativeDir, entry.name);
+    const relativeEntry = path42.posix.join(relativeDir, entry.name);
     if (exemptPathReason(relativeEntry) !== undefined)
       continue;
     if (entry.isDirectory()) {
@@ -40364,7 +40579,7 @@ function runCliOnlyYamlPolicyCheck(rootDir) {
   for (const relativeFile of textFiles) {
     let text;
     try {
-      text = readFileSync24(path41.join(rootDir, relativeFile), "utf8");
+      text = readFileSync24(path42.join(rootDir, relativeFile), "utf8");
     } catch {
       continue;
     }
@@ -40458,8 +40673,8 @@ var MAINTENANCE_CHECK_RUNNERS = {
 var SEEDING_NOT_REQUESTED_REASON = "seeding skipped because it was not requested; rerun with --seed to create a maintenance change from these findings";
 function runMaintenance(rootDir, options = {}) {
   const seed = options.seed === true;
-  const configPath = path41.join(rootDir, STRICT_WORKFLOW_DIR15, "config.yaml");
-  if (!existsSync38(configPath)) {
+  const configPath = path42.join(rootDir, STRICT_WORKFLOW_DIR15, "config.yaml");
+  if (!existsSync39(configPath)) {
     return { valid: true, checksRun: 0, findingsCount: 0, generatedChange: null, seedingSkippedReason: null };
   }
   let config;
@@ -40507,29 +40722,29 @@ function runMaintenance(rootDir, options = {}) {
   const date = new Date().toISOString().slice(0, 10);
   const changeName = generateChangeName(rootDir, date);
   initializeStrictChangeScaffold(rootDir, changeName);
-  const changeDir = path41.join(getChangesDir2(rootDir), changeName);
-  writeFileSync7(path41.join(changeDir, "proposal.yaml"), stringifyYamlDocument(buildProposalYaml(changeName, findings)), "utf8");
-  writeFileSync7(path41.join(changeDir, "tasks.yaml"), stringifyYamlDocument(buildTasksYaml(changeName, findings, configuredRegressionCommand(config))), "utf8");
-  writeFileSync7(path41.join(changeDir, "questions.yaml"), stringifyYamlDocument(buildQuestionsYaml(changeName)), "utf8");
+  const changeDir = path42.join(getChangesDir2(rootDir), changeName);
+  writeFileSync7(path42.join(changeDir, "proposal.yaml"), stringifyYamlDocument(buildProposalYaml(changeName, findings)), "utf8");
+  writeFileSync7(path42.join(changeDir, "tasks.yaml"), stringifyYamlDocument(buildTasksYaml(changeName, findings, configuredRegressionCommand(config))), "utf8");
+  writeFileSync7(path42.join(changeDir, "questions.yaml"), stringifyYamlDocument(buildQuestionsYaml(changeName)), "utf8");
   return { valid: true, checksRun, findingsCount: findings.length, generatedChange: changeName, seedingSkippedReason: null };
 }
 
 // src/migrate.ts
 import {
-  existsSync as existsSync44,
+  existsSync as existsSync45,
   readdirSync as readdirSync18,
   statSync as statSync26,
   writeFileSync as writeFileSync9
 } from "fs";
-import path47 from "path";
+import path48 from "path";
 
 // src/migrate/converters/changes.ts
 import {
-  existsSync as existsSync40,
+  existsSync as existsSync41,
   readFileSync as readFileSync26,
   statSync as statSync22
 } from "fs";
-import path43 from "path";
+import path44 from "path";
 
 // src/migrate/parsers/shared.ts
 function isRecord4(value) {
@@ -41311,28 +41526,28 @@ function parseLegacyDeltaSpec(sourcePath, content) {
 
 // src/migrate/shared.ts
 import {
-  existsSync as existsSync39,
+  existsSync as existsSync40,
   mkdirSync as mkdirSync7,
   readdirSync as readdirSync17,
   readFileSync as readFileSync25,
   statSync as statSync21,
   writeFileSync as writeFileSync8
 } from "fs";
-import path42 from "path";
+import path43 from "path";
 var LEGACY_WORKFLOW_DIR2 = ".spec-driven";
 var STRICT_WORKFLOW_DIR16 = ".strict-spec-driven";
 function toRepoRelativePath2(rootDir, absolutePath) {
-  return toPosix3(path42.relative(rootDir, absolutePath));
+  return toPosix3(path43.relative(rootDir, absolutePath));
 }
 function listFilesRecursive2(directoryPath) {
-  if (!existsSync39(directoryPath) || !statSync21(directoryPath).isDirectory()) {
+  if (!existsSync40(directoryPath) || !statSync21(directoryPath).isDirectory()) {
     return [];
   }
   const files = [];
   function walk(currentPath) {
     const entries = readdirSync17(currentPath, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
-      const fullPath = path42.join(currentPath, entry.name);
+      const fullPath = path43.join(currentPath, entry.name);
       if (entry.isDirectory()) {
         walk(fullPath);
         continue;
@@ -41352,18 +41567,18 @@ function readYamlFile3(filePath) {
   return parseYamlDocument(readFileSync25(filePath, "utf8"));
 }
 function writeYamlFile2(filePath, value) {
-  mkdirSync7(path42.dirname(filePath), { recursive: true });
+  mkdirSync7(path43.dirname(filePath), { recursive: true });
   writeFileSync8(filePath, stringifyYamlDocument(value), "utf8");
 }
 function replaceMarkdownExtension(repoRelativePath) {
   return repoRelativePath.replace(/\.md$/i, ".yaml");
 }
 function buildStrictMarkdownTargetPath(rootDir, repoRelativeTargetPath) {
-  return path42.join(rootDir, ...repoRelativeTargetPath.split("/"));
+  return path43.join(rootDir, ...repoRelativeTargetPath.split("/"));
 }
 function listLegacyChangeDirectories(rootDir) {
-  const changesRoot = path42.join(rootDir, LEGACY_WORKFLOW_DIR2, "changes");
-  if (!existsSync39(changesRoot) || !statSync21(changesRoot).isDirectory()) {
+  const changesRoot = path43.join(rootDir, LEGACY_WORKFLOW_DIR2, "changes");
+  if (!existsSync40(changesRoot) || !statSync21(changesRoot).isDirectory()) {
     return [];
   }
   const directories = [];
@@ -41373,8 +41588,8 @@ function listLegacyChangeDirectories(rootDir) {
       continue;
     }
     if (entry.name === "archive") {
-      const archiveRoot = path42.join(changesRoot, "archive");
-      if (!existsSync39(archiveRoot) || !statSync21(archiveRoot).isDirectory()) {
+      const archiveRoot = path43.join(changesRoot, "archive");
+      if (!existsSync40(archiveRoot) || !statSync21(archiveRoot).isDirectory()) {
         continue;
       }
       const archiveEntries = readdirSync17(archiveRoot, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
@@ -41383,9 +41598,9 @@ function listLegacyChangeDirectories(rootDir) {
           continue;
         }
         directories.push({
-          legacyDirectoryPath: path42.join(archiveRoot, archiveEntry.name),
+          legacyDirectoryPath: path43.join(archiveRoot, archiveEntry.name),
           repoRelativeDirectory: `${LEGACY_WORKFLOW_DIR2}/changes/archive/${archiveEntry.name}`,
-          strictDirectoryPath: path42.join(rootDir, STRICT_WORKFLOW_DIR16, "changes", "archive", archiveEntry.name),
+          strictDirectoryPath: path43.join(rootDir, STRICT_WORKFLOW_DIR16, "changes", "archive", archiveEntry.name),
           directoryName: archiveEntry.name,
           archived: true
         });
@@ -41393,9 +41608,9 @@ function listLegacyChangeDirectories(rootDir) {
       continue;
     }
     directories.push({
-      legacyDirectoryPath: path42.join(changesRoot, entry.name),
+      legacyDirectoryPath: path43.join(changesRoot, entry.name),
       repoRelativeDirectory: `${LEGACY_WORKFLOW_DIR2}/changes/${entry.name}`,
-      strictDirectoryPath: path42.join(rootDir, STRICT_WORKFLOW_DIR16, "changes", entry.name),
+      strictDirectoryPath: path43.join(rootDir, STRICT_WORKFLOW_DIR16, "changes", entry.name),
       directoryName: entry.name,
       archived: false
     });
@@ -41429,15 +41644,15 @@ function convertLegacyChangeArtifacts(rootDir, result, handledLegacyFiles) {
   for (const changeDirectory of listLegacyChangeDirectories(rootDir)) {
     const fallbackChangeId = changeDirectory.archived ? toKebabCase(changeDirectory.directoryName.replace(/^\d{4}-\d{2}-\d{2}-/, "")) : toKebabCase(changeDirectory.directoryName);
     let changeId = fallbackChangeId;
-    const legacyProposalPath = path43.join(changeDirectory.legacyDirectoryPath, "proposal.md");
+    const legacyProposalPath = path44.join(changeDirectory.legacyDirectoryPath, "proposal.md");
     const repoRelativeProposalPath = `${changeDirectory.repoRelativeDirectory}/proposal.md`;
-    if (existsSync40(legacyProposalPath) && statSync22(legacyProposalPath).isFile()) {
+    if (existsSync41(legacyProposalPath) && statSync22(legacyProposalPath).isFile()) {
       handledLegacyFiles.add(repoRelativeProposalPath);
       try {
         const proposalArtifact = parseLegacyProposal(repoRelativeProposalPath, readFileSync26(legacyProposalPath, "utf8"), fallbackChangeId, changeDirectory.archived);
         changeId = proposalArtifact.change.id;
         const strictTargetPath = `${changeDirectory.strictDirectoryPath.replace(`${rootDir}/`, "")}/proposal.yaml`;
-        writeYamlFile2(path43.join(changeDirectory.strictDirectoryPath, "proposal.yaml"), proposalArtifact);
+        writeYamlFile2(path44.join(changeDirectory.strictDirectoryPath, "proposal.yaml"), proposalArtifact);
         result.converted.push({
           kind: "change_proposal",
           sourcePath: repoRelativeProposalPath,
@@ -41473,16 +41688,16 @@ function convertLegacyChangeArtifacts(rootDir, result, handledLegacyFiles) {
       }
     ];
     for (const artifactFile of changeArtifactFiles) {
-      const legacyFilePath = path43.join(changeDirectory.legacyDirectoryPath, artifactFile.legacyName);
+      const legacyFilePath = path44.join(changeDirectory.legacyDirectoryPath, artifactFile.legacyName);
       const repoRelativeLegacyFilePath = `${changeDirectory.repoRelativeDirectory}/${artifactFile.legacyName}`;
-      if (!existsSync40(legacyFilePath) || !statSync22(legacyFilePath).isFile()) {
+      if (!existsSync41(legacyFilePath) || !statSync22(legacyFilePath).isFile()) {
         continue;
       }
       handledLegacyFiles.add(repoRelativeLegacyFilePath);
       try {
         const artifact = artifactFile.convert(repoRelativeLegacyFilePath, readFileSync26(legacyFilePath, "utf8"), changeId);
         const strictTargetPath = `${changeDirectory.strictDirectoryPath.replace(`${rootDir}/`, "")}/${artifactFile.targetName}`;
-        writeYamlFile2(path43.join(changeDirectory.strictDirectoryPath, artifactFile.targetName), artifact);
+        writeYamlFile2(path44.join(changeDirectory.strictDirectoryPath, artifactFile.targetName), artifact);
         result.converted.push({
           kind: artifactFile.kind,
           sourcePath: repoRelativeLegacyFilePath,
@@ -41494,13 +41709,13 @@ function convertLegacyChangeArtifacts(rootDir, result, handledLegacyFiles) {
         recordDeferredArtifact(result, repoRelativeLegacyFilePath, deferredArtifact.reason, deferredArtifact.recommendation, deferredArtifact.kind, "conversion_ambiguous");
       }
     }
-    const legacyDeltaSpecsRoot = path43.join(changeDirectory.legacyDirectoryPath, "specs");
-    if (existsSync40(legacyDeltaSpecsRoot) && statSync22(legacyDeltaSpecsRoot).isDirectory()) {
-      const deltaSpecFiles = listFilesRecursive2(legacyDeltaSpecsRoot).map((absolutePath) => toRepoRelativePath2(rootDir, absolutePath)).filter((repoRelativePath) => path43.basename(repoRelativePath) !== "README.md").filter((repoRelativePath) => repoRelativePath.endsWith(".md")).sort((left, right) => left.localeCompare(right));
+    const legacyDeltaSpecsRoot = path44.join(changeDirectory.legacyDirectoryPath, "specs");
+    if (existsSync41(legacyDeltaSpecsRoot) && statSync22(legacyDeltaSpecsRoot).isDirectory()) {
+      const deltaSpecFiles = listFilesRecursive2(legacyDeltaSpecsRoot).map((absolutePath) => toRepoRelativePath2(rootDir, absolutePath)).filter((repoRelativePath) => path44.basename(repoRelativePath) !== "README.md").filter((repoRelativePath) => repoRelativePath.endsWith(".md")).sort((left, right) => left.localeCompare(right));
       for (const legacyDeltaSpecPath of deltaSpecFiles) {
         handledLegacyFiles.add(legacyDeltaSpecPath);
         try {
-          const deltaArtifact = parseLegacyDeltaSpec(legacyDeltaSpecPath, readFileSync26(path43.join(rootDir, legacyDeltaSpecPath), "utf8"));
+          const deltaArtifact = parseLegacyDeltaSpec(legacyDeltaSpecPath, readFileSync26(path44.join(rootDir, legacyDeltaSpecPath), "utf8"));
           const strictTargetPath = replaceMarkdownExtension(legacyDeltaSpecPath.replace(`${LEGACY_WORKFLOW_DIR2}/changes/`, `${STRICT_WORKFLOW_DIR16}/changes/`).replace("/specs/", "/specs/"));
           writeYamlFile2(buildStrictMarkdownTargetPath(rootDir, strictTargetPath), deltaArtifact);
           result.converted.push({
@@ -41520,11 +41735,11 @@ function convertLegacyChangeArtifacts(rootDir, result, handledLegacyFiles) {
 
 // src/migrate/converters/roadmap.ts
 import {
-  existsSync as existsSync41,
+  existsSync as existsSync42,
   readFileSync as readFileSync27,
   statSync as statSync23
 } from "fs";
-import path44 from "path";
+import path45 from "path";
 
 // src/converters/roadmap.ts
 var ROADMAP_INDEX_SCHEMA_FILE = "templates/strict-spec-driven/schemas/roadmap-index.yaml";
@@ -41831,13 +42046,13 @@ function convertSpecsIndex(markdown) {
 var LEGACY_ROADMAP_DIR = `${LEGACY_WORKFLOW_DIR2}/roadmap`;
 var STRICT_ROADMAP_DIR = `${STRICT_WORKFLOW_DIR16}/roadmap`;
 function convertLegacyRoadmapArtifacts(rootDir, result, handledLegacyFiles) {
-  const legacyRoadmapRoot = path44.join(rootDir, LEGACY_ROADMAP_DIR);
-  if (!existsSync41(legacyRoadmapRoot) || !statSync23(legacyRoadmapRoot).isDirectory()) {
+  const legacyRoadmapRoot = path45.join(rootDir, LEGACY_ROADMAP_DIR);
+  if (!existsSync42(legacyRoadmapRoot) || !statSync23(legacyRoadmapRoot).isDirectory()) {
     return;
   }
   const legacyIndexPath = `${LEGACY_ROADMAP_DIR}/INDEX.md`;
-  const legacyIndexAbsPath = path44.join(legacyRoadmapRoot, "INDEX.md");
-  if (existsSync41(legacyIndexAbsPath) && statSync23(legacyIndexAbsPath).isFile()) {
+  const legacyIndexAbsPath = path45.join(legacyRoadmapRoot, "INDEX.md");
+  if (existsSync42(legacyIndexAbsPath) && statSync23(legacyIndexAbsPath).isFile()) {
     handledLegacyFiles.add(legacyIndexPath);
     try {
       const content = readFileSync27(legacyIndexAbsPath, "utf8");
@@ -41859,16 +42074,16 @@ function convertLegacyRoadmapArtifacts(rootDir, result, handledLegacyFiles) {
       recordDeferredArtifact(result, legacyIndexPath, deferredArtifact.reason, deferredArtifact.recommendation, deferredArtifact.kind, "conversion_ambiguous");
     }
   }
-  const legacyMilestonesRoot = path44.join(legacyRoadmapRoot, "milestones");
-  if (!existsSync41(legacyMilestonesRoot) || !statSync23(legacyMilestonesRoot).isDirectory()) {
+  const legacyMilestonesRoot = path45.join(legacyRoadmapRoot, "milestones");
+  if (!existsSync42(legacyMilestonesRoot) || !statSync23(legacyMilestonesRoot).isDirectory()) {
     return;
   }
-  const milestoneFiles = listFilesRecursive2(legacyMilestonesRoot).map((absolutePath) => toRepoRelativePath2(rootDir, absolutePath)).filter((repoRelativePath) => path44.basename(repoRelativePath) !== "README.md").filter((repoRelativePath) => repoRelativePath.endsWith(".md")).sort((left, right) => left.localeCompare(right));
+  const milestoneFiles = listFilesRecursive2(legacyMilestonesRoot).map((absolutePath) => toRepoRelativePath2(rootDir, absolutePath)).filter((repoRelativePath) => path45.basename(repoRelativePath) !== "README.md").filter((repoRelativePath) => repoRelativePath.endsWith(".md")).sort((left, right) => left.localeCompare(right));
   for (const legacyMilestoneFile of milestoneFiles) {
     handledLegacyFiles.add(legacyMilestoneFile);
     try {
-      const content = readFileSync27(path44.join(rootDir, legacyMilestoneFile), "utf8");
-      const filename = path44.basename(legacyMilestoneFile);
+      const content = readFileSync27(path45.join(rootDir, legacyMilestoneFile), "utf8");
+      const filename = path45.basename(legacyMilestoneFile);
       const conversionResult = convertRoadmapMilestone(content, filename);
       if (!conversionResult.ok) {
         recordDeferredArtifact(result, legacyMilestoneFile, conversionResult.reason, conversionResult.recommendation, "legacy_markdown_artifact", "conversion_ambiguous");
@@ -41890,14 +42105,14 @@ function convertLegacyRoadmapArtifacts(rootDir, result, handledLegacyFiles) {
 }
 function convertLegacySpecsIndex(rootDir, result, handledLegacyFiles) {
   const legacySpecsIndexPath = `${LEGACY_WORKFLOW_DIR2}/specs/INDEX.md`;
-  const legacySpecsIndexAbsPath = path44.join(rootDir, LEGACY_WORKFLOW_DIR2, "specs", "INDEX.md");
-  if (!existsSync41(legacySpecsIndexAbsPath) || !statSync23(legacySpecsIndexAbsPath).isFile()) {
+  const legacySpecsIndexAbsPath = path45.join(rootDir, LEGACY_WORKFLOW_DIR2, "specs", "INDEX.md");
+  if (!existsSync42(legacySpecsIndexAbsPath) || !statSync23(legacySpecsIndexAbsPath).isFile()) {
     return;
   }
   handledLegacyFiles.add(legacySpecsIndexPath);
   const strictSpecsIndexPath = `${STRICT_WORKFLOW_DIR16}/specs/INDEX.yaml`;
-  const strictSpecsIndexAbsPath = path44.join(rootDir, STRICT_WORKFLOW_DIR16, "specs", "INDEX.yaml");
-  if (existsSync41(strictSpecsIndexAbsPath)) {
+  const strictSpecsIndexAbsPath = path45.join(rootDir, STRICT_WORKFLOW_DIR16, "specs", "INDEX.yaml");
+  if (existsSync42(strictSpecsIndexAbsPath)) {
     result.converted.push({
       kind: "spec_index",
       sourcePath: legacySpecsIndexPath,
@@ -41928,19 +42143,19 @@ function convertLegacySpecsIndex(rootDir, result, handledLegacyFiles) {
 
 // src/migrate/converters/specs.ts
 import {
-  existsSync as existsSync42,
+  existsSync as existsSync43,
   readFileSync as readFileSync28,
   statSync as statSync24
 } from "fs";
-import path45 from "path";
+import path46 from "path";
 var SPEC_INDEX_SCHEMA_FILE2 = "templates/strict-spec-driven/schemas/spec-index.yaml";
 function regenerateStrictSpecIndex(rootDir) {
-  const specsRoot = path45.join(rootDir, STRICT_WORKFLOW_DIR16, "specs");
-  const indexPath = path45.join(specsRoot, "INDEX.yaml");
+  const specsRoot = path46.join(rootDir, STRICT_WORKFLOW_DIR16, "specs");
+  const indexPath = path46.join(specsRoot, "INDEX.yaml");
   const specs = listFilesRecursive2(specsRoot).map((absolutePath) => ({
     absolutePath,
     repoRelativePath: toRepoRelativePath2(rootDir, absolutePath)
-  })).filter(({ absolutePath }) => absolutePath.endsWith(".yaml") || absolutePath.endsWith(".yml")).filter(({ absolutePath }) => path45.basename(absolutePath) !== "INDEX.yaml").map(({ absolutePath, repoRelativePath }) => {
+  })).filter(({ absolutePath }) => absolutePath.endsWith(".yaml") || absolutePath.endsWith(".yml")).filter(({ absolutePath }) => path46.basename(absolutePath) !== "INDEX.yaml").map(({ absolutePath, repoRelativePath }) => {
     const artifact = readYamlFile3(absolutePath);
     if (!isRecord4(artifact) || artifact.artifact_type !== "main_spec") {
       return null;
@@ -41961,7 +42176,7 @@ function regenerateStrictSpecIndex(rootDir) {
     }
     return left.id.localeCompare(right.id);
   });
-  const indexArtifact = existsSync42(indexPath) ? {
+  const indexArtifact = existsSync43(indexPath) ? {
     ...readYamlFile3(indexPath),
     schema: "strict-spec-driven/spec-index/v1",
     schema_version: 1,
@@ -41978,16 +42193,16 @@ function regenerateStrictSpecIndex(rootDir) {
   writeYamlFile2(indexPath, indexArtifact);
 }
 function convertLegacySpecArtifacts(rootDir, result, handledLegacyFiles) {
-  const legacySpecsRoot = path45.join(rootDir, LEGACY_WORKFLOW_DIR2, "specs");
-  if (!existsSync42(legacySpecsRoot) || !statSync24(legacySpecsRoot).isDirectory()) {
+  const legacySpecsRoot = path46.join(rootDir, LEGACY_WORKFLOW_DIR2, "specs");
+  if (!existsSync43(legacySpecsRoot) || !statSync24(legacySpecsRoot).isDirectory()) {
     return false;
   }
   let convertedAny = false;
-  const legacySpecFiles = listFilesRecursive2(legacySpecsRoot).map((absolutePath) => toRepoRelativePath2(rootDir, absolutePath)).filter((repoRelativePath) => repoRelativePath.endsWith(".md")).filter((repoRelativePath) => path45.basename(repoRelativePath) !== "INDEX.md").filter((repoRelativePath) => path45.basename(repoRelativePath) !== "README.md").sort((left, right) => left.localeCompare(right));
+  const legacySpecFiles = listFilesRecursive2(legacySpecsRoot).map((absolutePath) => toRepoRelativePath2(rootDir, absolutePath)).filter((repoRelativePath) => repoRelativePath.endsWith(".md")).filter((repoRelativePath) => path46.basename(repoRelativePath) !== "INDEX.md").filter((repoRelativePath) => path46.basename(repoRelativePath) !== "README.md").sort((left, right) => left.localeCompare(right));
   for (const legacySpecFile of legacySpecFiles) {
     handledLegacyFiles.add(legacySpecFile);
     try {
-      const strictArtifact = parseLegacyMainSpec(legacySpecFile, readFileSync28(path45.join(rootDir, legacySpecFile), "utf8"));
+      const strictArtifact = parseLegacyMainSpec(legacySpecFile, readFileSync28(path46.join(rootDir, legacySpecFile), "utf8"));
       const strictTargetPath = replaceMarkdownExtension(legacySpecFile.replace(`${LEGACY_WORKFLOW_DIR2}/specs/`, `${STRICT_WORKFLOW_DIR16}/specs/`));
       writeYamlFile2(buildStrictMarkdownTargetPath(rootDir, strictTargetPath), strictArtifact);
       result.converted.push({
@@ -42055,11 +42270,11 @@ function sortMigrationResult(result) {
 
 // src/migrate/preflight.ts
 import {
-  existsSync as existsSync43,
+  existsSync as existsSync44,
   readFileSync as readFileSync29,
   statSync as statSync25
 } from "fs";
-import path46 from "path";
+import path47 from "path";
 var LEGACY_CONFIG_PATH = `${LEGACY_WORKFLOW_DIR2}/config.yaml`;
 var STRICT_CONFIG_PATH = `${STRICT_WORKFLOW_DIR16}/config.yaml`;
 var LEGACY_CONFIG_TEXT_REPLACEMENTS = [
@@ -42091,8 +42306,8 @@ function normalizeLegacyConfigValue(value) {
   return value;
 }
 function loadStrictConfigFromLegacy(rootDir, errors) {
-  const legacyConfigAbsolutePath = path46.join(rootDir, LEGACY_CONFIG_PATH);
-  if (!existsSync43(legacyConfigAbsolutePath) || !statSync25(legacyConfigAbsolutePath).isFile()) {
+  const legacyConfigAbsolutePath = path47.join(rootDir, LEGACY_CONFIG_PATH);
+  if (!existsSync44(legacyConfigAbsolutePath) || !statSync25(legacyConfigAbsolutePath).isFile()) {
     errors.push(makeDiagnostic4("legacy_config_missing", "Bootstrap migration requires .spec-driven/config.yaml to exist before migrate can initialize strict workflow state.", LEGACY_CONFIG_PATH));
     return null;
   }
@@ -42130,8 +42345,8 @@ function getReportedStrictScaffoldAssets() {
 
 // src/migrate.ts
 function migrateLegacyWorkflow(rootDir, options) {
-  const legacyRootAbsolutePath = path47.join(rootDir, LEGACY_WORKFLOW_DIR2);
-  const strictRootAbsolutePath = path47.join(rootDir, STRICT_WORKFLOW_DIR16);
+  const legacyRootAbsolutePath = path48.join(rootDir, LEGACY_WORKFLOW_DIR2);
+  const strictRootAbsolutePath = path48.join(rootDir, STRICT_WORKFLOW_DIR16);
   const result = {
     valid: false,
     targetRoot: STRICT_WORKFLOW_DIR16,
@@ -42141,11 +42356,11 @@ function migrateLegacyWorkflow(rootDir, options) {
     errors: [],
     manualFollowUp: []
   };
-  if (!existsSync44(legacyRootAbsolutePath) || !statSync26(legacyRootAbsolutePath).isDirectory()) {
+  if (!existsSync45(legacyRootAbsolutePath) || !statSync26(legacyRootAbsolutePath).isDirectory()) {
     result.errors.push(makeDiagnostic4("legacy_source_missing", "Bootstrap migration requires a .spec-driven/ directory at the repository root.", LEGACY_WORKFLOW_DIR2));
     return sortMigrationResult(result);
   }
-  if (existsSync44(strictRootAbsolutePath)) {
+  if (existsSync45(strictRootAbsolutePath)) {
     const strictRootStat = statSync26(strictRootAbsolutePath);
     if (!strictRootStat.isDirectory()) {
       result.errors.push(makeDiagnostic4("strict_target_conflict", "Cannot migrate into .strict-spec-driven because a non-directory entry already exists at that path.", undefined, STRICT_WORKFLOW_DIR16));
@@ -42163,7 +42378,7 @@ function migrateLegacyWorkflow(rootDir, options) {
   const legacyFiles = listFilesRecursive2(legacyRootAbsolutePath).map((absolutePath) => toRepoRelativePath2(rootDir, absolutePath)).sort((left, right) => left.localeCompare(right));
   options?.onProgress?.(`scanning: found ${legacyFiles.length} legacy files`);
   initializeStrictScaffold(rootDir);
-  const strictConfigAbsolutePath = path47.join(rootDir, STRICT_CONFIG_PATH);
+  const strictConfigAbsolutePath = path48.join(rootDir, STRICT_CONFIG_PATH);
   writeFileSync9(strictConfigAbsolutePath, stringifyYamlDocument(strictConfig), "utf8");
   result.converted.push({
     kind: "workflow_config",
@@ -42186,7 +42401,7 @@ function migrateLegacyWorkflow(rootDir, options) {
   options?.onProgress?.("converting: roadmap");
   convertLegacyRoadmapArtifacts(rootDir, result, handledLegacyFiles);
   convertLegacySpecsIndex(rootDir, result, handledLegacyFiles);
-  const unhandled = legacyFiles.filter((f) => !handledLegacyFiles.has(f) && path47.basename(f) !== "README.md");
+  const unhandled = legacyFiles.filter((f) => !handledLegacyFiles.has(f) && path48.basename(f) !== "README.md");
   if (unhandled.length > 0) {
     options?.onProgress?.(`deferring: ${unhandled.length} unhandled files`);
   }
@@ -42194,8 +42409,8 @@ function migrateLegacyWorkflow(rootDir, options) {
     const deferredArtifact = describeDeferredLegacyArtifact(legacyFile);
     recordDeferredArtifact(result, legacyFile, deferredArtifact.reason, deferredArtifact.recommendation, deferredArtifact.kind, "converter_unavailable");
   }
-  const strictChangesAbsolutePath = path47.join(strictRootAbsolutePath, "changes");
-  const convertedActiveChangeNames = existsSync44(strictChangesAbsolutePath) ? readdirSync18(strictChangesAbsolutePath, { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name !== "archive").map((entry) => entry.name).sort((left, right) => left.localeCompare(right)) : [];
+  const strictChangesAbsolutePath = path48.join(strictRootAbsolutePath, "changes");
+  const convertedActiveChangeNames = existsSync45(strictChangesAbsolutePath) ? readdirSync18(strictChangesAbsolutePath, { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name !== "archive").map((entry) => entry.name).sort((left, right) => left.localeCompare(right)) : [];
   if (convertedActiveChangeNames.length > MAX_ACTIVE_CHANGE_COUNT) {
     const activeChangeList = convertedActiveChangeNames.map((name) => `'${name}'`).join(", ");
     result.warnings.push(makeDiagnostic4("multiple_active_changes", `Migration converted ${convertedActiveChangeNames.length} active changes (${activeChangeList}), but the strict workflow allows at most two active changes at a time.`, `${LEGACY_WORKFLOW_DIR2}/changes`, `${STRICT_WORKFLOW_DIR16}/changes`));
@@ -42248,9 +42463,9 @@ function runMaintenanceCommand(argv) {
 
 // src/cli/cmd-mcp-install.ts
 import { execFileSync, execSync } from "child_process";
-import { existsSync as existsSync45, mkdirSync as mkdirSync8, readFileSync as readFileSync30, statSync as statSync27, writeFileSync as writeFileSync10 } from "fs";
+import { existsSync as existsSync46, mkdirSync as mkdirSync8, readFileSync as readFileSync30, statSync as statSync27, writeFileSync as writeFileSync10 } from "fs";
 import os2 from "os";
-import path48 from "path";
+import path49 from "path";
 import { fileURLToPath as fileURLToPath5 } from "url";
 var MCP_INSTALL_CLIENTS = ["claude-code", "codex", "opencode", "copilot", "json"];
 var MCP_INSTALL_ALL_CLIENTS = MCP_INSTALL_CLIENTS.filter((client) => client !== "json");
@@ -42337,17 +42552,17 @@ function parseMcpInstallArgs(argv) {
   return { ok: true, value: { clients: selected, scope, entryName, projectRoot, configPath } };
 }
 function resolvePackageRoot() {
-  const moduleDir = path48.dirname(fileURLToPath5(import.meta.url));
-  return path48.resolve(moduleDir, "..", "..");
+  const moduleDir = path49.dirname(fileURLToPath5(import.meta.url));
+  return path49.resolve(moduleDir, "..", "..");
 }
 function resolveMcpEntrypointPath(packageRoot) {
-  return path48.join(packageRoot, "dist", "scripts", "strict-spec-driven-mcp.js");
+  return path49.join(packageRoot, "dist", "scripts", "strict-spec-driven-mcp.js");
 }
 function buildServerInvocation(entrypointPath, projectRoot) {
   return { command: "node", args: [entrypointPath, "--project", projectRoot] };
 }
 function parseExistingJsonObject(filePath) {
-  if (!existsSync45(filePath)) {
+  if (!existsSync46(filePath)) {
     return { ok: true, value: {} };
   }
   try {
@@ -42390,24 +42605,24 @@ function mergeCopilotConfig(existing, name, invocation) {
 }
 function userConfigHome() {
   const xdg = process.env.XDG_CONFIG_HOME;
-  return xdg && xdg.length > 0 ? xdg : path48.join(os2.homedir(), ".config");
+  return xdg && xdg.length > 0 ? xdg : path49.join(os2.homedir(), ".config");
 }
 function resolveFileClientTarget(client, scope, projectRoot, configPath) {
   if (client === "json") {
     if (!configPath) {
       return { ok: false, error: "client 'json' requires --config <path>" };
     }
-    return { ok: true, path: path48.resolve(configPath) };
+    return { ok: true, path: path49.resolve(configPath) };
   }
   if (client === "opencode") {
     return {
       ok: true,
-      path: scope === "user" ? path48.join(userConfigHome(), "opencode", "opencode.json") : path48.join(projectRoot, "opencode.json")
+      path: scope === "user" ? path49.join(userConfigHome(), "opencode", "opencode.json") : path49.join(projectRoot, "opencode.json")
     };
   }
   return {
     ok: true,
-    path: scope === "user" ? path48.join(userConfigHome(), "Code", "User", "mcp.json") : path48.join(projectRoot, ".vscode", "mcp.json")
+    path: scope === "user" ? path49.join(userConfigHome(), "Code", "User", "mcp.json") : path49.join(projectRoot, ".vscode", "mcp.json")
   };
 }
 function registerFileClient(client, targetPath, name, invocation) {
@@ -42424,7 +42639,7 @@ function registerFileClient(client, targetPath, name, invocation) {
     content = mergeMcpServersConfig(existing.value, name, invocation);
   }
   try {
-    mkdirSync8(path48.dirname(targetPath), { recursive: true });
+    mkdirSync8(path49.dirname(targetPath), { recursive: true });
     writeFileSync10(targetPath, content);
   } catch (error) {
     return { client, status: "error", detail: `failed to write ${targetPath}: ${error instanceof Error ? error.message : String(error)}` };
@@ -42495,8 +42710,8 @@ function runMcpInstall(argv, deps = DEFAULT_DEPS) {
     writeUsage(USAGE);
     return 1;
   }
-  const projectRoot = path48.resolve(parsed.value.projectRoot ?? process.cwd());
-  if (!existsSync45(projectRoot) || !statSync27(projectRoot).isDirectory()) {
+  const projectRoot = path49.resolve(parsed.value.projectRoot ?? process.cwd());
+  if (!existsSync46(projectRoot) || !statSync27(projectRoot).isDirectory()) {
     writeError(`project root '${projectRoot}' is not a directory`);
     return 1;
   }
@@ -42519,13 +42734,13 @@ function runMcpInstall(argv, deps = DEFAULT_DEPS) {
 }
 
 // src/cli/cmd-operations.ts
-import { existsSync as existsSync50, readFileSync as readFileSync35, statSync as statSync32 } from "fs";
+import { existsSync as existsSync51, readFileSync as readFileSync35, statSync as statSync32 } from "fs";
 import { execSync as execSync2 } from "child_process";
-import path53 from "path";
+import path54 from "path";
 
 // src/skills.ts
-import { existsSync as existsSync48, readdirSync as readdirSync20, readFileSync as readFileSync33, statSync as statSync30 } from "node:fs";
-import path51 from "node:path";
+import { existsSync as existsSync49, readdirSync as readdirSync20, readFileSync as readFileSync33, statSync as statSync30 } from "node:fs";
+import path52 from "node:path";
 
 // src/skills/handoff.ts
 var HARNESS_TOOL_MECHANISM_PATTERN = /\b(?:the|a|your|its|our)\s+`?([A-Z][A-Za-z]*)`?\s+tool\b/g;
@@ -42614,175 +42829,6 @@ function findUnpackagedSkillReferences(text, packagedSkillNames, pattern = ROUTI
   return [...found.entries()].map(([name, line]) => ({ name, line })).sort((left, right) => left.name.localeCompare(right.name));
 }
 
-// src/yaml-authoring-protocol.ts
-var YAML_AUTHORING_PROTOCOL_STEPS = [
-  {
-    order: 1,
-    id: "read-command-help",
-    title: "Read the owning command's machine-readable help",
-    intent: "Learn the command that owns the operation and its documented named arguments, output keys, and exit codes before shaping any input. Where the command scopes its help to one artifact or selector (generate <change-name> <artifact>, roadmap-generate <milestone|planned-change>), read that slice. Help is the contract; a remembered flag is not.",
-    commands: ["<owning-command> --help --json"],
-    necessity: "required"
-  },
-  {
-    order: 2,
-    id: "resolve-schema",
-    title: "Resolve the target artifact's schema",
-    intent: "Confirm the artifact's required fields, enums, and relationships from its registered schema rather than inferring them from a similar artifact.",
-    commands: ["schema-list", "schema-show <schema-key>"],
-    necessity: "on-demand",
-    onDemandWhen: "the owning command's help, scoped to the target artifact where the command supports it, leaves a field, enum, or nesting question unanswered"
-  },
-  {
-    order: 3,
-    id: "inspect-example",
-    title: "Inspect the registered minimal example",
-    intent: "See one known-valid document of this artifact type, which resolves shape questions the schema states abstractly. The example is read-only reference; it is never copied into place as a starting file.",
-    commands: ["sample-list", "sample-show <example-key>"],
-    necessity: "on-demand",
-    onDemandWhen: "the owning command's help, scoped to the target artifact where the command supports it, leaves a field, enum, or nesting question unanswered"
-  },
-  {
-    order: 4,
-    id: "translate-to-named-arguments",
-    title: "Translate confirmed facts into documented named arguments",
-    intent: "Express the intended change as the command's own semantic arguments. Every value must trace to something confirmed in the request, the schema, or repository evidence — an unconfirmed field is an open question, not a default.",
-    commands: [],
-    necessity: "required"
-  },
-  {
-    order: 5,
-    id: "execute-owning-command",
-    title: "Execute the owning command with those arguments",
-    intent: "Perform the mutation through the command that owns it. Raw YAML payloads, heredocs, temporary artifact files, arbitrary output paths, and direct file edits are not part of this protocol.",
-    commands: ["<owning-command> --<named-args>"],
-    necessity: "required"
-  },
-  {
-    order: 6,
-    id: "inspect-structured-result",
-    title: "Inspect the structured result and changed paths",
-    intent: "Read the returned result rather than assuming success. A result reporting incompleteness is a successful write with more work to do, not a failure to retry; diagnostics name what is missing.",
-    commands: [],
-    necessity: "required"
-  },
-  {
-    order: 7,
-    id: "validate-artifact",
-    title: "Run the artifact's validation command",
-    intent: "Confirm the artifact and the state it participates in are valid after the write, which catches cross-file consequences a single mutation's own result cannot report.",
-    commands: ["<validation-command>"],
-    necessity: "required"
-  }
-];
-var YAML_AUTHORING_PROTOCOL_BOUNDARY = {
-  id: "no-direct-edit-fallback",
-  title: "Stop rather than edit YAML directly",
-  statement: "When a required command, argument, or artifact kind is unavailable, stop and report the missing capability. Editing the YAML directly, writing a raw payload, or scripting around the CLI is never an available fallback, and an unavailable command is a reason to stop rather than a reason to improvise.",
-  reportContains: [
-    "the operation that could not be completed",
-    "the artifact kind and target artifact it would have written",
-    "the command or argument that is missing",
-    "the discovery commands already consulted"
-  ]
-};
-function getYamlAuthoringProtocol() {
-  return {
-    steps: YAML_AUTHORING_PROTOCOL_STEPS,
-    boundary: YAML_AUTHORING_PROTOCOL_BOUNDARY
-  };
-}
-function unique(values) {
-  return [...new Set(values)];
-}
-function assetStep(step, listCommand, showCommandPrefix, artifactTypes, keyOf, cachedPathOf, assetLabel) {
-  const withKey = artifactTypes.filter((entry) => keyOf(entry) !== undefined);
-  const showCommands = unique(withKey.flatMap((entry) => entry.inspectWith.filter((command) => command.startsWith(showCommandPrefix))));
-  if (withKey.length === 0 || showCommands.length === 0) {
-    return {
-      ...step,
-      commands: [listCommand],
-      unavailable: `no registered ${assetLabel} covers this artifact kind`
-    };
-  }
-  const uncached = withKey.filter((entry) => cachedPathOf(entry) === undefined);
-  return {
-    ...step,
-    commands: showCommands,
-    ...uncached.length === 0 ? {} : {
-      unavailable: `the shared schema cache does not hold the ${assetLabel} for ${uncached.map((entry) => entry.artifactType).join(", ")}; use the bundled key`
-    }
-  };
-}
-function scopedHelpCommand(command, family) {
-  if (command === "generate") {
-    const familyTypes = new Set(family.artifactTypes.map((entry) => entry.artifactType));
-    const artifacts = GENERATABLE_ARTIFACTS.filter((artifact) => familyTypes.has(GENERATABLE_ARTIFACT_TYPES[artifact]));
-    if (artifacts.length > 0)
-      return `generate <change-name> <${artifacts.join("|")}> --help --json`;
-  }
-  if (command === "roadmap-generate")
-    return "roadmap-generate <milestone|planned-change> --help --json";
-  return `${command} --help --json`;
-}
-function bindYamlAuthoringProtocol(family) {
-  const mutatingCommands = family.cliOwners;
-  const artifactTypes = family.artifactTypes.map((entry) => ({
-    artifactType: entry.artifactType,
-    ...entry.schemaId !== undefined ? { schemaId: entry.schemaId } : {},
-    ...entry.schemaKey !== undefined ? { schemaKey: entry.schemaKey } : {},
-    ...entry.schemaFilePath !== undefined ? { schemaFilePath: entry.schemaFilePath } : {},
-    ...entry.exampleKey !== undefined ? { exampleKey: entry.exampleKey } : {},
-    ...entry.exampleFilePath !== undefined ? { exampleFilePath: entry.exampleFilePath } : {},
-    inspectWith: entry.inspectWith
-  }));
-  const steps = YAML_AUTHORING_PROTOCOL_STEPS.map((step) => {
-    switch (step.id) {
-      case "read-command-help":
-      case "execute-owning-command":
-        return mutatingCommands.length === 0 ? {
-          ...step,
-          commands: [],
-          unavailable: "the inventory records no CLI owner for this artifact kind"
-        } : {
-          ...step,
-          commands: mutatingCommands.map((command) => step.id === "read-command-help" ? scopedHelpCommand(command, family) : `${command} --<named-args>`)
-        };
-      case "resolve-schema":
-        return assetStep(step, "schema-list", "schema-show ", artifactTypes, (entry) => entry.schemaKey, (entry) => entry.schemaFilePath, "schema");
-      case "inspect-example":
-        return assetStep(step, "sample-list", "sample-show ", artifactTypes, (entry) => entry.exampleKey, (entry) => entry.exampleFilePath, "example");
-      case "validate-artifact":
-        return family.validationCommand === undefined ? {
-          ...step,
-          commands: [],
-          unavailable: "the inventory records no validation command for this artifact kind"
-        } : { ...step, commands: [family.validationCommand] };
-      default:
-        return { ...step };
-    }
-  });
-  return {
-    artifactKind: family.kind,
-    ownership: family.ownership,
-    artifactTypes,
-    pathPatterns: family.pathPatterns,
-    ...family.schemaKey !== undefined ? { schemaKey: family.schemaKey } : {},
-    ...family.schemaFilePath !== undefined ? { schemaFilePath: family.schemaFilePath } : {},
-    ...family.exampleKey !== undefined ? { exampleKey: family.exampleKey } : {},
-    ...family.exampleFilePath !== undefined ? { exampleFilePath: family.exampleFilePath } : {},
-    ...family.validationCommand !== undefined ? { validationCommand: family.validationCommand } : {},
-    operations: YAML_SURFACE_OPERATIONS.map((operation) => ({
-      operation,
-      state: family.operations[operation].state,
-      cliOwned: family.operations[operation].cliOwned,
-      commands: family.operations[operation].commands
-    })),
-    steps,
-    boundary: YAML_AUTHORING_PROTOCOL_BOUNDARY
-  };
-}
-
 // src/skills/model.ts
 var REQUIRED_METADATA_FIELDS = ["skill_id", "author", "type", "version"];
 var EXPECTED_SCRIPT_SYMLINK = "../../dist/scripts";
@@ -42812,11 +42858,7 @@ var REQUIREMENT_INTERROGATION_SKILLS = [
 var AUTHORING_PROTOCOL_POINTER_COMMAND = `${COMMAND_PREFIX} yaml-authoring-protocol`;
 var REQUIREMENT_INTERROGATION_HEADING = "## Requirement Interrogation";
 var CHANGE_INTAKE_GATE_HEADING = "## Change Intake Question Gate";
-var PREFERRED_HUMAN_LANGUAGE_HEADING = "## Preferred Human Language";
-var PREFERRED_HUMAN_LANGUAGE_IDENTIFIERS = [
-  ".strict-spec-driven/config.yaml",
-  "preferred_human_language"
-];
+var SHARED_GUIDANCE_IDENTIFIERS = [CHECK_WORKFLOW_STATE_COMMAND];
 var TASK_GENERATOR_PATTERNS = [
   /generate\s+<change(?:-name)?>\s+tasks/,
   /tasks\s+--(?:implementation|testing|verification)\b/
@@ -43208,16 +43250,16 @@ function validatePlanningSkillContent(skillName, content, commands, skillPath, d
   validateSkillContentAgainstExpectation(skillName, content, commands, skillPath, diagnostics, PLANNING_STRICT_SKILL_EXPECTATIONS, "skill.planning", "strict planning skill");
 }
 var normalizeWhitespace3 = (text) => text.replace(/\s+/g, " ");
-function skillSection(content, heading) {
-  const start = content.indexOf(heading);
-  if (start === -1)
+function anchoredSection(content, heading) {
+  const start = headingOffsets(content, heading)[0];
+  if (start === undefined)
     return;
   const next = content.indexOf(`
 ## `, start + heading.length);
   return next === -1 ? content.slice(start) : content.slice(start, next);
 }
-function authoringProtocolSection(content) {
-  return skillSection(content, AUTHORING_PROTOCOL_HEADING);
+function sharedGuidanceSection(content) {
+  return anchoredSection(content, SHARED_GUIDANCE_HEADING);
 }
 var PROSE_ABBREVIATIONS = ["e.g.", "i.e.", "etc.", "vs.", "cf."];
 function countProseSentences(text) {
@@ -43227,44 +43269,51 @@ function countProseSentences(text) {
   }
   return (masked.match(/[.!?](\s|$)/g) ?? []).length;
 }
-function validatePreferredHumanLanguageGuidance(content, skillPath, diagnostics) {
-  const section = skillSection(content, PREFERRED_HUMAN_LANGUAGE_HEADING);
+function validateSharedGuidance(content, skillPath, diagnostics) {
+  for (const heading of RETIRED_GUIDANCE_HEADINGS) {
+    if (anchoredSection(content, heading) === undefined)
+      continue;
+    diagnostics.push(makeDiagnostic5("skill.shared_guidance.retired_section", skillPath, `the ${heading.replace(/^## /, "")} section is retired; state the guidance in the one Shared Guidance sentence, which points at check-workflow-state`, SHARED_GUIDANCE_HEADING, heading));
+  }
+  const section = sharedGuidanceSection(content);
   if (section === undefined) {
-    diagnostics.push(makeDiagnostic5("skill.preferred_human_language.section.missing", skillPath, "every bundled strict skill must carry a preferred human language section", PREFERRED_HUMAN_LANGUAGE_HEADING));
+    diagnostics.push(makeDiagnostic5("skill.shared_guidance.section.missing", skillPath, "every bundled strict skill must carry a shared guidance section", SHARED_GUIDANCE_HEADING));
     return;
   }
-  for (const identifier of PREFERRED_HUMAN_LANGUAGE_IDENTIFIERS) {
-    if (section.includes(identifier))
-      continue;
-    diagnostics.push(makeDiagnostic5("skill.preferred_human_language.element.missing", skillPath, `preferred human language guidance must name ${identifier}`, identifier));
+  const occurrences = headingOffsets(content, SHARED_GUIDANCE_HEADING).length;
+  if (occurrences > 1) {
+    diagnostics.push(makeDiagnostic5("skill.shared_guidance.duplicate", skillPath, "a skill carries exactly one shared guidance section", "1 section", `${occurrences} sections`));
   }
-  const body = section.slice(PREFERRED_HUMAN_LANGUAGE_HEADING.length);
-  const sentenceCount = countProseSentences(body);
+  const normalized = normalizeWhitespace3(section);
+  for (const identifier of SHARED_GUIDANCE_IDENTIFIERS) {
+    if (normalized.includes(identifier))
+      continue;
+    diagnostics.push(makeDiagnostic5("skill.shared_guidance.element.missing", skillPath, `shared guidance must name ${identifier}, which reports the preferred human language and the YAML authoring protocol`, identifier));
+  }
+  const sentenceCount = countProseSentences(section.slice(SHARED_GUIDANCE_HEADING.length));
   if (sentenceCount > 1) {
-    diagnostics.push(makeDiagnostic5("skill.preferred_human_language.not_single_sentence", skillPath, "preferred human language guidance must be stated as a single sentence, not a restated paragraph; fold any skill-specific rider into that sentence", "1 sentence", `${sentenceCount} sentences`));
+    diagnostics.push(makeDiagnostic5("skill.shared_guidance.not_single_sentence", skillPath, "shared guidance must be stated as a single sentence, not a restated paragraph; fold any skill-specific rider into that sentence", "1 sentence", `${sentenceCount} sentences`));
   }
 }
 function validateAuthoringProtocolPointer(content, skillPath, diagnostics) {
   if (!isMutationCapableSkill(content))
     return;
-  const section = authoringProtocolSection(content);
-  if (section === undefined) {
-    diagnostics.push(makeDiagnostic5("skill.authoring_protocol.section.missing", skillPath, "mutation-capable skill must carry a CLI-only YAML authoring pointer section", AUTHORING_PROTOCOL_HEADING));
+  const section = sharedGuidanceSection(content);
+  if (section === undefined)
     return;
-  }
   const normalized = normalizeWhitespace3(section);
   if (!normalized.includes(AUTHORING_PROTOCOL_POINTER_COMMAND)) {
-    diagnostics.push(makeDiagnostic5("skill.authoring_protocol.pointer.missing", skillPath, "mutation-capable skill must name the command that renders the live authoring protocol", `${AUTHORING_PROTOCOL_POINTER_COMMAND} <artifact-kind>`));
+    diagnostics.push(makeDiagnostic5("skill.authoring_protocol.pointer.missing", skillPath, "mutation-capable skill must name, in its shared guidance, the command that renders the live authoring protocol", `${AUTHORING_PROTOCOL_POINTER_COMMAND} <artifact-kind>`));
   }
   const { artifactKinds } = loadPolicyRegistry();
   const namedKinds = [...artifactKinds].filter((kind) => normalized.includes(`\`${kind}\``));
   if (namedKinds.length === 0) {
-    diagnostics.push(makeDiagnostic5("skill.authoring_protocol.artifact_kind.missing", skillPath, "mutation-capable skill must name the artifact kinds it writes, so the pointer command can be run for them", "an artifact kind registered in inventory/yaml-mutation-surfaces.yaml"));
+    diagnostics.push(makeDiagnostic5("skill.authoring_protocol.artifact_kind.missing", skillPath, "mutation-capable skill must name, in its shared guidance, the artifact kinds it writes, so the authoring protocol can be run for them", "an artifact kind registered in inventory/yaml-mutation-surfaces.yaml"));
   }
   for (const step of YAML_AUTHORING_PROTOCOL_STEPS) {
     if (!normalized.includes(normalizeWhitespace3(step.title)))
       continue;
-    diagnostics.push(makeDiagnostic5("skill.authoring_protocol.step.restated", skillPath, `mutation-capable skill must not restate protocol step '${step.id}', which the pointer command renders bound to the artifact kind`, `${AUTHORING_PROTOCOL_POINTER_COMMAND} <artifact-kind>`, step.title));
+    diagnostics.push(makeDiagnostic5("skill.authoring_protocol.step.restated", skillPath, `mutation-capable skill must not restate protocol step '${step.id}', which strict-spec-cli yaml-authoring-protocol renders bound to the artifact kind`, `${AUTHORING_PROTOCOL_POINTER_COMMAND} <artifact-kind>`, step.title));
   }
 }
 function validateCliOnlyYamlPolicy(skillName, content, commands, skillPath, diagnostics) {
@@ -43361,7 +43410,7 @@ function validateCommandSection(skillName, content, skillPath, diagnostics) {
   validateRoadmapSkillContent(skillName, content, normalizedCommands, skillPath, diagnostics);
   validatePlanningSkillContent(skillName, content, normalizedCommands, skillPath, diagnostics);
   validateStrictWorkflowStateGuidance(skillName, normalizedCommands, skillPath, diagnostics);
-  validatePreferredHumanLanguageGuidance(content, skillPath, diagnostics);
+  validateSharedGuidance(content, skillPath, diagnostics);
   validateJudgmentSections(skillName, content, skillPath, diagnostics);
   validateTaskListAuthoring(content, normalizedCommands, skillPath, diagnostics);
   validateCliOnlyYamlPolicy(skillName, content, normalizedCommands, skillPath, diagnostics);
@@ -43395,12 +43444,12 @@ function sortDiagnostics2(diagnostics) {
 }
 
 // src/skills/fs-checks.ts
-import { existsSync as existsSync46, lstatSync as lstatSync2, readFileSync as readFileSync31, readlinkSync as readlinkSync2, statSync as statSync28 } from "node:fs";
-import path49 from "node:path";
+import { existsSync as existsSync47, lstatSync as lstatSync2, readFileSync as readFileSync31, readlinkSync as readlinkSync2, statSync as statSync28 } from "node:fs";
+import path50 from "node:path";
 function validateRequiredSymlink(skillDir, skillName, entryName, expectedTarget, diagnostics) {
-  const entryPath = path49.join(skillDir, entryName);
-  const relativeSkillPath = path49.join("skills", skillName, entryName);
-  if (!existsSync46(entryPath)) {
+  const entryPath = path50.join(skillDir, entryName);
+  const relativeSkillPath = path50.join("skills", skillName, entryName);
+  if (!existsSync47(entryPath)) {
     diagnostics.push(makeDiagnostic5(`skill.${entryName}_symlink.missing`, relativeSkillPath, `skill '${skillName}' is missing required ${entryName} symlink`));
     return;
   }
@@ -43415,15 +43464,15 @@ function validateRequiredSymlink(skillDir, skillName, entryName, expectedTarget,
     diagnostics.push(makeDiagnostic5(`skill.${entryName}_symlink.invalid_target`, relativeSkillPath, `skill '${skillName}' ${entryName} symlink must point to '${normalizedExpected}'`, normalizedExpected, target));
     return;
   }
-  const resolved = path49.resolve(skillDir, target);
-  if (!existsSync46(resolved) || !statSync28(resolved).isDirectory()) {
+  const resolved = path50.resolve(skillDir, target);
+  if (!existsSync47(resolved) || !statSync28(resolved).isDirectory()) {
     diagnostics.push(makeDiagnostic5(`skill.${entryName}_symlink.broken`, relativeSkillPath, `skill '${skillName}' ${entryName} symlink target does not resolve to a directory`));
   }
 }
 function validateMarketplaceMetadata(rootDir, skillNames, diagnostics) {
-  const metadataPath = path49.join(rootDir, "skills", "marketplace.json");
-  const relativeMetadataPath = path49.join("skills", "marketplace.json");
-  if (!existsSync46(metadataPath)) {
+  const metadataPath = path50.join(rootDir, "skills", "marketplace.json");
+  const relativeMetadataPath = path50.join("skills", "marketplace.json");
+  if (!existsSync47(metadataPath)) {
     diagnostics.push(makeDiagnostic5("skills.marketplace.missing", relativeMetadataPath, "skills marketplace metadata file is missing"));
     return 0;
   }
@@ -43555,13 +43604,13 @@ function validateLegacyReferences(skillName, content, skillPath, diagnostics) {
 }
 
 // src/skills/package-names.ts
-import { existsSync as existsSync47, readdirSync as readdirSync19, readFileSync as readFileSync32, statSync as statSync29 } from "node:fs";
-import path50 from "node:path";
+import { existsSync as existsSync48, readdirSync as readdirSync19, readFileSync as readFileSync32, statSync as statSync29 } from "node:fs";
+import path51 from "node:path";
 var RETIRED_SKILLS_FILE = "retired-skills.json";
 var byName = (left, right) => left.localeCompare(right);
 function readRetiredSkillNames(rootDir) {
-  const listPath = path50.join(rootDir, RETIRED_SKILLS_FILE);
-  if (!existsSync47(listPath))
+  const listPath = path51.join(rootDir, RETIRED_SKILLS_FILE);
+  if (!existsSync48(listPath))
     return { names: [], present: false, problems: [] };
   let parsed;
   try {
@@ -43651,9 +43700,9 @@ function validateRetiredSkillList(rootDir, packagedNames, diagnostics) {
 // src/skills.ts
 function validateStrictSkillPackaging(rootDir) {
   const diagnostics = [];
-  const skillsRoot = path51.join(rootDir, "skills");
+  const skillsRoot = path52.join(rootDir, "skills");
   const relativeSkillsRoot = "skills";
-  if (!existsSync48(skillsRoot) || !statSync30(skillsRoot).isDirectory()) {
+  if (!existsSync49(skillsRoot) || !statSync30(skillsRoot).isDirectory()) {
     diagnostics.push(makeDiagnostic5("skills.directory.missing", relativeSkillsRoot, "skills directory is missing"));
     return {
       valid: false,
@@ -43669,18 +43718,18 @@ function validateStrictSkillPackaging(rootDir) {
   const skillNames = readdirSync20(skillsRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort((a, b) => a.localeCompare(b));
   const skillContents = new Map;
   for (const skillName of skillNames) {
-    const skillFilePath = path51.join(skillsRoot, skillName, "SKILL.md");
-    if (existsSync48(skillFilePath))
+    const skillFilePath = path52.join(skillsRoot, skillName, "SKILL.md");
+    if (existsSync49(skillFilePath))
       skillContents.set(skillName, readFileSync33(skillFilePath, "utf8"));
   }
   for (const skillName of skillNames) {
-    const skillDir = path51.join(skillsRoot, skillName);
-    const skillPath = path51.join("skills", skillName, "SKILL.md");
+    const skillDir = path52.join(skillsRoot, skillName);
+    const skillPath = path52.join("skills", skillName, "SKILL.md");
     if (!hasStrictSkillNamePrefix(skillName)) {
-      diagnostics.push(makeDiagnostic5("skill.directory.legacy_name", path51.join("skills", skillName), "skill directory must use strict prefix", STRICT_SKILL_NAME_PREFIX_EXPECTATION, skillName));
+      diagnostics.push(makeDiagnostic5("skill.directory.legacy_name", path52.join("skills", skillName), "skill directory must use strict prefix", STRICT_SKILL_NAME_PREFIX_EXPECTATION, skillName));
     }
-    const skillFilePath = path51.join(skillDir, "SKILL.md");
-    if (!existsSync48(skillFilePath)) {
+    const skillFilePath = path52.join(skillDir, "SKILL.md");
+    if (!existsSync49(skillFilePath)) {
       diagnostics.push(makeDiagnostic5("skill.file.missing", skillPath, "skill directory must include SKILL.md"));
       continue;
     }
@@ -43713,18 +43762,18 @@ function validateStrictSkillPackaging(rootDir) {
 }
 
 // src/cli/tech-status.ts
-import { existsSync as existsSync49, readFileSync as readFileSync34, statSync as statSync31 } from "fs";
-import path52 from "path";
-var STRICT_TECH_DIR = path52.join(".strict-spec-driven", "tech");
+import { existsSync as existsSync50, readFileSync as readFileSync34, statSync as statSync31 } from "fs";
+import path53 from "path";
+var STRICT_TECH_DIR = path53.join(".strict-spec-driven", "tech");
 var EXCLUDED_TECH_BASENAMES2 = new Set(["INDEX.yaml"]);
 function listTechFiles2(techDir) {
   return listFilesRecursive(techDir).filter((filePath) => {
-    const basename = path52.basename(filePath);
+    const basename = path53.basename(filePath);
     return basename.endsWith(".yaml") && !EXCLUDED_TECH_BASENAMES2.has(basename);
   });
 }
 function getTechStatus(rootDir) {
-  const techDir = path52.join(rootDir, STRICT_TECH_DIR);
+  const techDir = path53.join(rootDir, STRICT_TECH_DIR);
   const empty = {
     techDirExists: false,
     standardCount: 0,
@@ -43732,7 +43781,7 @@ function getTechStatus(rootDir) {
     strengthCounts: { MUST: 0, SHOULD: 0, MAY: 0 },
     standards: []
   };
-  if (!existsSync49(techDir) || !statSync31(techDir).isDirectory()) {
+  if (!existsSync50(techDir) || !statSync31(techDir).isDirectory()) {
     return empty;
   }
   const standards = [];
@@ -43795,8 +43844,8 @@ function runShip(argv) {
   const rootDir = process.cwd();
   const archiveRoot = getArchiveDir(rootDir);
   let resolvedArchiveName = null;
-  const exactDir = path53.join(archiveRoot, target);
-  if (existsSync50(exactDir) && statSync32(exactDir).isDirectory()) {
+  const exactDir = path54.join(archiveRoot, target);
+  if (existsSync51(exactDir) && statSync32(exactDir).isDirectory()) {
     resolvedArchiveName = target;
   } else {
     const bareMatches = findArchivedMatchesByBareName(rootDir, target);
@@ -43814,11 +43863,11 @@ function runShip(argv) {
     writeError(`archived change '${target}' not found`);
     return 1;
   }
-  const resolvedArchiveDir = path53.join(archiveRoot, resolvedArchiveName);
+  const resolvedArchiveDir = path54.join(archiveRoot, resolvedArchiveName);
   const archivePath = normalizeRepoRelativePath2(rootDir, resolvedArchiveDir);
   let proposalSummary = "";
-  const proposalPath = path53.join(resolvedArchiveDir, "proposal.yaml");
-  if (existsSync50(proposalPath)) {
+  const proposalPath = path54.join(resolvedArchiveDir, "proposal.yaml");
+  if (existsSync51(proposalPath)) {
     try {
       const proposalDoc = parseYamlDocument(readFileSync35(proposalPath, "utf8"));
       const summary = proposalDoc.summary;
@@ -43889,7 +43938,7 @@ function runCommitAndPush(argv) {
     const match = ARCHIVE_DATE_PATTERN.exec(name);
     return match ? {
       dirName: name,
-      createdAtMs: getDirectoryCreationTimeMs(path53.join(archiveRoot, name)),
+      createdAtMs: getDirectoryCreationTimeMs(path54.join(archiveRoot, name)),
       bareName: match[2]
     } : null;
   }).filter((entry) => entry !== null).sort((a, b) => b.createdAtMs - a.createdAtMs || b.dirName.localeCompare(a.dirName));
@@ -44171,8 +44220,8 @@ function runSceneStatus(argv) {
 }
 
 // src/spec-tech-author.ts
-import { existsSync as existsSync51, readdirSync as readdirSync21 } from "fs";
-import path54 from "path";
+import { existsSync as existsSync52, readdirSync as readdirSync21 } from "fs";
+import path55 from "path";
 var STRICT_WORKFLOW_DIR18 = ".strict-spec-driven";
 var SPEC_ROOT = `${STRICT_WORKFLOW_DIR18}/specs`;
 var TECH_ROOT = `${STRICT_WORKFLOW_DIR18}/tech`;
@@ -44207,15 +44256,15 @@ function appendUnique4(existing, additions) {
   return [...new Set([...existing, ...additions])];
 }
 function toRepoPath2(rootDir, absolutePath) {
-  return path54.relative(rootDir, absolutePath).split(path54.sep).join("/");
+  return path55.relative(rootDir, absolutePath).split(path55.sep).join("/");
 }
 function listYamlFiles6(directoryPath) {
-  if (!existsSync51(directoryPath))
+  if (!existsSync52(directoryPath))
     return [];
   const files = [];
   const walk = (currentPath) => {
     for (const entry of readdirSync21(currentPath, { withFileTypes: true }).sort((left, right) => left.name.localeCompare(right.name))) {
-      const entryPath = path54.join(currentPath, entry.name);
+      const entryPath = path55.join(currentPath, entry.name);
       if (entry.isDirectory())
         walk(entryPath);
       else if (entry.isFile() && /\.ya?ml$/u.test(entry.name))
@@ -44231,18 +44280,18 @@ function assertId(id, label) {
 }
 function canonicalArtifactPath(familyRoot, id, suppliedPath, flagName) {
   const candidate = suppliedPath ?? `${familyRoot}/${id}.yaml`;
-  const normalized = path54.posix.normalize(candidate.replaceAll("\\", "/"));
-  if (path54.isAbsolute(candidate) || normalized === familyRoot || !normalized.startsWith(`${familyRoot}/`) || !normalized.endsWith(".yaml") || path54.posix.basename(normalized) === "INDEX.yaml") {
+  const normalized = path55.posix.normalize(candidate.replaceAll("\\", "/"));
+  if (path55.isAbsolute(candidate) || normalized === familyRoot || !normalized.startsWith(`${familyRoot}/`) || !normalized.endsWith(".yaml") || path55.posix.basename(normalized) === "INDEX.yaml") {
     throw new Error(`${flagName} must name a .yaml file below ${familyRoot}/ and cannot name INDEX.yaml`);
   }
   return normalized;
 }
 function loadArtifacts(rootDir, familyRoot, artifactType, headerField) {
-  const absoluteRoot = path54.join(rootDir, familyRoot);
+  const absoluteRoot = path55.join(rootDir, familyRoot);
   const loaded = [];
   const byId = new Map;
   for (const absolutePath of listYamlFiles6(absoluteRoot)) {
-    if (path54.basename(absolutePath) === "INDEX.yaml")
+    if (path55.basename(absolutePath) === "INDEX.yaml")
       continue;
     const artifact = parseYamlFile(absolutePath);
     if (artifact.artifact_type !== artifactType)
@@ -44261,8 +44310,8 @@ function loadArtifacts(rootDir, familyRoot, artifactType, headerField) {
   return loaded;
 }
 function readIndex(rootDir, repoPath, base) {
-  const absolutePath = path54.join(rootDir, repoPath);
-  return existsSync51(absolutePath) ? { artifact: parseYamlFile(absolutePath), exists: true } : { artifact: base, exists: false };
+  const absolutePath = path55.join(rootDir, repoPath);
+  return existsSync52(absolutePath) ? { artifact: parseYamlFile(absolutePath), exists: true } : { artifact: base, exists: false };
 }
 function schemaIssues2(artifactType, value, artifactPath) {
   return validateArtifact(loadBundledSchemaByArtifactType(artifactType), value, artifactPath).diagnostics.map((entry) => ({
@@ -44479,14 +44528,14 @@ function buildTechIndex(rootDir, loaded, targetPath, candidate) {
   return index;
 }
 function activeDeltaPaths(rootDir, relativeDirectory, targetField, id) {
-  const changesRoot = path54.join(rootDir, STRICT_WORKFLOW_DIR18, "changes");
-  if (!existsSync51(changesRoot))
+  const changesRoot = path55.join(rootDir, STRICT_WORKFLOW_DIR18, "changes");
+  if (!existsSync52(changesRoot))
     return [];
   const references = [];
   for (const entry of readdirSync21(changesRoot, { withFileTypes: true }).sort((left, right) => left.name.localeCompare(right.name))) {
     if (!entry.isDirectory() || entry.name === "archive")
       continue;
-    const deltaRoot = path54.join(changesRoot, entry.name, relativeDirectory);
+    const deltaRoot = path55.join(changesRoot, entry.name, relativeDirectory);
     for (const deltaPath of listYamlFiles6(deltaRoot)) {
       const artifact = parseYamlFile(deltaPath);
       if (artifact[targetField] === id)
@@ -44540,7 +44589,7 @@ function authorMainSpec(rootDir, input) {
   const existing = loaded.find((entry) => entry.id === input.id);
   const suppliedPath = input.specPath === undefined ? undefined : canonicalArtifactPath(SPEC_ROOT, input.id, input.specPath, "--spec-path");
   const targetPath = existing?.repoPath ?? canonicalArtifactPath(SPEC_ROOT, input.id, suppliedPath, "--spec-path");
-  const absolutePath = path54.join(rootDir, targetPath);
+  const absolutePath = path55.join(rootDir, targetPath);
   const operation = input.delete ? "delete" : existing === undefined ? "create" : "update";
   if (input.delete && existing === undefined)
     throw new Error(`main spec '${input.id}' does not exist`);
@@ -44561,7 +44610,7 @@ function authorMainSpec(rootDir, input) {
         artifactFamily: "spec-state",
         artifactId: input.id,
         schemaId: MAIN_SPEC_SCHEMA_ID,
-        familyRoot: path54.join(rootDir, SPEC_ROOT),
+        familyRoot: path55.join(rootDir, SPEC_ROOT),
         absolutePath,
         operation,
         ...candidate === undefined ? editDuringDelete ? { candidate: {} } : {} : { candidate, validateCandidate: (value, context) => schemaIssues2("main_spec", value, context.artifactPath) }
@@ -44570,8 +44619,8 @@ function authorMainSpec(rootDir, input) {
         artifactFamily: "spec-state",
         artifactId: "spec-index",
         schemaId: SPEC_INDEX_SCHEMA_ID,
-        familyRoot: path54.join(rootDir, SPEC_ROOT),
-        absolutePath: path54.join(rootDir, SPEC_INDEX_PATH3),
+        familyRoot: path55.join(rootDir, SPEC_ROOT),
+        absolutePath: path55.join(rootDir, SPEC_INDEX_PATH3),
         operation: index ? "update" : "create",
         role: "reference",
         candidate: indexCandidate,
@@ -44590,7 +44639,7 @@ function authorMainTech(rootDir, input) {
   const existing = loaded.find((entry) => entry.id === input.id);
   const suppliedPath = input.techPath === undefined ? undefined : canonicalArtifactPath(TECH_ROOT, input.id, input.techPath, "--tech-path");
   const targetPath = existing?.repoPath ?? canonicalArtifactPath(TECH_ROOT, input.id, suppliedPath, "--tech-path");
-  const absolutePath = path54.join(rootDir, targetPath);
+  const absolutePath = path55.join(rootDir, targetPath);
   const operation = input.delete ? "delete" : existing === undefined ? "create" : "update";
   if (input.delete && existing === undefined)
     throw new Error(`technical standard '${input.id}' does not exist`);
@@ -44611,7 +44660,7 @@ function authorMainTech(rootDir, input) {
         artifactFamily: "tech-state",
         artifactId: input.id,
         schemaId: MAIN_TECH_SCHEMA_ID,
-        familyRoot: path54.join(rootDir, TECH_ROOT),
+        familyRoot: path55.join(rootDir, TECH_ROOT),
         absolutePath,
         operation,
         ...candidate === undefined ? editDuringDelete ? { candidate: {} } : {} : { candidate, validateCandidate: (value, context) => schemaIssues2("main_tech", value, context.artifactPath) }
@@ -44620,8 +44669,8 @@ function authorMainTech(rootDir, input) {
         artifactFamily: "tech-state",
         artifactId: "tech-index",
         schemaId: TECH_INDEX_SCHEMA_ID,
-        familyRoot: path54.join(rootDir, TECH_ROOT),
-        absolutePath: path54.join(rootDir, TECH_INDEX_PATH),
+        familyRoot: path55.join(rootDir, TECH_ROOT),
+        absolutePath: path55.join(rootDir, TECH_INDEX_PATH),
         operation: index ? "update" : "create",
         role: "reference",
         candidate: indexCandidate,
@@ -45042,10 +45091,10 @@ function runYamlSurfaceShow(argv) {
 }
 
 // src/bundled-asset-mutation.ts
-import { existsSync as existsSync52, mkdtempSync, readFileSync as readFileSync36, readdirSync as readdirSync22, rmSync as rmSync5, statSync as statSync33, writeFileSync as writeFileSync11 } from "fs";
+import { existsSync as existsSync53, mkdtempSync, readFileSync as readFileSync36, readdirSync as readdirSync22, rmSync as rmSync5, statSync as statSync33, writeFileSync as writeFileSync11 } from "fs";
 import { spawnSync as spawnSync2 } from "child_process";
 import { tmpdir } from "os";
-import path55 from "path";
+import path56 from "path";
 import { fileURLToPath as fileURLToPath6 } from "url";
 
 // src/yaml-document-preserve.ts
@@ -45589,16 +45638,16 @@ var CHECKOUT_MARKERS = [
 ];
 var EMBEDDED_BUNDLE_PATH = "src/embedded-templates.ts";
 function toPosix6(value) {
-  return value.split(path55.sep).join("/");
+  return value.split(path56.sep).join("/");
 }
 function moduleRepositoryRoot() {
-  return path55.join(path55.dirname(fileURLToPath6(import.meta.url)), "..");
+  return path56.join(path56.dirname(fileURLToPath6(import.meta.url)), "..");
 }
 function resolveCheckoutRoot(candidateRoot) {
   const candidates = candidateRoot ? [candidateRoot] : [process.cwd(), moduleRepositoryRoot()];
   for (const candidate of candidates) {
-    const resolved = path55.resolve(candidate);
-    if (CHECKOUT_MARKERS.every((marker) => existsSync52(path55.join(resolved, marker))))
+    const resolved = path56.resolve(candidate);
+    if (CHECKOUT_MARKERS.every((marker) => existsSync53(path56.join(resolved, marker))))
       return resolved;
   }
   return;
@@ -45626,14 +45675,14 @@ function refusal(family, code, message, assetPath) {
 function resolveAssetPath(family, assetName, rootDir) {
   const descriptor = FAMILIES[family];
   if (descriptor.singleton) {
-    if (assetName && assetName !== descriptor.singleton && assetName !== toPosix6(path55.join(descriptor.familyRoot, descriptor.singleton))) {
+    if (assetName && assetName !== descriptor.singleton && assetName !== toPosix6(path56.join(descriptor.familyRoot, descriptor.singleton))) {
       return { error: `${family} holds only ${descriptor.singleton}` };
     }
-    return { assetPath: toPosix6(path55.join(descriptor.familyRoot, descriptor.singleton)), familyRoot: descriptor.familyRoot };
+    return { assetPath: toPosix6(path56.join(descriptor.familyRoot, descriptor.singleton)), familyRoot: descriptor.familyRoot };
   }
   if (!assetName)
     return { error: `${family} requires an asset name` };
-  if (path55.isAbsolute(assetName) || assetName.split(/[\\/]/).includes("..")) {
+  if (path56.isAbsolute(assetName) || assetName.split(/[\\/]/).includes("..")) {
     return { error: `asset name must stay inside ${family}, and '${assetName}' does not` };
   }
   const normalized = assetName.endsWith(".yaml") || assetName.endsWith(".yml") ? assetName : `${assetName}.yaml`;
@@ -45644,15 +45693,15 @@ function resolveAssetPath(family, assetName, rootDir) {
       if (!normalized.startsWith(`${form}/`))
         continue;
       const stripped = normalized.slice(form.length + 1);
-      return { assetPath: toPosix6(path55.join(root, stripped)), familyRoot: root };
+      return { assetPath: toPosix6(path56.join(root, stripped)), familyRoot: root };
     }
   }
   for (const root of roots) {
-    if (existsSync52(path55.join(rootDir, root, normalized))) {
-      return { assetPath: toPosix6(path55.join(root, normalized)), familyRoot: root };
+    if (existsSync53(path56.join(rootDir, root, normalized))) {
+      return { assetPath: toPosix6(path56.join(root, normalized)), familyRoot: root };
     }
   }
-  return { assetPath: toPosix6(path55.join(descriptor.familyRoot, normalized)), familyRoot: descriptor.familyRoot };
+  return { assetPath: toPosix6(path56.join(descriptor.familyRoot, normalized)), familyRoot: descriptor.familyRoot };
 }
 function splitFieldPath(fieldPath) {
   return fieldPath.replace(/^\$\.?/, "").split(".").filter((segment) => segment.length > 0);
@@ -45802,7 +45851,7 @@ function applyFieldEdits(document, edits) {
   return { document: root, failures };
 }
 function fixtureIntent(assetPath) {
-  return path55.basename(assetPath).includes(".invalid.malformed.") ? "must-not-parse" : "must-parse";
+  return path56.basename(assetPath).includes(".invalid.malformed.") ? "must-not-parse" : "must-parse";
 }
 function registeredSchemaFor(candidate, assetPath) {
   if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
@@ -45830,7 +45879,7 @@ function validateAgainstRegisteredSchema(candidate, assetPath) {
 function validateSchemaDocument(candidate, assetPath) {
   const record = candidate;
   const issues = [];
-  if (path55.basename(assetPath) === "registry.yaml") {
+  if (path56.basename(assetPath) === "registry.yaml") {
     if (!Array.isArray(record.entries)) {
       issues.push(issue("$.entries", "the schema registry must hold an entries sequence", "registry-entries-missing", { artifactPath: assetPath }));
       return issues;
@@ -45858,7 +45907,7 @@ function validateCandidateFor(descriptor, assetPath, rootDir) {
 }
 function findAssetReferences(assetPath, rootDir) {
   const references = [];
-  const base = path55.basename(assetPath);
+  const base = path56.basename(assetPath);
   const schemaFileName = base;
   if (assetPath.startsWith("templates/strict-spec-driven/schemas/") && base !== "registry.yaml") {
     try {
@@ -45880,26 +45929,26 @@ function findAssetReferences(assetPath, rootDir) {
       }
     } catch {}
   }
-  const inventoryPath = path55.join(rootDir, "inventory", "yaml-mutation-surfaces.yaml");
-  if (assetPath !== "inventory/yaml-mutation-surfaces.yaml" && existsSync52(inventoryPath)) {
+  const inventoryPath = path56.join(rootDir, "inventory", "yaml-mutation-surfaces.yaml");
+  if (assetPath !== "inventory/yaml-mutation-surfaces.yaml" && existsSync53(inventoryPath)) {
     const inventoryText = readFileSync36(inventoryPath, "utf8");
     if (inventoryText.includes(assetPath))
       references.push("inventory/yaml-mutation-surfaces.yaml");
   }
-  const suitesDir = path55.join(rootDir, "test", "suites");
-  if (existsSync52(suitesDir)) {
+  const suitesDir = path56.join(rootDir, "test", "suites");
+  if (existsSync53(suitesDir)) {
     for (const entry of readdirSync22(suitesDir).sort()) {
       if (!entry.endsWith(".ts"))
         continue;
-      const suitePath = path55.join(suitesDir, entry);
+      const suitePath = path56.join(suitesDir, entry);
       if (readFileSync36(suitePath, "utf8").includes(base))
-        references.push(toPosix6(path55.relative(rootDir, suitePath)));
+        references.push(toPosix6(path56.relative(rootDir, suitePath)));
     }
   }
-  const scaffoldSources = [path55.join(rootDir, "src", "scaffold.ts"), path55.join(rootDir, "src", "sop-categories.ts")];
+  const scaffoldSources = [path56.join(rootDir, "src", "scaffold.ts"), path56.join(rootDir, "src", "sop-categories.ts")];
   for (const source of scaffoldSources) {
-    if (existsSync52(source) && readFileSync36(source, "utf8").includes(base)) {
-      references.push(toPosix6(path55.relative(rootDir, source)));
+    if (existsSync53(source) && readFileSync36(source, "utf8").includes(base)) {
+      references.push(toPosix6(path56.relative(rootDir, source)));
     }
   }
   return [...new Set(references)].sort();
@@ -45908,18 +45957,18 @@ function listEmbeddedAssetFiles(rootDir) {
   const assetRoots = ["templates", "examples", "inventory"];
   const found = [];
   for (const assetRoot of assetRoots) {
-    const assetRootDir = path55.join(rootDir, assetRoot);
-    if (!existsSync52(assetRootDir))
+    const assetRootDir = path56.join(rootDir, assetRoot);
+    if (!existsSync53(assetRootDir))
       continue;
     const walk = (directory) => {
       for (const entry of readdirSync22(directory).sort()) {
-        const full = path55.join(directory, entry);
+        const full = path56.join(directory, entry);
         if (statSync33(full).isDirectory()) {
           walk(full);
           continue;
         }
-        const relativePath = path55.relative(assetRootDir, full);
-        found.push([toPosix6(assetRoot === "templates" ? relativePath : path55.join(assetRoot, relativePath)), full]);
+        const relativePath = path56.relative(assetRootDir, full);
+        found.push([toPosix6(assetRoot === "templates" ? relativePath : path56.join(assetRoot, relativePath)), full]);
       }
     };
     walk(assetRootDir);
@@ -45953,13 +46002,13 @@ export function readEmbeddedTemplate(key: string): string | undefined {
 `;
 }
 function runInventoryChecker(rootDir, assetPath, candidate) {
-  const checkerPath = path55.join(rootDir, "scripts", "check-yaml-mutation-inventory.ts");
-  if (!existsSync52(checkerPath))
+  const checkerPath = path56.join(rootDir, "scripts", "check-yaml-mutation-inventory.ts");
+  if (!existsSync53(checkerPath))
     return [];
-  const candidatePath = path55.join(mkdtempSync(path55.join(tmpdir(), "strict-spec-inventory-")), "candidate.yaml");
+  const candidatePath = path56.join(mkdtempSync(path56.join(tmpdir(), "strict-spec-inventory-")), "candidate.yaml");
   writeFileSync11(candidatePath, stringifyYamlDocument(candidate), "utf8");
   const completed = spawnSync2("bun", [checkerPath, rootDir, "--candidate", candidatePath], { encoding: "utf8" });
-  rmSync5(path55.dirname(candidatePath), { recursive: true, force: true });
+  rmSync5(path56.dirname(candidatePath), { recursive: true, force: true });
   if (completed.error || typeof completed.stdout !== "string" || completed.stdout.trim() === "") {
     return [issue("$.inventory.check", "the mutation inventory check could not be run, so the candidate inventory cannot be accepted", "inventory-check-unavailable", { artifactPath: assetPath })];
   }
@@ -45983,8 +46032,8 @@ function mutateBundledAsset(options) {
   if ("error" in resolved)
     return refusal(options.family, "unknown-asset", resolved.error);
   const { assetPath, familyRoot } = resolved;
-  const absolutePath = path55.join(rootDir, assetPath);
-  const exists = existsSync52(absolutePath);
+  const absolutePath = path56.join(rootDir, assetPath);
+  const exists = existsSync53(absolutePath);
   const edits = options.edits ?? [];
   if (options.delete) {
     if (edits.length > 0) {
@@ -46050,8 +46099,8 @@ function mutateBundledAsset(options) {
     }
   }];
   if (descriptor.feedsEmbeddedBundle) {
-    const bundleAbsolutePath = path55.join(rootDir, EMBEDDED_BUNDLE_PATH);
-    if (existsSync52(bundleAbsolutePath)) {
+    const bundleAbsolutePath = path56.join(rootDir, EMBEDDED_BUNDLE_PATH);
+    if (existsSync53(bundleAbsolutePath)) {
       let bundleContent;
       try {
         const render = options.regenerateEmbeddedBundle ?? renderEmbeddedBundle;
@@ -46237,8 +46286,8 @@ function runInventoryEdit(argv) {
 }
 
 // src/architecture-author.ts
-import { existsSync as existsSync53 } from "fs";
-import path56 from "path";
+import { existsSync as existsSync54 } from "fs";
+import path57 from "path";
 var ARCHITECTURE_SCHEMA_ID = "strict-spec-driven/architecture/v1";
 var ARCHITECTURE_ARTIFACT_PATH2 = ".strict-spec-driven/architecture.yaml";
 function asRecord9(value) {
@@ -46302,7 +46351,7 @@ function relationshipIssues(candidate) {
 }
 function authorArchitecture(rootDir, input) {
   const absolutePath = getArchitectureArtifactPath(rootDir);
-  const exists = existsSync53(absolutePath);
+  const exists = existsSync54(absolutePath);
   const operation = input.delete ? "delete" : exists ? "update" : "create";
   if (input.delete && hasEditIntent2(input))
     throw new Error("--delete cannot be combined with architecture editing flags");
@@ -46397,7 +46446,7 @@ function authorArchitecture(rootDir, input) {
       artifactFamily: "architecture-state",
       artifactId: "architecture",
       schemaId: ARCHITECTURE_SCHEMA_ID,
-      familyRoot: path56.join(rootDir, ".strict-spec-driven"),
+      familyRoot: path57.join(rootDir, ".strict-spec-driven"),
       absolutePath,
       operation,
       ...candidate === undefined ? {} : {
