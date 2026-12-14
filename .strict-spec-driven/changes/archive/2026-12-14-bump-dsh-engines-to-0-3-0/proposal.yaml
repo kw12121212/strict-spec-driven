@@ -1,0 +1,29 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: bump-dsh-engines-to-0-3-0
+  status: proposed
+  lane: light
+summary:
+  what:
+    - 'Retarget the dsh-strict-spec plugin from the dsh 0.2.1 release line to the 0.3.0 release line: bump every @deepseek-ai/dsh-* devDependency from 0.2.1-rc.2 to 0.3.0-rc.1 (the release the pinned next dist-tag serves), move engines.dsh from the 0.2.1 patch line to the 0.3.0 patch line (>=0.3.0-rc.1 <0.3.1), rebuild the tracked plugin bundle against the new line, and update the engines-pin test assertion, stale version comments, and both plugin READMEs'' supported-release text.'
+  why:
+    - The dsh host line has moved to 0.3.0-rc.1 while the plugin is pinned to 0.2.1, so current hosts load no document UI at all; the narrow-engines-dsh-pin standard keeps engines.dsh at the patch line of the dsh release the plugin is built against, and the README's upgrade procedure calls for exactly this planned change that bumps the pin, rebuilds, and retests.
+scope:
+  in:
+    - 'plugins/dsh-strict-spec/package.json: all @deepseek-ai/dsh-* devDependencies move to 0.3.0-rc.1 and engines.dsh becomes >=0.3.0-rc.1 <0.3.1'
+    - Rebuild the tracked plugins/dsh-strict-spec/dist bundle against the 0.3.0-rc.1 dependency set with bun install && bun run build
+    - Any adapter or manifest fix the 0.3.0-rc.1 contracts require to keep the viewer building and its suites green, as the README upgrade procedure directs
+    - The engines-pin assertion and the 0.2.1-rc.2 version comments in the plugin suite and build script move to the 0.3.0 line
+    - The supported dsh releases sections of plugins/dsh-strict-spec/README.md and README.zh.md state the new pin and tested release
+  out:
+    - 'Publishing a new plugin version: release commits, the plugin-v tag workflow, and the npm publish stay on the release line as their own release change'
+    - 'Widening engines.dsh beyond the 0.3.0 patch line: the pin stays at patch-line granularity under narrow-engines-dsh-pin, and any further widening is its own planned change'
+    - Viewer behavior, renderers, tree and document views, and the repository's own CLI and skill behavior
+unchanged_behavior:
+  - 'Inside the new pin the viewer behaves exactly as the dsh-viewer spec requires: the same tree behavior, document rendering, navigation, watches, and localization'
+  - 'The host-compatibility-gate behavior: a dsh release outside the declared range still registers no document UI rather than a partially working viewer'
+  - The narrow-engines-dsh-pin standard itself and every other live technical standard; none is edited during this change
+  - The plugin package version, files allowlist, manifest inject list semantics, and the cordis bundle patch

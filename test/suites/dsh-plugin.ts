@@ -291,28 +291,28 @@ const INLINED_MARKERS: ReadonlyArray<{ moduleId: string; marker: string }> = [
 
 /**
  * The runtime requires the client entry must issue: the production JSX
- * runtime subpath the shell's frozen module table shares, react itself and
- * react-dom (both pulled by the inlined virtualizer and both resolvable
- * seed modules, proven by a real host load), the shared store module the
- * discovery model's store exposure consumes, and the shared primitives
- * module the tree and renderer components consume.
+ * runtime subpath, react itself, and the shared virtualizer the tree's
+ * viewport consumes — three ids the pinned line's `immediately` row
+ * `@deepseek-ai/dsh-client-ui-react` provides (verified against the
+ * published 0.3.0-rc.1 web kernel and that package's served bundle), the
+ * shared store module the discovery model's store exposure consumes, and
+ * the shared primitives module the tree and renderer components consume.
  */
 const REQUIRED_RUNTIME_REQUIRES: readonly string[] = [
   'require("react")',
   'require("react/jsx-runtime")',
-  'require("react-dom")',
+  'require("@tanstack/react-virtual")',
   'require("@deepseek-ai/dsh-client-store")',
   'require("@deepseek-ai/dsh-client-ui-primitives")',
 ];
 
 /**
  * Packages the entry consumes only through type-only imports for the
- * session, workspace, workspace-files, commands, shortcuts, and sidebar-right faces,
- * plus the virtualizer the bundle inlines: their merges and code never
- * reach the host's frozen module table, so a runtime require for any of
- * them means a value import crept in and would ask the loader for a module
- * it does not share — the exact drift a real 0.2.1-rc.2 host load exposed
- * for the virtualizer.
+ * session, workspace, workspace-files, commands, shortcuts, and sidebar-right
+ * faces: their merges and code never reach the host's shared baseline, so a
+ * runtime require for any of them means a value import crept in and would
+ * ask the loader for a module it does not share — the exact drift a real
+ * 0.2.1-rc.2 host load exposed when the virtualizer still inlined.
  */
 const TYPE_ONLY_PACKAGE_REQUIRES: readonly string[] = [
   'require("@deepseek-ai/dsh-api-session-controller")',
@@ -321,25 +321,16 @@ const TYPE_ONLY_PACKAGE_REQUIRES: readonly string[] = [
   'require("@deepseek-ai/dsh-commands")',
   'require("@deepseek-ai/dsh-client-shortcuts")',
   'require("@deepseek-ai/dsh-client-ui-sidebar-right")',
-  'require("@tanstack/react-virtual")',
 ];
 
 /**
- * Every runtime require the bundle may issue: the seed-table modules the
- * host shares. The manifest's dsh.client.inject list declares these plus
- * the api controllers whose fibers provide the declared services, so a
- * require for any other bare specifier is a module the loader cannot
- * resolve.
+ * Every runtime require the bundle may issue: the baseline modules the
+ * host shares (the shell kernel's frozen module table plus the immediately
+ * rows that provide them). Every id the bundle requires sits in that
+ * baseline, so a require for any other bare specifier is a module the
+ * loader cannot resolve.
  */
 const REQUIRE_LITERAL_PATTERN = /require\("([^".][^"]*)"\)/g;
-
-/**
- * Literal markers proving the virtualizer is inlined like the YAML parser:
- * the pinned host's boot wire declares no module-table row for
- * @tanstack/react-virtual, so the tree's viewport code must ride the
- * bundle instead of a runtime require.
- */
-const VIRTUALIZER_INLINED_MARKERS: readonly string[] = ["getVirtualItems", "scrollToIndex"];
 
 /**
  * Literal markers proving the bundled YAML parser is inlined: one stable
@@ -391,11 +382,6 @@ export function inspectClientBundle(bundle: string): BundleFinding[] {
   }
   if (bundle.includes(PARSER_EXTERNAL_REQUIRE)) {
     findings.push({ category: "parser-external", detail: "bundle requires the YAML parser at runtime instead of inlining it" });
-  }
-  for (const marker of VIRTUALIZER_INLINED_MARKERS) {
-    if (!bundle.includes(marker)) {
-      findings.push({ category: "virtualizer-inline", detail: `bundle does not carry the inlined virtualizer (marker ${JSON.stringify(marker)} absent)` });
-    }
   }
   // Every runtime require left in the bundle must name a module the pinned
   // host shares (the externals list); a require for anything else — inside
@@ -483,14 +469,16 @@ export async function runDshPluginSuite(context: TestContext): Promise<void> {
   context.assert(inspectCssModules(tokenOnly).length === 0, "token-only declarations pass the scan");
 
   // The externals list the build consumes and the module id it stamps must stay
-  // the reviewed ones: every dsh shared module external, package name as id,
-  // and no entry for the virtualizer, which the pinned host does not share.
+  // the reviewed ones: every module the pinned line's shared baseline answers
+  // stays external — including the virtualizer the immediately row
+  // @deepseek-ai/dsh-client-ui-react provides — with the package name as id.
   const expectedExternals = [
     "react",
     "react/jsx-runtime",
     "react/jsx-dev-runtime",
     "react-dom",
     "react-dom/client",
+    "@tanstack/react-virtual",
     "@deepseek-ai/cordis",
     "zod",
     "@deepseek-ai/dsh-client-store",
@@ -556,10 +544,10 @@ export async function runDshPluginSuite(context: TestContext): Promise<void> {
     inspectClientBundle(parserExternal).some((finding) => finding.category === "parser-external"),
     "parser-external matcher fires when the parser is required instead of inlined",
   );
-  const virtualizerStripped = bundle.split("getVirtualItems").join("anUnrelatedLiteralForTheProbe");
+  const virtualizerStripped = bundle.split('require("@tanstack/react-virtual")').join('require("an-unshared-module-for-the-probe")');
   context.assert(
-    inspectClientBundle(virtualizerStripped).some((finding) => finding.category === "virtualizer-inline"),
-    "virtualizer-inline matcher fires when the inlined viewport code marker is absent",
+    inspectClientBundle(virtualizerStripped).some((finding) => finding.category === "unshared-require"),
+    "unshared-require matcher fires when the virtualizer require names a module outside the shared baseline",
   );
 
   // The wrapper helper itself must stay the lazy-CJS shape the shell expects.
@@ -594,8 +582,8 @@ export async function runDshPluginSuite(context: TestContext): Promise<void> {
     "the package points npm consumers at the plugin subdirectory via repository.directory",
   );
   context.assert(
-    manifest.engines?.dsh === ">=0.2.1-rc.2 <0.2.2",
-    "engines.dsh is pinned to the 0.2.1 patch line from the pinned next-tag release",
+    manifest.engines?.dsh === ">=0.3.0-rc.1 <0.3.1",
+    "engines.dsh is pinned to the 0.3.0 patch line from the pinned next-tag release",
     `actual: ${manifest.engines?.dsh ?? "absent"}`,
   );
   context.assert(manifest.dsh?.bundle?.patch === "./cordis.patch.yml", "dsh.bundle points at the cordis patch file");

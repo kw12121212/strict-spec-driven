@@ -42,13 +42,15 @@ import type { Context as ClientContext } from "@deepseek-ai/cordis";
 // require for them.
 import type {} from "@deepseek-ai/dsh-api-session-controller/client";
 import type {} from "@deepseek-ai/dsh-api-workspace-controller/client";
-// The generated remote-client half composes the `workspaceFiles` namespace
-// onto ctx.remote; loading its types is what makes the remote port adapter
-// type-check against the real face.
-import type {} from "@deepseek-ai/dsh-api-workspace-files/remote";
-// The commands remote-client half composes the `commands` namespace the
-// milestone goal launcher submits its `/goal` line through.
-import type {} from "@deepseek-ai/dsh-commands/remote";
+// The pinned 0.3.0-rc.1 line publishes its generated remote halves as
+// augmentations of `TypertRemoteNamespaceMap`, and TypeScript does not
+// propagate such an augmentation through the `ClientRemote` interface chain
+// — the line's own published client d.ts files read `ctx.remote.<namespace>`
+// unresolved the same way — so no remote half is loaded for types here. The
+// runtime face still carries the namespaces the inject list declares, and
+// the entry below adapts it through the model's structural wire mirrors,
+// whose scripted fakes already pin the wire contract.
+import type {} from "@deepseek-ai/dsh-client-locale/client";
 import type {} from "@deepseek-ai/dsh-client-locale/client";
 import type {} from "@deepseek-ai/dsh-client-ui-layout/client";
 import type {} from "@deepseek-ai/dsh-client-ui-renderer/client";
@@ -63,8 +65,8 @@ import { StrictDocumentsTab } from "./client/StrictDocumentsTab.tsx";
 import { en, zh } from "./client/locales.ts";
 import { createPageController, createPageSelectionStore, createSessionCatalogPort } from "./model/picker.ts";
 import { createTabSurfaces } from "./model/tab.ts";
-import { createRemotePort } from "./model/port.ts";
-import { createCommandPort, createGoalLaunchers } from "./model/goalLaunch.ts";
+import { createRemotePort, type RemoteWorkspaceFilesFace } from "./model/port.ts";
+import { createCommandPort, createGoalLaunchers, type RemoteCommandsFace } from "./model/goalLaunch.ts";
 import { createViewerStores } from "./model/store.ts";
 
 declare module "@deepseek-ai/dsh-client-ui-slots" {
@@ -117,7 +119,11 @@ export function apply(ctx: ClientContext): void {
   // session catalog adapted from the injected service faces, and the
   // root-scoped page selection that survives page remounts. Created once
   // per client load so each surface keeps its own viewer state.
-  const remotePort = createRemotePort({ workspaceFiles: ctx.remote.workspaceFiles });
+  // Only the published types of the namespaces stopped composing (see the
+  // import note above); the runtime face is unchanged, so this one cast
+  // hands it to the wire mirrors the model and its fakes already verify.
+  const remote = ctx.remote as unknown as RemoteWorkspaceFilesFace & RemoteCommandsFace;
+  const remotePort = createRemotePort(remote);
   const viewer = createViewerStores(remotePort);
   const page = createPageSelectionStore();
   const controller = createPageController(viewer, page.store);
@@ -125,7 +131,7 @@ export function apply(ctx: ClientContext): void {
   // The milestone goal launchers: one per Session over the one command
   // port, shared by the page and the tab surfaces so both entry points
   // show the same Session's launch state.
-  const goalLaunchers = createGoalLaunchers(createCommandPort({ commands: ctx.remote.commands }));
+  const goalLaunchers = createGoalLaunchers(createCommandPort(remote));
   const tabSurfaces = createTabSurfaces(remotePort, goalLaunchers);
   // The main-slot occupant closes over the seams so the page component
   // itself stays a pure props consumer; building the element through the

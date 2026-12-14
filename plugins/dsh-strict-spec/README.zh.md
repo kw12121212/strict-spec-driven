@@ -94,18 +94,18 @@ roadmap-status` 报告该里程碑的所有计划变更都已完成时目标完�
 
 ## 支持的 dsh 版本
 
-插件声明的 `engines.dsh` 为 `>=0.2.1-rc.2 <0.2.2`，并在 dsh `0.2.1-rc.2` 上
-测试。在该范围之外的 dsh 版本中，插件不注册任何文档界面，而不是显示部分可用的
-查看器。
+插件声明的 `engines.dsh` 为 `>=0.3.0-rc.1 <0.3.1`，并针对 dsh `0.3.0-rc.1`
+构建和回归测试。在该范围之外的 dsh 版本中，插件不注册任何文档界面，而不是
+显示部分可用的查看器。
 
 ## 安装到 Web 客户端
 
 按 URL 安装已发布的 Release tarball —— 无需检出仓库、无需构建、无需 npm 账号。
 从仓库的 [Releases 页面](https://github.com/kw12121212/strict-spec-driven/releases)
-选最新的 `plugin-v*` 标签安装其 tarball（以 0.3.0 为例）：
+选最新的 `plugin-v*` 标签安装其 tarball（以 0.12.0 为例）：
 
 ```sh
-dsh plugin --profile web add https://github.com/kw12121212/strict-spec-driven/releases/download/plugin-v0.11.0/dsh-plugin-strict-spec-0.11.0.tgz
+dsh plugin --profile web add https://github.com/kw12121212/strict-spec-driven/releases/download/plugin-v0.12.0/dsh-plugin-strict-spec-0.12.0.tgz
 ```
 
 若存在 registry 发布，按名称安装亦可：

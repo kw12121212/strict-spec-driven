@@ -123,19 +123,20 @@ default, enabled.
 
 ## Supported dsh Releases
 
-The plugin declares `engines.dsh` as `>=0.2.1-rc.2 <0.2.2` and was tested with
-dsh `0.2.1-rc.2`. In a dsh release outside that range it registers no document
-UI at all rather than showing a partially working viewer.
+The plugin declares `engines.dsh` as `>=0.3.0-rc.1 <0.3.1` and was built and
+regression-tested against dsh `0.3.0-rc.1`. In a dsh release outside that range
+it registers no document UI at all rather than showing a partially working
+viewer.
 
 ## Install Into the Web Client
 
 Install the published release tarball by URL — no checkout, no build step, no
 npm account. Pick the latest `plugin-v*` tag from the repository's [Releases
 page](https://github.com/kw12121212/strict-spec-driven/releases) and install
-its tarball (0.3.0 shown):
+its tarball (0.12.0 shown):
 
 ```sh
-dsh plugin --profile web add https://github.com/kw12121212/strict-spec-driven/releases/download/plugin-v0.11.0/dsh-plugin-strict-spec-0.11.0.tgz
+dsh plugin --profile web add https://github.com/kw12121212/strict-spec-driven/releases/download/plugin-v0.12.0/dsh-plugin-strict-spec-0.12.0.tgz
 ```
 
 When a registry release exists, the name form works too:

@@ -32,10 +32,13 @@ const root = path.resolve(import.meta.dir, "..");
  * create a second React instance or a second Cordis context whose hooks and
  * fibers do not match the host's, breaking slot rendering only at runtime.
  *
- * `@tanstack/react-virtual` is deliberately absent: the pinned host shares
- * no module-table row for it (verified against `__DSH_BOOT__` of a real
- * 0.2.1-rc.2 web boot), so the virtualizer inlines into the bundle like
- * the YAML parser instead of staying external.
+ * Every id here sits in the pinned 0.3.0-rc.1 line's shared baseline: the
+ * shell kernel's frozen module table provides cordis, zod, and
+ * dsh-client-store, while the `immediately` row `@deepseek-ai/dsh-client-ui-react`
+ * provides react, react-dom, their subpaths, and `@tanstack/react-virtual`
+ * (its served bundle pins 3.14.10, the version this package's devDependency
+ * types against), and the `immediately` rows of ui-slots, ui-primitives, and
+ * ui-dockkit provide their own package ids.
  */
 export const SHARED_EXTERNALS: readonly string[] = [
   "react",
@@ -43,6 +46,7 @@ export const SHARED_EXTERNALS: readonly string[] = [
   "react/jsx-dev-runtime",
   "react-dom",
   "react-dom/client",
+  "@tanstack/react-virtual",
   "@deepseek-ai/cordis",
   "zod",
   "@deepseek-ai/dsh-client-store",

@@ -50,7 +50,7 @@ export function convertLegacyChangeArtifacts(
           changeDirectory.archived,
         );
         changeId = proposalArtifact.change.id;
-        const strictTargetPath = `${changeDirectory.strictDirectoryPath.replace(`${rootDir}/`, "")}/proposal.yaml`;
+        const strictTargetPath = `${toRepoRelativePath(rootDir, changeDirectory.strictDirectoryPath)}/proposal.yaml`;
         writeYamlFile(path.join(changeDirectory.strictDirectoryPath, "proposal.yaml"), proposalArtifact);
         result.converted.push({
           kind: "change_proposal",
@@ -114,7 +114,7 @@ export function convertLegacyChangeArtifacts(
           readFileSync(legacyFilePath, "utf8"),
           changeId,
         );
-        const strictTargetPath = `${changeDirectory.strictDirectoryPath.replace(`${rootDir}/`, "")}/${artifactFile.targetName}`;
+        const strictTargetPath = `${toRepoRelativePath(rootDir, changeDirectory.strictDirectoryPath)}/${artifactFile.targetName}`;
         writeYamlFile(path.join(changeDirectory.strictDirectoryPath, artifactFile.targetName), artifact);
         result.converted.push({
           kind: artifactFile.kind,

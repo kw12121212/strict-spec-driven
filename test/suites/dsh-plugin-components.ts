@@ -8,6 +8,11 @@
 import { readFileSync, readdirSync } from "fs";
 import path from "path";
 import { CORE_SCHEMA, load } from "js-yaml";
+// The plugin client modules below import the dsh UI primitives statically;
+// the repository-root bunfig.toml preloads the primitives stand-in before
+// this graph links, because the pinned line's package root is the host-entry
+// stub and the React components exist only as the browser bundle the mock
+// replaces.
 import { TestContext, ROOT } from "../support/harness.js";
 import { FakeWorkspaceFiles } from "./dsh-plugin-model.js";
 import { createElement, renderToString } from "../../plugins/dsh-strict-spec/test-support/static-render.ts";

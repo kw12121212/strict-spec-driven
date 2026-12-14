@@ -42227,7 +42227,7 @@ function convertLegacyChangeArtifacts(rootDir, result, handledLegacyFiles) {
       try {
         const proposalArtifact = parseLegacyProposal(repoRelativeProposalPath, readFileSync27(legacyProposalPath, "utf8"), fallbackChangeId, changeDirectory.archived);
         changeId = proposalArtifact.change.id;
-        const strictTargetPath = `${changeDirectory.strictDirectoryPath.replace(`${rootDir}/`, "")}/proposal.yaml`;
+        const strictTargetPath = `${toRepoRelativePath2(rootDir, changeDirectory.strictDirectoryPath)}/proposal.yaml`;
         writeYamlFile2(path45.join(changeDirectory.strictDirectoryPath, "proposal.yaml"), proposalArtifact);
         result.converted.push({
           kind: "change_proposal",
@@ -42272,7 +42272,7 @@ function convertLegacyChangeArtifacts(rootDir, result, handledLegacyFiles) {
       handledLegacyFiles.add(repoRelativeLegacyFilePath);
       try {
         const artifact = artifactFile.convert(repoRelativeLegacyFilePath, readFileSync27(legacyFilePath, "utf8"), changeId);
-        const strictTargetPath = `${changeDirectory.strictDirectoryPath.replace(`${rootDir}/`, "")}/${artifactFile.targetName}`;
+        const strictTargetPath = `${toRepoRelativePath2(rootDir, changeDirectory.strictDirectoryPath)}/${artifactFile.targetName}`;
         writeYamlFile2(path45.join(changeDirectory.strictDirectoryPath, artifactFile.targetName), artifact);
         result.converted.push({
           kind: artifactFile.kind,
