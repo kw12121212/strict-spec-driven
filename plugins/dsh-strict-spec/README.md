@@ -123,9 +123,10 @@ default, enabled.
 
 ## Supported dsh Releases
 
-The plugin declares `engines.dsh` as `>=0.2.1-rc.2 <0.2.2` and was tested with
-dsh `0.2.1-rc.2`. In a dsh release outside that range it registers no document
-UI at all rather than showing a partially working viewer.
+The plugin declares `engines.dsh` as `>=0.3.0-rc.1 <0.3.1` and was built and
+regression-tested against dsh `0.3.0-rc.1`. In a dsh release outside that range
+it registers no document UI at all rather than showing a partially working
+viewer.
 
 ## Install Into the Web Client
 

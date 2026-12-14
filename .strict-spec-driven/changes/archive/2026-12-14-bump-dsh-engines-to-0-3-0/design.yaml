@@ -1,0 +1,31 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: bump-dsh-engines-to-0-3-0
+approach:
+  - 'Move the plugin''s dsh dependency set to the 0.3.0 release line in one planned change, exactly as the README''s host-upgrade procedure and the narrow-engines-dsh-pin standard direct: pin every @deepseek-ai/dsh-* devDependency at 0.3.0-rc.1 — the release the pinned next dist-tag serves and the newest published on the 0.3.0 line — set engines.dsh to that release''s patch line, rebuild the tracked bundle, land whatever adapter or manifest fixes the new contracts require to keep the suites green, and update the engines assertion, stale version comments, and both READMEs'' supported-release text.'
+decisions:
+  no-scene-applies:
+    decision: 'The change records no delta scene: retargeting the build dependency line and its engines pin has no actor flow to describe — no operator step, precondition, or exception changes in the viewer''s flows; the dsh-viewer host-compatibility-gate requirement already covers the observable behavior generically and its text is untouched.'
+    rationale: Scene-first routing makes the scene mandatory as a question and optional as an artifact; a purely technical change records why no scene applies instead of inventing one, and this change alters only which dsh release line the existing behavior is delivered on.
+  pin-is-0-3-0-patch-line-with-rc-floor:
+    decision: engines.dsh becomes >=0.3.0-rc.1 <0.3.1 — the patch line of the release the plugin is built against, with the floor at 0.3.0-rc.1 so the release current hosts actually run loads the plugin while the ceiling stays below the next patch line.
+    rationale: 'The narrow-engines-dsh-pin MUST keeps engines.dsh at the patch line of the built-against release, and the existing >=0.2.1-rc.2 <0.2.2 pin shows the repository''s established form: floor at the exact prerelease tested, ceiling at the next patch. A floor at stable 0.3.0 would reject the only 0.3.0-line release that exists today, and a wider band would widen the pin, which the standard reserves for its own planned change.'
+  no-delta-spec-no-delta-tech:
+    decision: 'The change carries no delta spec and no delta tech: the dsh-viewer requirements and every live standard keep their current text, because the host-compatibility-gate requirement is stated over the declared range rather than any concrete version and the retarget leaves narrow-engines-dsh-pin satisfied as written.'
+    rationale: Delta artifacts exist only when a main-spec requirement or an engineering rule changes; this change moves a build parameter those artifacts deliberately state generically, so inventing a delta would be artifact-shaped noise.
+  bundle-follows-0-3-0-shared-baseline:
+    decision: 'The rebuilt bundle follows the 0.3.0-rc.1 line''s shared baseline, verified against the published web kernel and served packages rather than a live boot: the kernel''s frozen module table provides exactly cordis, zod, and dsh-client-store, and the immediately row @deepseek-ai/dsh-client-ui-react provides react, react-dom, their subpaths, and @tanstack/react-virtual 3.14.10 — so the virtualizer moves from inlined to external, the react-dom require the inlined copy carried disappears, the React devDependencies move to the ^19.3.1 line the host now shares, and every runtime require the bundle issues sits in the implicit baseline, needing no dsh.client.external entries.'
+    rationale: The 0.2.1-rc.2 inlining of the virtualizer was forced by that line sharing no module-table row for it; on 0.3.0-rc.1 the row exists, so the shared-dsh-modules-external MUST applies again and inlining would ship a duplicate of a host-shared module. The published kernel bundle and the ui-react package's provides map state the baseline directly, which pins the externals list and the test's required-requires set without inventing a host load this environment cannot run.
+  remote-types-adapted-structurally:
+    decision: The client entry adapts ctx.remote to the model's existing structural wire mirrors with one contained cast, because the 0.3.0-rc.1 line publishes its remote namespaces as augmentations of TypertRemoteNamespaceMap — an augmentation TypeScript does not propagate through the ClientRemote interface chain, leaving even the line's own published client d.ts files reading ctx.remote.<namespace> unresolved.
+    rationale: The runtime face is unchanged — the line's own client bundles still read ctx.remote.workspaceFiles and declare remote.* in inject — so only the published types regressed; routing the entry through the plugin-owned faces keeps every model module dsh-free exactly as the model-modules-behind-owned-remote-port standard requires, and a future line whose types compose again can drop the cast as its own change.
+alternatives:
+  - option: Floor engines.dsh at stable 0.3.0 (>=0.3.0 <0.3.1)
+    reason: No stable 0.3.0 exists yet — 0.3.0-rc.1 is the newest published release — so a stable floor would reject every host that can currently run the plugin on the 0.3.0 line, shipping a retarget that loads nowhere.
+  - option: Widen the pin to the whole 0.3 minor line (>=0.3.0-rc.1 <0.4)
+    reason: That is a pin widening, which narrow-engines-dsh-pin explicitly reserves for its own planned change; the retarget keeps patch-line granularity so the standard's review enforcement stays intact.
+risks:
+  - The 0.3.0-rc.1 client contracts may have drifted from 0.2.1-rc.2 in the shared modules, inject seed table, or wire shapes the plugin consumes, surfacing as build or suite failures that need adapter fixes beyond a mechanical dependency bump.
+  - The tracked-bundle drift check and the real-host load smoke check both run against the rebuilt bundle, so any unresolved 0.3.0 contract drift blocks the change's regression evidence until fixed.
