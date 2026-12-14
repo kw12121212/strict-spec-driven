@@ -1,0 +1,21 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: fix-migrate-change-target-paths-on-windows
+  status: proposed
+  lane: light
+summary:
+  what:
+    - 'Fix the migrate report''s change-family targetPath values on Windows: convertLegacyChangeArtifacts trims the absolute strict directory path with a forward-slash string replace of rootDir, which never matches the backslash-joined path Node produces on Windows, so change_proposal, change_design, question_list, task_list, and change_evidence entries report absolute local paths instead of the workspace-relative POSIX paths the report contract and its suite assert. The fix derives each target from the change directory''s repo-relative directory by swapping the legacy workflow prefix for the strict one, which is platform-independent because both constants are forward-slash strings.'
+  why:
+    - Ten migrate suite assertions fail on Windows purely from this path trimming — reproduced standalone with the committed dist CLI and the committed todo-app fixture — which blocks every change's regression evidence on a Windows checkout, including the dsh 0.3.0 retarget landing in parallel.
+scope:
+  in:
+    - 'src/migrate/converters/changes.ts: the two strictTargetPath computations derive from changeDirectory.repoRelativeDirectory via the LEGACY_WORKFLOW_DIR to STRICT_WORKFLOW_DIR prefix swap instead of trimming rootDir off strictDirectoryPath'
+  out:
+    - Every other migrate converter and report field; the YAML artifacts migrate writes, whose on-disk locations are already correct on Windows
+unchanged_behavior:
+  - Migrate report shapes, kinds, sourcePath values, and every targetPath outside the change-family converters, which already report workspace-relative POSIX paths
+  - The dsh plugin retarget change landing beside this one
