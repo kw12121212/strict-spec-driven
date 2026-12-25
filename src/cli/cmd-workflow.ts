@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { loadBundledSchemaByArtifactType, validateArtifact } from "../validation.js";
-import { EVIDENCE_RUN_TOKEN_ENV, readEvidenceStatus, runRegressionEvidence, startBackgroundEvidenceRun } from "../regression-evidence.js";
+import { readEvidenceStatus, runRegressionEvidence, startBackgroundEvidenceRun } from "../regression-evidence.js";
 import { sharedGuidanceLines } from "../shared-guidance.js";
 import { authorWorkflowConfig, type WorkflowConfigAuthorInput } from "../workflow-config-author.js";
 import { checkProposalReadiness, getWorkflowState } from "../workflow-state.js";
@@ -105,8 +105,7 @@ export function runEvidenceRun(argv: string[]): number {
       writeJson(startBackgroundEvidenceRun(process.cwd(), changeName, cliSelfInvocation()));
       return 0;
     }
-    const adoptToken = process.env[EVIDENCE_RUN_TOKEN_ENV];
-    const result = runRegressionEvidence(process.cwd(), changeName, adoptToken ? { adoptToken } : {});
+    const result = runRegressionEvidence(process.cwd(), changeName);
     writeJson(result);
     return result.passed ? 0 : 1;
   } catch (error) {

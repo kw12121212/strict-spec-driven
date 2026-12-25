@@ -1,0 +1,19 @@
+schema: strict-spec-driven/lesson/v1
+schema_version: 1
+artifact_type: lesson
+schema_file: templates/strict-spec-driven/schemas/lesson.yaml
+lesson:
+  id: a-forced-delete-after-reading-that-nothing-exist-ddbe1b
+  title: A forced delete after reading that nothing exists can remove what another process just created
+category: coding
+status: active
+created_at: '2026-12-25T15:40:13.216Z'
+updated_at: '2026-12-25T15:40:13.216Z'
+context: Replacing a cross-process lock directory with an exclusively created run record in src/regression-evidence.ts.
+observation: The helper that clears a finished record read the record, refused a live one, and then called rmSync with force for every other case, including no record at all. A second starter that read no record could therefore delete the record a first starter had created in between, and both regression runs started. Every suite passed; an independent reviewer found it and reproduced it with an artificial delay before the delete.
+takeaway: When a check-then-act sequence loses its lock, return early for the absent case instead of relying on a forced delete being a no-op, and let exclusive creation decide who wins. Ask of each remaining delete which observed state it is entitled to remove.
+applies_when: Removing or replacing a lock around a file that several processes create and delete, or calling rmSync with force after an existence check.
+occurrences:
+  - origin: simplify-regression-evidence
+    date: '2026-12-25'
+    evidence: 'clearFinishedRunRecord called rmSync after readRunRecord returned null; with a 1 s delay before the delete, two background starts both returned started: true and the command ran twice.'

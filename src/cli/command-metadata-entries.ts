@@ -140,8 +140,8 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
     ],
     output: {
       format: "json",
-      keys: ["valid", "changeName", "passed", "exitStatus", "command", "logPath", "evidencePath", "fingerprint", "treeChangedDuringRun", "diagnostics", "started", "pid", "startedAt", "statusCommand"],
-      description: "In the foreground, the recorded run: whether the command passed, its exit status, the log path, the evidence artifact path, and the working-tree fingerprint taken after the command exited. With --background, the started run: started true, its pid, start time, command, log path, evidence path, and the evidence-status command.",
+      keys: ["valid", "changeName", "passed", "exitStatus", "command", "logPath", "evidencePath", "fingerprint", "diagnostics", "started", "pid", "startedAt", "statusCommand"],
+      description: "In the foreground, the recorded run: whether the command passed, its exit status, the log path, the evidence artifact path, and the digest of the working tree the command started from. With --background, the started run: started true, its pid, start time, command, log path, evidence path, and the evidence-status command.",
     },
     exitCodes: [
       { code: 0, meaning: "The regression command exited 0 and passing evidence was recorded, or with --background the run was started." },
@@ -151,9 +151,9 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
       "Runs review_evidence.project_regression.command from the repository root through the platform shell, the same trust level as a package test script, and refuses a missing command or the scaffold REPLACE WITH placeholder.",
       "Combined output is written to .strict-spec-driven/.runtime/evidence/<change-name>.log; the .runtime directory carries an ignore file so logs are never committed.",
       "The fingerprint covers git-listed files in a work tree (tracked plus untracked-but-not-ignored), otherwise a walk skipping .git and node_modules, and excludes .strict-spec-driven/ and the documents rendered from it (ARCHITECTURE.md, DESIGN.md), so workflow writes keep evidence fresh while any other edit makes it stale.",
-      "The tree is fingerprinted before and after the run; a run during which it changed is recorded with tree_changed_during_run and never counts as passing, and evidence recorded with a command other than the configured one is stale.",
+      "The fingerprint is taken once, before the command starts, so an edit made during the run makes the evidence stale exactly as a later edit does; do not edit while it runs. Evidence recorded with a command other than the configured one is stale.",
       "When review_evidence.project_regression.require_cli_evidence is true, verify and archive require passing evidence whose fingerprint matches the current tree.",
-      "Each run holds .strict-spec-driven/.runtime/evidence/<change-name>.run.json while it executes; a second run for the change, foreground or background, is refused while the recorded process is alive, and a record left by a process that is gone is replaced.",
+      "Each run holds .strict-spec-driven/.runtime/evidence/<change-name>.run.json while it executes; a second run for the change, foreground or background, is refused while the recorded process is alive, naming the record file to remove if that pid now belongs to another process, and a record left by a process that is gone is replaced.",
     ],
   },
 
@@ -167,8 +167,8 @@ export const COMMAND_METADATA_ENTRIES: Record<string, CliCommandMetadata> = {
     flags: [],
     output: {
       format: "json",
-      keys: ["changeName", "state", "evidencePath", "pid", "startedAt", "command", "logPath", "outcome", "exitStatus", "finishedAt", "nextCommand"],
-      description: "state is none (no run and no evidence), running (the run record names a live process), interrupted (the run record names a process that is gone), or finished (evidence.yaml exists and no run is recorded), with the recorded outcome passed, failed, or invalid, the exit status and finish time when the record is readable, and the command to run next.",
+      keys: ["changeName", "state", "evidencePath", "pid", "startedAt", "command", "logPath", "outcome", "exitStatus", "finishedAt", "error", "nextCommand"],
+      description: "state is none (no run and no evidence), running (the run record names a live process), interrupted (the run record names a process that is gone, is unreadable, or records the error that stopped the run), or finished (evidence.yaml exists and no run is recorded), with the recorded outcome passed, failed, or invalid, the exit status and finish time when the record is readable, and the command to run next.",
     },
     exitCodes: [
       { code: 0, meaning: "The state was reported." },

@@ -1,0 +1,34 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: simplify-regression-evidence
+approach:
+  - computeWorkingTreeFingerprint returns only the digest and is called once, before the command starts. Verify compares it with the current tree, so an edit during the run and an edit after it are the same stale diagnostic. The digest algorithm is unchanged, so evidence recorded by the previous CLI keeps comparing correctly.
+  - The run record is created with an exclusive write naming one pid. A foreground run records itself. The background starter refuses a live record, spawns the child, and records the child's pid; the child accepts a record that already names its own pid and creates one when it starts first. A run that throws leaves its error on its own record, and a run that completes removes it.
+decisions:
+  digest-before-the-run:
+    decision: Record the digest taken before the command starts and drop the second digest and tree_changed_during_run.
+    rationale: 'It reaches the same gate decision: a passing record today requires equal before and after digests, and a tree that changed during the run no longer matches the before digest at verify. This supersedes before-and-after-fingerprint from record-cli-executed-regression-evidence.'
+  retired-fields-stay-accepted:
+    decision: Keep method, excludes, and tree_changed_during_run as optional schema properties that nothing writes.
+    rationale: The schema closes additionalProperties, so deleting the properties would invalidate the 13 archived records and any in-flight evidence, the trap recorded in lesson deleting-a-property-from-a-closed-schema-turns-t-499934.
+  pid-identifies-the-run:
+    decision: Use the child's pid as the only link between the starter and the detached run.
+    rationale: The child is started directly as the interpreter or compiled binary, so the pid spawn returns is the pid of the process that runs evidence-run; a separate token and its environment variable carry no further information.
+  no-delta-scene:
+    decision: Add no delta scene.
+    rationale: The scene roadmap-backed-change-reaches-archive already covers a refusal for evidence that is missing, failed, or older than the current files through the two requirements this change modifies; no actor, step, or exception changes.
+alternatives:
+  - option: Remove the fingerprint and accept any passing run
+    reason: 'Nothing else would detect code edited after the run: the only workflow in CI lints and builds, and no git hook runs the suite.'
+  - option: Ignore README and other documentation in the digest
+    reason: The suite reads both READMEs, so a documentation edit can break it and must stale the evidence.
+  - option: Keep the lock directory and drop only host and boot time
+    reason: The lock exists mainly to serialize the starter-to-child handoff, which no longer mutates a shared record.
+risks:
+  - A file edited during the run and restored before verify is no longer detected.
+  - After a reboot, a leftover record whose pid now belongs to another process refuses a new run until the record file is removed; the refusal names that file.
+  - Two hosts sharing one workspace no longer recognize each other's runs.
+  - Two runs started within the same few milliseconds over a leftover record of a dead run can both start; each still records the digest it ran against, so verify stays correct.
+  - A CLI older than this change requires the retired fields, so it reports evidence recorded by this one as invalid; mixed installations need the newer CLI to verify, or a rerun with their own.

@@ -22,7 +22,6 @@ const GATED_COMMAND = "node -e \"const f=require('fs');const d='.strict-spec-dri
 type StatusReport = {
   state: string;
   pid?: number;
-  host?: string;
   logPath?: string;
   outcome?: string;
   exitStatus?: number;
@@ -30,7 +29,7 @@ type StatusReport = {
   nextCommand?: string;
 };
 
-type StartReport = { started?: boolean; pid?: number; logPath?: string; statusCommand?: string };
+type StartReport = { started?: boolean; pid?: number; startedAt?: string; logPath?: string; statusCommand?: string };
 
 type ToolResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
 type RunnerResult = { status: number; stdout: string; stderr: string };
@@ -43,7 +42,8 @@ type ToolsModule = {
   callReadOnlyTool: (name: string, args: Record<string, unknown>, options: { projectRoot: string; runner?: Runner }) => Promise<ToolResult>;
 };
 type EvidenceModule = {
-  runRegressionEvidence: (rootDir: string, changeName: string, options?: { adoptToken?: string }) => unknown;
+  runRegressionEvidence: (rootDir: string, changeName: string) => unknown;
+  startBackgroundEvidenceRun: (rootDir: string, changeName: string, invocation: { executable: string; leadingArgs: string[] }) => { pid: number; startedAt: string };
 };
 
 function makeWorkspace(command?: string): string {
@@ -127,7 +127,6 @@ function writeRecord(root: string, fields: Record<string, unknown>): void {
   writeFileSync(runRecordPath(root), JSON.stringify({
     change: CHANGE,
     pid: deadPid(),
-    token: "recorded-token",
     started_at: "2026-12-09T00:00:00.000Z",
     command: "node -e \"\"",
     log_path: `${RUNTIME}/evidence/${CHANGE}.log`,
@@ -169,9 +168,10 @@ export async function runBackgroundEvidenceSuite(context: TestContext): Promise<
       context.assert(
         [secondForeground, secondBackground].every((attempt) => attempt.status !== 0
           && attempt.stderr.includes(`strict-spec-cli evidence-status ${CHANGE}`)
-          && attempt.stderr.includes(`pid ${report.pid}`))
+          && attempt.stderr.includes(`pid ${report.pid}, started ${report.startedAt}`)
+          && attempt.stderr.includes(`${RUNTIME}/evidence/${CHANGE}.run.json`))
           && invocations(root) === 1,
-        `${CONCURRENT} a second foreground or background run is refused while one is running, names evidence-status and the running pid, and starts no second command`,
+        `${CONCURRENT} a second foreground or background run is refused while one is running, names evidence-status, the running pid, its start time, and the record file, and starts no second command`,
         `${secondForeground.stderr}${secondBackground.stderr} invocations=${invocations(root)}`,
       );
 
@@ -188,6 +188,12 @@ export async function runBackgroundEvidenceSuite(context: TestContext): Promise<
         settled.state === "finished" && settled.outcome === "passed",
         `${STATUS} evidence-status reports a finished run with its recorded outcome`,
         JSON.stringify(settled),
+      );
+      const log = readFileSync(path.join(root, RUNTIME, "evidence", `${CHANGE}.log`), "utf8");
+      context.assert(
+        log.startsWith("suite done"),
+        `${START} the detached process's own output is appended after the regression command's, never over it`,
+        log,
       );
       const verify = cli(["verify", CHANGE], { cwd: root });
       context.assert(
@@ -263,37 +269,20 @@ export async function runBackgroundEvidenceSuite(context: TestContext): Promise<
         JSON.stringify(unreadable) + overUnreadable.stderr + JSON.stringify(afterUnreadable),
       );
 
-      // A live pid recorded before the host's last boot is a reused pid, not the run.
-      writeRecord(root, { pid: process.pid, host: os.hostname(), boot_time: Date.now() - os.uptime() * 1000 - 86_400_000 });
-      context.assert(
-        status(root).state === "interrupted" && cli(["evidence-run", CHANGE], { cwd: root }).status === 0,
-        `${CONCURRENT} a record from before the host's last boot is treated as gone even when its pid is in use`,
-      );
-
-      writeRecord(root, { pid: process.pid, host: "another-host.example" });
-      const foreign = cli(["evidence-run", CHANGE], { cwd: root });
-      const foreignStatus = status(root);
-      context.assert(
-        foreign.status !== 0 && foreign.stderr.includes("another-host.example") && foreign.stderr.includes(".run.json")
-          && foreignStatus.state === "running" && foreignStatus.host === "another-host.example",
-        `${CONCURRENT} a record from another host is refused naming that host and the record to remove`,
-        foreign.stderr + JSON.stringify(foreignStatus),
-      );
-      rmSync(runRecordPath(root), { force: true });
-
-      // A detached run that fails after adopting its record keeps the record, with the error, for status.
-      writeRecord(root, { pid: process.pid, token: "adopted-token", host: os.hostname(), boot_time: Date.now() - os.uptime() * 1000 });
+      // A detached run recognizes the record its starter wrote by its own pid; when it then fails, it
+      // keeps the record, with the error, for status. This process stands in for the detached run.
+      writeRecord(root, { pid: process.pid });
       setCommand(root);
       let thrown = "";
       try {
-        evidence.runRegressionEvidence(root, CHANGE, { adoptToken: "adopted-token" });
+        evidence.runRegressionEvidence(root, CHANGE);
       } catch (error) {
         thrown = error instanceof Error ? error.message : String(error);
       }
-      const failedAfterAdoption = JSON.parse(readFileSync(runRecordPath(root), "utf8")) as { error?: string };
+      const failedRecord = JSON.parse(readFileSync(runRecordPath(root), "utf8")) as { error?: string };
       const failedStatus = status(root);
       context.assert(
-        thrown.includes("config-edit") && (failedAfterAdoption.error ?? "").includes("config-edit")
+        thrown.includes("config-edit") && (failedRecord.error ?? "").includes("config-edit")
           && failedStatus.state === "interrupted" && (failedStatus.error ?? "").includes("config-edit"),
         `${STATUS} a background run that fails after starting keeps its error on the record and reports interrupted`,
         thrown + JSON.stringify(failedStatus),
@@ -304,15 +293,22 @@ export async function runBackgroundEvidenceSuite(context: TestContext): Promise<
   }
 
   {
-    // The detached run's token must not leak into the regression command, which may run evidence-run itself.
-    const root = makeWorkspace("node -e \"process.exit(process.env.STRICT_SPEC_EVIDENCE_RUN_TOKEN ? 3 : 0)\"");
+    // A child that finishes before the starter writes its record leaves evidence newer than the
+    // start; the future finish time stands in for that ordering, and the child itself does nothing.
+    const root = makeWorkspace("node -e \"\"");
     try {
-      const started = cli(["evidence-run", CHANGE, "--background"], { cwd: root });
-      const settled = await waitUntilSettled(root);
+      cli(["evidence-run", CHANGE], { cwd: root });
+      const evidencePath = path.join(root, ".strict-spec-driven", "changes", CHANGE, "evidence.yaml");
+      const idleChild = { executable: process.execPath, leadingArgs: ["-e", ""] };
+      evidence.startBackgroundEvidenceRun(root, CHANGE, idleChild);
+      const recordedForUnfinishedChild = existsSync(runRecordPath(root));
+      rmSync(runRecordPath(root), { force: true });
+      writeFileSync(evidencePath, readFileSync(evidencePath, "utf8").replace(/finished_at: .*/, "finished_at: '2999-01-01T00:00:00.000Z'"));
+      evidence.startBackgroundEvidenceRun(root, CHANGE, idleChild);
       context.assert(
-        started.status === 0 && settled.outcome === "passed",
-        `${START} the regression command of a background run does not inherit the run token`,
-        JSON.stringify(settled),
+        recordedForUnfinishedChild && !existsSync(runRecordPath(root)) && status(root).state === "finished",
+        `${STATUS} a background run that finished before its starter recorded it is reported finished, not interrupted`,
+        JSON.stringify(status(root)),
       );
     } finally {
       await cleanUp(root);

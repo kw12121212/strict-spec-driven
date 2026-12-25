@@ -1,7 +1,6 @@
 import { spawn, spawnSync } from "child_process";
-import { createHash, randomUUID } from "crypto";
-import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, renameSync, rmSync, statSync, writeFileSync } from "fs";
-import os from "os";
+import { createHash } from "crypto";
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, rmSync, writeFileSync } from "fs";
 import path from "path";
 import { DEFAULT_ARCHITECTURE_DOCUMENT_PATH } from "./architecture.js";
 import { DEFAULT_DESIGN_DOCUMENT_PATH } from "./design-system.js";
@@ -12,8 +11,9 @@ import { parseYamlDocument } from "./yaml.js";
 /**
  * CLI-executed regression evidence. verify used to accept a Testing task marked complete as proof
  * that tests ran, which is a self-report. evidence-run runs the configured project regression
- * command itself and records the outcome with a fingerprint of the tree it ran against, and verify
- * compares that fingerprint with the current tree, so a skipped, failed, or stale run is visible.
+ * command itself and records the outcome with a digest of the tree the command started from, and
+ * verify compares that digest with the current tree, so a skipped, failed, or stale run is visible.
+ * One digest covers edits made during the run as well as after it: neither matches the start.
  * Writes to workflow state never invalidate evidence: the fingerprint excludes .strict-spec-driven/.
  */
 
@@ -37,14 +37,9 @@ export const REGRESSION_EVIDENCE_DIAGNOSTIC_SOURCES: readonly string[] = [
   "regression_evidence_failed",
   "regression_evidence_stale",
   "regression_evidence_invalid",
-  "regression_evidence_unstable",
 ];
 
-export type WorkingTreeFingerprint = {
-  method: "git-worktree" | "filesystem-walk";
-  digest: string;
-  excludes: string[];
-};
+export type WorkingTreeFingerprint = { digest: string };
 
 export type ChangeEvidenceArtifact = {
   schema: string;
@@ -59,6 +54,7 @@ export type ChangeEvidenceArtifact = {
     finished_at: string;
     log_path: string;
     fingerprint: WorkingTreeFingerprint;
+    /** Written only by an earlier CLI, whose digest describes the tree after such a run. */
     tree_changed_during_run?: boolean;
   };
 };
@@ -81,7 +77,6 @@ export type EvidenceRunResult = {
   logPath: string;
   evidencePath: string;
   fingerprint: WorkingTreeFingerprint;
-  treeChangedDuringRun: boolean;
   diagnostics: EvidenceDiagnostic[];
 };
 
@@ -212,7 +207,6 @@ export function computeWorkingTreeFingerprint(rootDir: string): WorkingTreeFinge
   // repository ignores; fingerprinting nothing would make every edit invisible, so walk instead.
   const gitListed = gitListedFiles(rootDir);
   const listed = gitListed && gitListed.length > 0 ? gitListed : undefined;
-  const method: WorkingTreeFingerprint["method"] = listed ? "git-worktree" : "filesystem-walk";
   const files = [...new Set(listed ?? walkedFiles(rootDir))]
     .filter((file) => !FINGERPRINT_EXCLUDES.some((prefix) => file.startsWith(prefix)))
     .sort(compareText);
@@ -221,7 +215,7 @@ export function computeWorkingTreeFingerprint(rootDir: string): WorkingTreeFinge
     const entry = hashFileEntry(path.join(rootDir, file));
     if (entry !== undefined) hash.update(`${file}\0${entry}\n`);
   }
-  return { method, digest: `sha256:${hash.digest("hex")}`, excludes: [...FINGERPRINT_EXCLUDES] };
+  return { digest: `sha256:${hash.digest("hex")}` };
 }
 
 function changeDirectory(rootDir: string, changeName: string): string {
@@ -240,35 +234,20 @@ function ensureRuntimeDirectory(rootDir: string, relativeDirectory: string): voi
   if (!existsSync(ignorePath)) writeFileSync(ignorePath, "*\n", "utf8");
 }
 
-/**
- * The environment variable a background starter hands its detached run, so the run adopts the run
- * record the starter took instead of being refused by it.
- */
-export const EVIDENCE_RUN_TOKEN_ENV = "STRICT_SPEC_EVIDENCE_RUN_TOKEN";
-
 const EVIDENCE_RUNTIME_DIR = `${RUNTIME_DIR}/evidence`;
-const RECORD_LOCK_WAIT_MS = 2_000;
-const RECORD_LOCK_STALE_MS = 30_000;
-const RECORD_LOCK_POLL_MS = 25;
-const RENAME_RETRIES = 20;
-/** A recorded boot time this much earlier than the current one means the host rebooted since. */
-const BOOT_TIME_SLACK_MS = 60_000;
+const RECORD_REREAD_MS = 50;
 
 /**
- * Transient process state for one change's evidence run. It lives beside the log under the ignored
- * .runtime directory and is never committed, so it is JSON rather than a YAML workflow artifact.
- * host and boot_time let a reader tell a live run from a pid that outlived a reboot or belongs to
- * another machine sharing the workspace; error marks a background run that failed after starting.
+ * Transient process state for one change's evidence run, naming the process that executes it. It
+ * lives beside the log under the ignored .runtime directory and is never committed, so it is JSON
+ * rather than a YAML workflow artifact. error marks a run that failed before it could finish.
  */
 type EvidenceRunRecord = {
   change: string;
   pid: number;
-  token: string;
   started_at: string;
   command: string;
   log_path: string;
-  host?: string;
-  boot_time?: number;
   error?: string;
   finished_at?: string;
 };
@@ -294,7 +273,6 @@ export type EvidenceStatusResult = {
   state: EvidenceRunState;
   evidencePath: string;
   pid?: number;
-  host?: string;
   startedAt?: string;
   command?: string;
   logPath?: string;
@@ -317,86 +295,46 @@ function sleepSync(milliseconds: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
 }
 
-function currentBootTime(): number {
-  return Date.now() - os.uptime() * 1000;
+function parseRunRecord(recordPath: string): EvidenceRunRecord | undefined {
+  try {
+    const parsed = asRecord(JSON.parse(readFileSync(recordPath, "utf8")));
+    if (parsed && typeof parsed.pid === "number" && typeof parsed.started_at === "string"
+      && typeof parsed.command === "string" && typeof parsed.log_path === "string") {
+      return parsed as EvidenceRunRecord;
+    }
+  } catch {
+    // Reported as unreadable by the caller.
+  }
+  return undefined;
 }
 
 /** The run record, null when absent, or "unreadable" when a record exists but cannot be used. */
 function readRunRecord(rootDir: string, changeName: string): EvidenceRunRecord | null | "unreadable" {
   const recordPath = runRecordPath(rootDir, changeName);
   if (!existsSync(recordPath)) return null;
-  try {
-    const parsed = asRecord(JSON.parse(readFileSync(recordPath, "utf8")));
-    if (parsed && typeof parsed.pid === "number" && typeof parsed.token === "string"
-      && typeof parsed.started_at === "string" && typeof parsed.command === "string" && typeof parsed.log_path === "string") {
-      return parsed as EvidenceRunRecord;
-    }
-  } catch {
-    // Writes are atomic renames, so an unreadable record is damaged rather than half-written.
-  }
-  return "unreadable";
+  const record = parseRunRecord(recordPath);
+  if (record) return record;
+  // A record another process is writing right now is complete a moment later; a damaged one is not.
+  sleepSync(RECORD_REREAD_MS);
+  if (!existsSync(recordPath)) return null;
+  return parseRunRecord(recordPath) ?? "unreadable";
 }
 
-/** Writes through a temporary file and a rename, so a concurrent reader never sees a partial record. */
-function writeRunRecord(rootDir: string, record: EvidenceRunRecord): void {
-  const recordPath = runRecordPath(rootDir, record.change);
-  const temporaryPath = `${recordPath}.${process.pid}.tmp`;
-  writeFileSync(temporaryPath, `${JSON.stringify(record, null, 2)}\n`, "utf8");
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      renameSync(temporaryPath, recordPath);
-      return;
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      // Windows refuses to replace a file another process has open for a moment.
-      if ((code === "EPERM" || code === "EBUSY" || code === "EACCES") && attempt < RENAME_RETRIES) {
-        sleepSync(RECORD_LOCK_POLL_MS);
-        continue;
-      }
-      rmSync(temporaryPath, { force: true });
-      throw error;
-    }
-  }
-}
-
-/**
- * Serializes every run-record mutation for one change across processes with an exclusive lock
- * directory, so check-then-replace, adoption, pid attachment, and release never interleave. A lock
- * older than any record mutation can take is left by a crashed process and is broken.
- */
-function withRunRecordLock<T>(rootDir: string, changeName: string, action: () => T): T {
-  ensureRuntimeDirectory(rootDir, EVIDENCE_RUNTIME_DIR);
-  const lockPath = path.join(rootDir, EVIDENCE_RUNTIME_DIR, `${changeName}.run.lock`);
-  const deadline = Date.now() + RECORD_LOCK_WAIT_MS;
-  for (;;) {
-    try {
-      mkdirSync(lockPath);
-      break;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      let lockAge = 0;
-      try {
-        lockAge = Date.now() - statSync(lockPath).mtimeMs;
-      } catch {
-        continue;
-      }
-      if (lockAge > RECORD_LOCK_STALE_MS) {
-        rmSync(lockPath, { recursive: true, force: true });
-        continue;
-      }
-      if (Date.now() >= deadline) {
-        throw new Error(
-          `another evidence command is updating the run record for change '${changeName}'; retry, or remove `
-          + `${toPosix(path.relative(rootDir, lockPath))} if no evidence command is running`,
-        );
-      }
-      sleepSync(RECORD_LOCK_POLL_MS);
-    }
-  }
+/** Creates the record only when none exists, so of two concurrent creators exactly one succeeds. */
+function createRunRecord(rootDir: string, changeName: string, pid: number, command: string, startedAt: string): boolean {
+  const record: EvidenceRunRecord = {
+    change: changeName,
+    pid,
+    started_at: startedAt,
+    command,
+    log_path: evidenceLogPath(changeName),
+  };
   try {
-    return action();
-  } finally {
-    rmSync(lockPath, { recursive: true, force: true });
+    writeFileSync(runRecordPath(rootDir, changeName), `${JSON.stringify(record, null, 2)}\n`, { encoding: "utf8", flag: "wx" });
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
+    throw error;
   }
 }
 
@@ -411,83 +349,51 @@ export function isProcessAlive(pid: number): boolean {
   }
 }
 
-/**
- * Whether a record still stands for a running process: alive, gone (finished with an error, from
- * before the host's last boot, or a dead pid), or foreign (recorded on another host, whose process
- * table cannot be checked from here).
- */
-function recordLiveness(record: EvidenceRunRecord): "alive" | "gone" | "foreign" {
-  if (record.error !== undefined) return "gone";
-  if (record.host !== undefined && record.host !== os.hostname()) return "foreign";
-  if (typeof record.boot_time === "number" && currentBootTime() - record.boot_time > BOOT_TIME_SLACK_MS) return "gone";
-  return isProcessAlive(record.pid) ? "alive" : "gone";
+/** Whether a record names a running process: it records no error and its pid is alive. */
+function isRunning(record: EvidenceRunRecord): boolean {
+  return record.error === undefined && isProcessAlive(record.pid);
 }
 
-function concurrentRunError(changeName: string, record: EvidenceRunRecord, foreign: boolean): Error {
-  const where = foreign
-    ? ` on host '${record.host}', which this host cannot check; if that run is no longer running, remove ${toPosix(path.join(EVIDENCE_RUNTIME_DIR, `${changeName}.run.json`))}`
-    : "";
-  return new Error(
-    `an evidence run for change '${changeName}' is already running (pid ${record.pid}, started ${record.started_at})${where}; `
-    + `check it with 'strict-spec-cli evidence-status ${changeName}' and run evidence-run again once it has finished`,
-  );
+/** Refuses while the change's record names a running process, and removes any other record. */
+function clearFinishedRunRecord(rootDir: string, changeName: string): void {
+  const existing = readRunRecord(rootDir, changeName);
+  // Removing nothing is not a no-op: another run may have created its record since the read.
+  if (existing === null) return;
+  if (existing !== "unreadable" && isRunning(existing)) {
+    throw new Error(
+      `an evidence run for change '${changeName}' is already running (pid ${existing.pid}, started ${existing.started_at}); `
+      + `check it with 'strict-spec-cli evidence-status ${changeName}' and run evidence-run again once it has finished, `
+      + `or remove ${EVIDENCE_RUNTIME_DIR}/${changeName}.run.json if that process is not an evidence run`,
+    );
+  }
+  rmSync(runRecordPath(rootDir, changeName), { force: true });
 }
 
-/**
- * Takes the change's run record for a new run, refusing while it stands for a running process and
- * replacing one that does not.
- */
-function acquireRunRecord(rootDir: string, changeName: string, command: string): EvidenceRunRecord {
-  return withRunRecordLock(rootDir, changeName, () => {
-    const existing = readRunRecord(rootDir, changeName);
-    if (existing && existing !== "unreadable") {
-      const liveness = recordLiveness(existing);
-      if (liveness !== "gone") throw concurrentRunError(changeName, existing, liveness === "foreign");
-    }
-    const record: EvidenceRunRecord = {
-      change: changeName,
-      pid: process.pid,
-      token: randomUUID(),
-      started_at: new Date().toISOString(),
-      command,
-      log_path: evidenceLogPath(changeName),
-      host: os.hostname(),
-      boot_time: currentBootTime(),
-    };
-    writeRunRecord(rootDir, record);
-    return record;
-  });
+/** The unfailed record naming one run's process; a run finds the one its background starter wrote. */
+function readOwnRunRecord(rootDir: string, changeName: string, pid: number = process.pid): EvidenceRunRecord | undefined {
+  const record = readRunRecord(rootDir, changeName);
+  return record && record !== "unreadable" && record.pid === pid && record.error === undefined ? record : undefined;
 }
 
-/** Rewrites the record only while it still belongs to this run, so no other run's record is touched. */
-function updateOwnRunRecord(
-  rootDir: string,
-  changeName: string,
-  token: string,
-  update: (record: EvidenceRunRecord) => EvidenceRunRecord | null,
-): boolean {
-  return withRunRecordLock(rootDir, changeName, () => {
-    const existing = readRunRecord(rootDir, changeName);
-    if (!existing || existing === "unreadable" || existing.token !== token) return false;
-    const next = update(existing);
-    if (next) writeRunRecord(rootDir, next);
-    else rmSync(runRecordPath(rootDir, changeName), { force: true });
-    return true;
-  });
+/** Takes the change's run record for this process, refusing while it names another running one. */
+function takeRunRecord(rootDir: string, changeName: string, command: string): void {
+  ensureRuntimeDirectory(rootDir, EVIDENCE_RUNTIME_DIR);
+  while (!createRunRecord(rootDir, changeName, process.pid, command, new Date().toISOString())) {
+    if (readOwnRunRecord(rootDir, changeName)) return;
+    clearFinishedRunRecord(rootDir, changeName);
+  }
 }
 
-function releaseRunRecord(rootDir: string, changeName: string, token: string): void {
-  updateOwnRunRecord(rootDir, changeName, token, () => null);
+function releaseRunRecord(rootDir: string, changeName: string, pid: number = process.pid): void {
+  if (readOwnRunRecord(rootDir, changeName, pid)) rmSync(runRecordPath(rootDir, changeName), { force: true });
 }
 
-/** Keeps a failed background run's record with its error, so evidence-status reports why it stopped. */
-function failRunRecord(rootDir: string, changeName: string, token: string, error: string): void {
-  updateOwnRunRecord(rootDir, changeName, token, (record) => ({
-    ...record,
-    pid: process.pid,
-    error,
-    finished_at: new Date().toISOString(),
-  }));
+/** Keeps a failed run's record with its error: nobody reads a detached run's output, so status reports it. */
+function failRunRecord(rootDir: string, changeName: string, error: string): void {
+  const record = readOwnRunRecord(rootDir, changeName);
+  if (!record) return;
+  const failed: EvidenceRunRecord = { ...record, error, finished_at: new Date().toISOString() };
+  writeFileSync(runRecordPath(rootDir, changeName), `${JSON.stringify(failed, null, 2)}\n`, "utf8");
 }
 
 function resolveRunTarget(rootDir: string, changeName: string): string {
@@ -501,9 +407,9 @@ function resolveRunTarget(rootDir: string, changeName: string): string {
 
 /**
  * Starts the change's evidence run as a detached CLI process and returns without waiting for the
- * regression command. The starter holds the run record under its own pid until it attaches the
- * child's pid, so the record names a live process from the moment it exists; the child's stdout and
- * stderr go to the run log, so a child that fails to start leaves its error there.
+ * regression command. The record names the child's pid, by which the child recognizes it as its own;
+ * a child that gets there first writes the same record itself. The child's stdout and stderr go to
+ * the run log, so a child that fails to start leaves its error there.
  */
 export function startBackgroundEvidenceRun(
   rootDir: string,
@@ -511,48 +417,49 @@ export function startBackgroundEvidenceRun(
   invocation: CliSelfInvocation,
 ): BackgroundEvidenceRunResult {
   const command = resolveRunTarget(rootDir, changeName);
-  const record = acquireRunRecord(rootDir, changeName, command);
-  let childPid: number | undefined;
+  ensureRuntimeDirectory(rootDir, EVIDENCE_RUNTIME_DIR);
+  clearFinishedRunRecord(rootDir, changeName);
+  // Truncated now so a status check before the child starts never shows a previous run's log, then
+  // opened for appending so the child's own output lands after the regression command's.
+  const logPath = evidenceLogPath(changeName);
+  writeFileSync(path.join(rootDir, logPath), "", "utf8");
+  const logFd = openSync(path.join(rootDir, logPath), "a");
+  const startedAt = new Date().toISOString();
+  let pid: number | undefined;
   try {
-    // Truncated now so a status check before the child starts never shows a previous run's log.
-    const logPath = path.join(rootDir, record.log_path);
-    writeFileSync(logPath, "", "utf8");
-    const logFd = openSync(logPath, "a");
-    try {
-      const child = spawn(invocation.executable, [...invocation.leadingArgs, "evidence-run", changeName], {
-        cwd: rootDir,
-        detached: true,
-        stdio: ["ignore", logFd, logFd],
-        windowsHide: true,
-        env: { ...process.env, [EVIDENCE_RUN_TOKEN_ENV]: record.token },
-      });
-      child.on("error", () => undefined);
-      childPid = child.pid;
-      child.unref();
-    } finally {
-      closeSync(logFd);
-    }
-  } catch (error) {
-    releaseRunRecord(rootDir, changeName, record.token);
-    throw error;
+    const child = spawn(invocation.executable, [...invocation.leadingArgs, "evidence-run", changeName], {
+      cwd: rootDir,
+      detached: true,
+      stdio: ["ignore", logFd, logFd],
+      windowsHide: true,
+    });
+    child.on("error", () => undefined);
+    pid = child.pid;
+    child.unref();
+  } finally {
+    closeSync(logFd);
   }
-  if (childPid === undefined) {
-    releaseRunRecord(rootDir, changeName, record.token);
+  if (pid === undefined) {
     throw new Error(`could not start a background evidence run for change '${changeName}'`);
   }
-  const startedChild = childPid;
-  // Under the lock and only while the record is still this starter's: a child that already finished
-  // has released it, and its pid must not be written back over the absence.
-  updateOwnRunRecord(rootDir, changeName, record.token, (current) =>
-    current.error === undefined ? { ...current, pid: startedChild } : current);
+  if (createRunRecord(rootDir, changeName, pid, command, startedAt)) {
+    // A child that finished before its record existed had none to remove; it wrote its evidence
+    // first, so evidence finished since the start means this record already outlived its run.
+    const finishedAt = readRecordedEvidence(rootDir, changeName)?.project_regression.finished_at;
+    if (finishedAt !== undefined && finishedAt >= startedAt) releaseRunRecord(rootDir, changeName, pid);
+  } else {
+    const existing = readRunRecord(rootDir, changeName);
+    // Another run took the record first; the child finds the same record and refuses itself.
+    if (existing && existing !== "unreadable" && existing.pid !== pid) clearFinishedRunRecord(rootDir, changeName);
+  }
 
   return {
     started: true,
     changeName,
-    pid: startedChild,
-    startedAt: record.started_at,
+    pid,
+    startedAt,
     command,
-    logPath: record.log_path,
+    logPath,
     evidencePath: evidenceArtifactPath(changeName),
     statusCommand: `strict-spec-cli evidence-status ${changeName}`,
   };
@@ -572,16 +479,15 @@ export function readEvidenceStatus(rootDir: string, changeName: string): Evidenc
   if (record) {
     const recorded = {
       pid: record.pid,
-      ...(record.host !== undefined ? { host: record.host } : {}),
       startedAt: record.started_at,
       command: record.command,
       logPath: record.log_path,
       ...(record.error !== undefined ? { error: record.error } : {}),
       ...(record.finished_at !== undefined ? { finishedAt: record.finished_at } : {}),
     };
-    return recordLiveness(record) === "gone"
-      ? { changeName, state: "interrupted", evidencePath, ...recorded, nextCommand: rerun }
-      : { changeName, state: "running", evidencePath, ...recorded, nextCommand: `strict-spec-cli evidence-status ${changeName}` };
+    return isRunning(record)
+      ? { changeName, state: "running", evidencePath, ...recorded, nextCommand: `strict-spec-cli evidence-status ${changeName}` }
+      : { changeName, state: "interrupted", evidencePath, ...recorded, nextCommand: rerun };
   }
   const outcome = recordedEvidenceOutcome(rootDir, changeName);
   if (outcome === "absent") return { changeName, state: "none", evidencePath, nextCommand: rerun };
@@ -602,63 +508,38 @@ export function readEvidenceStatus(rootDir: string, changeName: string): Evidenc
 }
 
 /**
- * Runs the configured regression command for a change and records its outcome as change evidence.
- * A run started by startBackgroundEvidenceRun passes the starter's token and adopts its run record;
- * any other run takes the record itself, so two runs for one change never overlap.
+ * Runs the configured regression command for a change and records its outcome as change evidence,
+ * holding the change's run record meanwhile so two runs for one change never overlap.
  */
-export function runRegressionEvidence(rootDir: string, changeName: string, options: { adoptToken?: string } = {}): EvidenceRunResult {
-  if (options.adoptToken === undefined) {
-    const command = resolveRunTarget(rootDir, changeName);
-    const record = acquireRunRecord(rootDir, changeName, command);
-    try {
-      return executeRegressionRun(rootDir, changeName, command);
-    } finally {
-      releaseRunRecord(rootDir, changeName, record.token);
-    }
-  }
-
-  const token = options.adoptToken;
-  const adopted = updateOwnRunRecord(rootDir, changeName, token, (record) => ({ ...record, pid: process.pid }));
-  if (!adopted) {
-    throw new Error(`the evidence run record for change '${changeName}' no longer belongs to this run; start a new run with 'strict-spec-cli evidence-run ${changeName}'`);
-  }
-  // Nobody reads a detached run's output, so a failure is kept on its record for evidence-status.
+export function runRegressionEvidence(rootDir: string, changeName: string): EvidenceRunResult {
   let result: EvidenceRunResult;
   try {
-    result = executeRegressionRun(rootDir, changeName, resolveRunTarget(rootDir, changeName));
+    const command = resolveRunTarget(rootDir, changeName);
+    takeRunRecord(rootDir, changeName, command);
+    result = executeRegressionRun(rootDir, changeName, command);
   } catch (error) {
-    failRunRecord(rootDir, changeName, token, error instanceof Error ? error.message : String(error));
+    failRunRecord(rootDir, changeName, error instanceof Error ? error.message : String(error));
     throw error;
   }
-  if (result.valid) releaseRunRecord(rootDir, changeName, token);
-  else failRunRecord(rootDir, changeName, token, result.diagnostics.map((diagnostic) => diagnostic.message).join("; ") || "the evidence record could not be written");
+  if (result.valid) releaseRunRecord(rootDir, changeName);
+  else failRunRecord(rootDir, changeName, result.diagnostics.map((diagnostic) => diagnostic.message).join("; ") || "the evidence record could not be written");
   return result;
 }
 
 function executeRegressionRun(rootDir: string, changeName: string, command: string): EvidenceRunResult {
-  const resolved = { command };
-  ensureRuntimeDirectory(rootDir, EVIDENCE_RUNTIME_DIR);
   const logPath = evidenceLogPath(changeName);
+  // Taken before the command starts, so an edit made while it runs is as stale as one made after.
+  const fingerprint = computeWorkingTreeFingerprint(rootDir);
   const logFd = openSync(path.join(rootDir, logPath), "w");
-  const before = computeWorkingTreeFingerprint(rootDir);
   const startedAt = new Date().toISOString();
-  // The regression command may itself run evidence-run (this repository's suite does, in fixture
-  // projects); it must not inherit this run's token and try to adopt a record that is not its own.
-  const { [EVIDENCE_RUN_TOKEN_ENV]: _ownToken, ...commandEnv } = process.env;
   let exitStatus: number;
   try {
-    const run = spawnSync(resolved.command, { cwd: rootDir, shell: true, stdio: ["ignore", logFd, logFd], env: commandEnv });
+    const run = spawnSync(command, { cwd: rootDir, shell: true, stdio: ["ignore", logFd, logFd] });
     exitStatus = run.error ? 127 : run.status ?? 1;
   } finally {
     closeSync(logFd);
   }
   const finishedAt = new Date().toISOString();
-  // Fingerprinted before and after the run: a tree that changed while the command ran was not the
-  // tree the command tested, whether an operator edited it or the command rewrote tracked output, so
-  // such a run is recorded but never counts as passing evidence.
-  const fingerprint = computeWorkingTreeFingerprint(rootDir);
-  const treeChangedDuringRun = fingerprint.digest !== before.digest;
-
   const artifactPath = evidenceArtifactPath(changeName);
   const absolutePath = path.join(rootDir, artifactPath);
   const artifact: ChangeEvidenceArtifact = {
@@ -668,13 +549,12 @@ function executeRegressionRun(rootDir: string, changeName: string, command: stri
     schema_file: "templates/strict-spec-driven/schemas/change-evidence.yaml",
     change: changeName,
     project_regression: {
-      command: resolved.command,
+      command,
       exit_status: exitStatus,
       started_at: startedAt,
       finished_at: finishedAt,
       log_path: logPath,
       fingerprint,
-      ...(treeChangedDuringRun ? { tree_changed_during_run: true } : {}),
     },
   };
   const mutation = commitYamlMutation({
@@ -701,18 +581,16 @@ function executeRegressionRun(rootDir: string, changeName: string, command: stri
   return {
     valid: mutation.valid,
     changeName,
-    passed: mutation.valid && exitStatus === 0 && !treeChangedDuringRun,
+    passed: mutation.valid && exitStatus === 0,
     exitStatus,
-    command: resolved.command,
+    command,
     logPath,
     evidencePath: artifactPath,
     fingerprint,
-    treeChangedDuringRun,
     diagnostics,
   };
 }
 
-/** The blocking evidence diagnostics verify reports for one change; none unless the project opted in. */
 /**
  * The change's evidence record when it parses and is schema-valid, otherwise undefined. It reads
  * only the record: no fingerprint, no command, so listing code can afford it per change.
@@ -733,8 +611,8 @@ export function readRecordedEvidence(rootDir: string, changeName: string): Chang
 
 /**
  * The recorded outcome list reports for a change: passed only for a schema-valid record of this
- * change whose run exited 0 on a tree that did not change during it, the same conditions verify
- * applies before its freshness check. Freshness against the current tree stays verify's job.
+ * change whose run exited 0 and that no earlier CLI marked as run on a changing tree. Freshness
+ * against the current tree stays verify's job.
  */
 export function recordedEvidenceOutcome(rootDir: string, changeName: string): "absent" | "invalid" | "passed" | "failed" {
   if (!existsSync(path.join(rootDir, evidenceArtifactPath(changeName)))) return "absent";
@@ -744,6 +622,7 @@ export function recordedEvidenceOutcome(rootDir: string, changeName: string): "a
   return recorded.exit_status === 0 && recorded.tree_changed_during_run !== true ? "passed" : "failed";
 }
 
+/** The blocking evidence diagnostics verify reports for one change; none unless the project opted in. */
 export function collectRegressionEvidenceDiagnostics(rootDir: string, changeName: string): EvidenceDiagnostic[] {
   if (!requiresCliEvidence(rootDir)) return [];
   const artifactPath = evidenceArtifactPath(changeName);
@@ -796,17 +675,6 @@ export function collectRegressionEvidenceDiagnostics(rootDir: string, changeName
     }];
   }
 
-  if (recorded.tree_changed_during_run === true) {
-    return [{
-      source: "regression_evidence_unstable",
-      artifactPath,
-      fieldPath: "$.project_regression.tree_changed_during_run",
-      message: `files outside ${STRICT_WORKFLOW_DIR}/ changed while the recorded regression run was executing, so it did not test one tree; rerun '${rerun}' without editing during the run (a command that rewrites tracked output passes on the next run once that output is current)`,
-      expected: "a run during which the working tree did not change",
-      actual: "tree_changed_during_run: true",
-    }];
-  }
-
   const configured = resolveRegressionCommand(rootDir);
   if (!("command" in configured)) {
     return [{
@@ -830,24 +698,14 @@ export function collectRegressionEvidenceDiagnostics(rootDir: string, changeName
   }
 
   const current = computeWorkingTreeFingerprint(rootDir);
-  if (current.method !== recorded.fingerprint.method) {
-    return [{
-      source: "regression_evidence_stale",
-      artifactPath,
-      fieldPath: "$.project_regression.fingerprint.method",
-      message: `the evidence was fingerprinted by ${recorded.fingerprint.method} but the tree is now fingerprinted by ${current.method}, so the two cannot be compared; rerun '${rerun}'`,
-      expected: recorded.fingerprint.method,
-      actual: current.method,
-    }];
-  }
-  if (current.digest !== recorded.fingerprint.digest) {
+  if (recorded.tree_changed_during_run === true || current.digest !== recorded.fingerprint.digest) {
     return [{
       source: "regression_evidence_stale",
       artifactPath,
       fieldPath: "$.project_regression.fingerprint.digest",
-      message: `files outside ${STRICT_WORKFLOW_DIR}/ changed after the recorded regression run finished at ${recorded.finished_at}; rerun '${rerun}' so the evidence covers the current tree`,
+      message: `files outside ${STRICT_WORKFLOW_DIR}/ changed during or after the regression run recorded from ${recorded.started_at}; rerun '${rerun}' without editing during the run so the evidence covers the current tree (a command that rewrites tracked output passes on the next run once that output is current)`,
       expected: recorded.fingerprint.digest,
-      actual: current.digest,
+      actual: recorded.tree_changed_during_run === true ? "tree_changed_during_run: true" : current.digest,
     }];
   }
   return [];

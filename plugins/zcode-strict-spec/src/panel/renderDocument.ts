@@ -1771,7 +1771,7 @@ function renderEvidence(ctx: RenderDocContext, data: unknown): DomLikeElement {
   if (runRows.length > 0) root.appendChild(renderSection(ctx.doc, t(ctx, "view.evidence.title"), runRows));
   if (body.fingerprint !== undefined) {
     const fingerprintRows: DomLikeElement[] = [
-      row(body.fingerprint.method ?? "", body.fingerprint.digest, true),
+      row(body.fingerprint.method ?? t(ctx, "view.evidence.digest"), body.fingerprint.digest, true),
     ].filter((entry): entry is DomLikeElement => entry !== null);
     if (body.fingerprint.excludes.length > 0) {
       fingerprintRows.push(row(t(ctx, "view.evidence.excludes"), body.fingerprint.excludes.join(", "), true) as DomLikeElement);

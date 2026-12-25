@@ -1,0 +1,101 @@
+schema: strict-spec-driven/delta-spec/v1
+schema_version: 1
+artifact_type: delta_spec
+schema_file: templates/strict-spec-driven/schemas/delta-spec.yaml
+target_spec: cli-foundation
+operations:
+  ADDED: {}
+  MODIFIED:
+    cli-evidence-run-records-regression-evidence:
+      strength: MUST
+      statement: evidence-run <change-name> MUST run review_evidence.project_regression.command from the repository root through the platform shell, write its combined output to .strict-spec-driven/.runtime/evidence/<change-name>.log inside a self-ignoring .runtime directory, and record in .strict-spec-driven/changes/<change-name>/evidence.yaml the command, exit status, start and finish times, log path, and one fingerprint digest of the working tree computed before the command starts that excludes .strict-spec-driven/ and the generated ARCHITECTURE.md and DESIGN.md; an unreadable file MUST be fingerprinted as a marker rather than aborting the command; run in the foreground it MUST exit 0 only when the command exited 0, and 1 otherwise while still recording the run; it MUST write nothing and exit non-zero for an unknown change, a missing command, or the scaffold placeholder command, naming the config-edit command that sets one, and for a change whose evidence run is already running. The command MUST also be exposed as the evidence_run MCP write tool.
+      scenarios:
+        passing-command-recorded:
+          - GIVEN: an active change and a configured regression command that exits 0
+          - WHEN: evidence-run runs for the change
+          - THEN: it exits 0 and evidence.yaml records exit status 0, the command, the log path, and a fingerprint
+        failing-command-recorded:
+          - GIVEN: a configured regression command that exits non-zero
+          - WHEN: evidence-run runs for the change
+          - THEN: it exits 1 and evidence.yaml records the non-zero exit status
+        placeholder-command-refused:
+          - GIVEN: a config whose regression command is the scaffold REPLACE WITH placeholder
+          - WHEN: evidence-run runs for the change
+          - THEN: it exits non-zero naming config-edit --regression-command and writes no evidence
+        digest-describes-the-tree-before-the-run:
+          - GIVEN: a regression command that edits a source file outside .strict-spec-driven/ while it runs and exits 0
+          - WHEN: evidence-run runs for the change
+          - THEN: evidence.yaml records exit status 0 and the digest of the tree as it was before the command started
+    cli-verify-requires-passing-regression-evidence:
+      strength: MUST
+      statement: When review_evidence.project_regression.require_cli_evidence is true, verify and archive MUST report a blocking diagnostic naming evidence-run <change-name> when the change has no evidence.yaml, when it is invalid, when its recorded exit status is non-zero, when it was recorded by an earlier CLI as a run during which the tree changed, when its recorded command differs from the configured regression command, or when its recorded fingerprint digest differs from the current working tree, because of an edit made during or after the run, outside .strict-spec-driven/ and the generated architecture and design documents; a project that does not set require_cli_evidence MUST observe no evidence diagnostic, ready MUST NOT report evidence diagnostics, and next MUST suggest evidence-run while one is reported.
+      scenarios:
+        missing-evidence-blocks:
+          - GIVEN: an opted-in project and a change with no evidence.yaml
+          - WHEN: verify runs for the change
+          - THEN: verify exits non-zero with a diagnostic naming strict-spec-cli evidence-run for the change
+        stale-evidence-blocks:
+          - GIVEN: an opted-in project whose passing evidence was recorded before a source file outside .strict-spec-driven/ changed
+          - WHEN: verify runs for the change
+          - THEN: verify reports a stale-evidence diagnostic naming evidence-run
+        workflow-writes-keep-evidence-fresh:
+          - GIVEN: an opted-in project whose passing evidence was recorded before a task was marked complete
+          - WHEN: verify runs for the change
+          - THEN: no evidence diagnostic is reported
+        not-opted-in-not-gated:
+          - GIVEN: a project that does not set require_cli_evidence and a change with no evidence
+          - WHEN: verify runs for the change
+          - THEN: no evidence diagnostic is reported
+        command-change-staleness:
+          - GIVEN: an opted-in project whose passing evidence was recorded before the configured regression command changed
+          - WHEN: verify runs for the change
+          - THEN: verify reports a stale-evidence diagnostic naming the configured regression command
+        generated-documents-ignored:
+          - GIVEN: an opted-in project whose passing evidence was recorded before ARCHITECTURE.md was re-rendered
+          - WHEN: verify runs for the change
+          - THEN: no evidence diagnostic is reported
+        archive-refuses-stale-evidence:
+          - GIVEN: an opted-in project whose passing evidence was recorded before a source file changed
+          - WHEN: archive runs for the change
+          - THEN: archive exits non-zero reporting the stale-evidence diagnostic
+        command-removal-staleness:
+          - GIVEN: an opted-in project whose passing evidence was recorded before its regression command was removed from config
+          - WHEN: verify runs for the change
+          - THEN: verify reports a stale-evidence diagnostic naming config-edit --regression-command
+        edit-during-the-run-blocks:
+          - GIVEN: an opted-in project whose evidence run exited 0 while a source file outside .strict-spec-driven/ was edited during the run
+          - WHEN: verify runs for the change
+          - THEN: verify reports a stale-evidence diagnostic naming evidence-run
+        earlier-evidence-format-still-read:
+          - GIVEN: evidence recorded by an earlier CLI with a fingerprint method, an excludes list, and a digest matching the current tree
+          - WHEN: verify runs for the change
+          - THEN: no evidence diagnostic is reported unless the record also carries tree_changed_during_run true, which is reported as stale
+    cli-evidence-run-refuses-concurrent-runs:
+      strength: MUST
+      statement: While a run record for a change names a running process, evidence-run for that change, foreground or background, MUST exit non-zero with a message naming that process, its start time, the evidence-status command, and the record file to remove if that process is not an evidence run, and MUST start no regression command. A record names a running process when it records no error and its pid is alive on this host; every other record MUST be replaced by the new run.
+      scenarios:
+        second-run-is-refused:
+          - GIVEN: a background evidence run for a change is still running
+          - WHEN: strict-spec-cli evidence-run runs again for that change, with or without --background
+          - THEN: it exits non-zero naming evidence-status and the running process, and no second regression command starts
+        stale-record-is-replaced:
+          - GIVEN: a run record for a change names a process that is no longer running
+          - WHEN: strict-spec-cli evidence-run runs for that change
+          - THEN: the run proceeds and records evidence
+    cli-evidence-status-reports-run-state:
+      strength: MUST
+      statement: evidence-status <change-name> MUST report, without writing any file, the run state of the change as none when no run record and no evidence.yaml exist, running when a run record names a running process, interrupted when a run record exists that does not name a running process or is unreadable, including the error a run recorded when it failed after starting, and finished when no run record exists and evidence.yaml does, together with the recorded outcome (passed, failed, or invalid), exit status, and finish time when evidence.yaml is readable.
+      scenarios:
+        status-tracks-a-background-run:
+          - GIVEN: a background evidence run was started for a change
+          - WHEN: strict-spec-cli evidence-status runs while it executes and again after it finishes
+          - THEN: the first report is running with the pid and log path and the second is finished with the recorded outcome
+        status-reports-an-interrupted-run:
+          - GIVEN: a run record names a process that is no longer running
+          - WHEN: strict-spec-cli evidence-status runs
+          - THEN: it reports interrupted, names the evidence-run command to rerun, and leaves the run record in place
+        failed-background-run-reports-its-error:
+          - GIVEN: a background evidence run that failed after starting, for example because the regression command was removed from the config
+          - WHEN: strict-spec-cli evidence-status runs
+          - THEN: it reports interrupted with the recorded error
+  REMOVED: {}

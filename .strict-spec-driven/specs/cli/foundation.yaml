@@ -3427,7 +3427,7 @@ requirements:
         - THEN: it exits non-zero naming the unknown spec id
   cli-evidence-run-records-regression-evidence:
     strength: MUST
-    statement: evidence-run <change-name> MUST run review_evidence.project_regression.command from the repository root through the platform shell, write its combined output to .strict-spec-driven/.runtime/evidence/<change-name>.log inside a self-ignoring .runtime directory, and record in .strict-spec-driven/changes/<change-name>/evidence.yaml the command, exit status, start and finish times, log path, whether the working tree changed while the command ran, and a fingerprint of the working tree computed after the command exits that excludes .strict-spec-driven/ and the generated ARCHITECTURE.md and DESIGN.md; an unreadable file MUST be fingerprinted as a marker rather than aborting the command; run in the foreground it MUST exit 0 only when the command exited 0 and the tree was unchanged during the run, and 1 otherwise while still recording the run; it MUST write nothing and exit non-zero for an unknown change, a missing command, or the scaffold placeholder command, naming the config-edit command that sets one, and for a change whose evidence run is already running. The command MUST also be exposed as the evidence_run MCP write tool.
+    statement: evidence-run <change-name> MUST run review_evidence.project_regression.command from the repository root through the platform shell, write its combined output to .strict-spec-driven/.runtime/evidence/<change-name>.log inside a self-ignoring .runtime directory, and record in .strict-spec-driven/changes/<change-name>/evidence.yaml the command, exit status, start and finish times, log path, and one fingerprint digest of the working tree computed before the command starts that excludes .strict-spec-driven/ and the generated ARCHITECTURE.md and DESIGN.md; an unreadable file MUST be fingerprinted as a marker rather than aborting the command; run in the foreground it MUST exit 0 only when the command exited 0, and 1 otherwise while still recording the run; it MUST write nothing and exit non-zero for an unknown change, a missing command, or the scaffold placeholder command, naming the config-edit command that sets one, and for a change whose evidence run is already running. The command MUST also be exposed as the evidence_run MCP write tool.
     scenarios:
       passing-command-recorded:
         - GIVEN: an active change and a configured regression command that exits 0
@@ -3441,13 +3441,13 @@ requirements:
         - GIVEN: a config whose regression command is the scaffold REPLACE WITH placeholder
         - WHEN: evidence-run runs for the change
         - THEN: it exits non-zero naming config-edit --regression-command and writes no evidence
-      tree-changed-during-run-recorded:
-        - GIVEN: a regression command that edits a source file outside .strict-spec-driven/ while it runs
+      digest-describes-the-tree-before-the-run:
+        - GIVEN: a regression command that edits a source file outside .strict-spec-driven/ while it runs and exits 0
         - WHEN: evidence-run runs for the change
-        - THEN: it exits 1 and evidence.yaml records tree_changed_during_run true
+        - THEN: evidence.yaml records exit status 0 and the digest of the tree as it was before the command started
   cli-verify-requires-passing-regression-evidence:
     strength: MUST
-    statement: When review_evidence.project_regression.require_cli_evidence is true, verify and archive MUST report a blocking diagnostic naming evidence-run <change-name> when the change has no evidence.yaml, when it is invalid, when its recorded exit status is non-zero, when the tree changed during the recorded run, when its recorded command differs from the configured regression command, or when its recorded fingerprint differs from the current working tree outside .strict-spec-driven/ and the generated architecture and design documents; a project that does not set require_cli_evidence MUST observe no evidence diagnostic, ready MUST NOT report evidence diagnostics, and next MUST suggest evidence-run while one is reported.
+    statement: When review_evidence.project_regression.require_cli_evidence is true, verify and archive MUST report a blocking diagnostic naming evidence-run <change-name> when the change has no evidence.yaml, when it is invalid, when its recorded exit status is non-zero, when it was recorded by an earlier CLI as a run during which the tree changed, when its recorded command differs from the configured regression command, or when its recorded fingerprint digest differs from the current working tree, because of an edit made during or after the run, outside .strict-spec-driven/ and the generated architecture and design documents; a project that does not set require_cli_evidence MUST observe no evidence diagnostic, ready MUST NOT report evidence diagnostics, and next MUST suggest evidence-run while one is reported.
     scenarios:
       missing-evidence-blocks:
         - GIVEN: an opted-in project and a change with no evidence.yaml
@@ -3481,6 +3481,14 @@ requirements:
         - GIVEN: an opted-in project whose passing evidence was recorded before its regression command was removed from config
         - WHEN: verify runs for the change
         - THEN: verify reports a stale-evidence diagnostic naming config-edit --regression-command
+      edit-during-the-run-blocks:
+        - GIVEN: an opted-in project whose evidence run exited 0 while a source file outside .strict-spec-driven/ was edited during the run
+        - WHEN: verify runs for the change
+        - THEN: verify reports a stale-evidence diagnostic naming evidence-run
+      earlier-evidence-format-still-read:
+        - GIVEN: evidence recorded by an earlier CLI with a fingerprint method, an excludes list, and a digest matching the current tree
+        - WHEN: verify runs for the change
+        - THEN: no evidence diagnostic is reported unless the record also carries tree_changed_during_run true, which is reported as stale
   cli-config-edit-records-regression-evidence-requirement:
     strength: MUST
     statement: config-edit MUST set review_evidence.project_regression.require_cli_evidence to true through --require-regression-evidence and remove it through --remove-require-regression-evidence, leaving every other config field unchanged.
@@ -3663,7 +3671,7 @@ requirements:
         - THEN: it exits non-zero naming the missing command and starts no process
   cli-evidence-run-refuses-concurrent-runs:
     strength: MUST
-    statement: While a run record for a change stands for a running process, evidence-run for that change, foreground or background, MUST exit non-zero with a message naming the running process, its start time, and the evidence-status command, and MUST start no regression command. A record stands for a running process when it records no error, was written since the host's last boot, and names a live pid on this host; a record written on another host MUST be refused naming that host and the record file to remove; every other record MUST be replaced by the new run. Run-record updates MUST be serialized across processes so two starters cannot both take the record.
+    statement: While a run record for a change names a running process, evidence-run for that change, foreground or background, MUST exit non-zero with a message naming that process, its start time, the evidence-status command, and the record file to remove if that process is not an evidence run, and MUST start no regression command. A record names a running process when it records no error and its pid is alive on this host; every other record MUST be replaced by the new run.
     scenarios:
       second-run-is-refused:
         - GIVEN: a background evidence run for a change is still running
@@ -3673,17 +3681,9 @@ requirements:
         - GIVEN: a run record for a change names a process that is no longer running
         - WHEN: strict-spec-cli evidence-run runs for that change
         - THEN: the run proceeds and records evidence
-      record-from-before-the-last-boot-is-replaced:
-        - GIVEN: a run record whose boot time precedes the host's last boot names a pid now used by an unrelated process
-        - WHEN: strict-spec-cli evidence-run runs for that change
-        - THEN: the run proceeds and records evidence
-      record-from-another-host-is-refused:
-        - GIVEN: a run record written on another host
-        - WHEN: strict-spec-cli evidence-run runs for that change
-        - THEN: it exits non-zero naming that host and the run record file
   cli-evidence-status-reports-run-state:
     strength: MUST
-    statement: evidence-status <change-name> MUST report, without writing any file, the run state of the change as none when no run record and no evidence.yaml exist, running when a run record stands for a running process or was written on another host, interrupted when a run record exists that does not stand for a running process or is unreadable, including the error a background run recorded when it failed after starting, and finished when no run record exists and evidence.yaml does, together with the recorded outcome (passed, failed, or invalid), exit status, and finish time when evidence.yaml is readable.
+    statement: evidence-status <change-name> MUST report, without writing any file, the run state of the change as none when no run record and no evidence.yaml exist, running when a run record names a running process, interrupted when a run record exists that does not name a running process or is unreadable, including the error a run recorded when it failed after starting, and finished when no run record exists and evidence.yaml does, together with the recorded outcome (passed, failed, or invalid), exit status, and finish time when evidence.yaml is readable.
     scenarios:
       status-tracks-a-background-run:
         - GIVEN: a background evidence run was started for a change
