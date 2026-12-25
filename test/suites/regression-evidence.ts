@@ -12,7 +12,8 @@ type EvidenceFile = {
     command: string;
     exit_status: number;
     log_path: string;
-    fingerprint: { method: string; digest: string; excludes: string[] };
+    fingerprint: { digest: string };
+    tree_changed_during_run?: boolean;
   };
 };
 
@@ -59,9 +60,9 @@ export async function runRegressionEvidenceSuite(context: TestContext): Promise<
           && evidence.project_regression.exit_status === 0
           && evidence.project_regression.command.includes("suite output")
           && /^sha256:[0-9a-f]{64}$/.test(evidence.project_regression.fingerprint.digest)
-          && JSON.stringify(evidence.project_regression.fingerprint.excludes) === JSON.stringify([".strict-spec-driven/", "ARCHITECTURE.md", "DESIGN.md"])
+          && Object.keys(evidence.project_regression.fingerprint).join() === "digest"
           && log.includes("suite output"),
-        "[req:cli-foundation#cli-evidence-run-records-regression-evidence] evidence-run records a passing run with its command, log, and fingerprint",
+        "[req:cli-foundation#cli-evidence-run-records-regression-evidence] evidence-run records a passing run with its command, log, and one fingerprint digest",
         run.stdout + run.stderr,
       );
       context.assert(
@@ -185,18 +186,16 @@ export async function runRegressionEvidenceSuite(context: TestContext): Promise<
       mkdirSync(path.join(root, "build"), { recursive: true });
       writeFileSync(path.join(root, "build", "output.txt"), "first build\n", "utf8");
       const run = cli(["evidence-run", "demo-change"], { cwd: root });
-      const method = readEvidence(root).project_regression.fingerprint.method;
       writeFileSync(path.join(root, "build", "output.txt"), "second build\n", "utf8");
       const ignoredEdit = cli(["verify", "demo-change"], { cwd: root });
       writeFileSync(path.join(root, "untracked-source.txt"), "new\n", "utf8");
       const untrackedEdit = cli(["verify", "demo-change"], { cwd: root });
       context.assert(
         run.status === 0
-          && method === "git-worktree"
           && evidenceDiagnostics(ignoredEdit).length === 0
           && evidenceDiagnostics(untrackedEdit).some((diagnostic) => diagnostic.source === "regression_evidence_stale"),
         "in a git work tree the fingerprint ignores git-ignored files and covers untracked sources",
-        `${method} ${ignoredEdit.stdout} ${untrackedEdit.stdout}`,
+        `${ignoredEdit.stdout} ${untrackedEdit.stdout}`,
       );
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -210,18 +209,53 @@ export async function runRegressionEvidenceSuite(context: TestContext): Promise<
       requireEvidence: true,
     });
     try {
+      const evidenceModule = await loadDistModule<{ computeWorkingTreeFingerprint: (rootDir: string) => { digest: string } }>("regression-evidence.js");
+      const beforeRun = evidenceModule.computeWorkingTreeFingerprint(root).digest;
       const run = cli(["evidence-run", "demo-change"], { cwd: root });
-      const evidence = readEvidence(root) as EvidenceFile & { project_regression: { tree_changed_during_run?: boolean } };
+      const recorded = readEvidence(root).project_regression;
       const verify = cli(["verify", "demo-change"], { cwd: root });
       context.assert(
-        run.status === 1
-          && evidence.project_regression.tree_changed_during_run === true
-          && evidenceDiagnostics(verify).some((diagnostic) => diagnostic.source === "regression_evidence_unstable"),
-        "a run during which the working tree changed is recorded but never counts as passing evidence",
-        run.stdout + verify.stdout,
+        run.status === 0
+          && recorded.exit_status === 0
+          && recorded.fingerprint.digest === beforeRun
+          && recorded.tree_changed_during_run === undefined,
+        "[req:cli-foundation#cli-evidence-run-records-regression-evidence] evidence-run records the digest of the tree the command started from, not of the tree it left behind",
+        run.stdout,
       );
-      const rerun = cli(["evidence-run", "demo-change"], { cwd: root });
-      context.assert(rerun.status === 0, "rerunning once the tree is stable records passing evidence", rerun.stdout);
+      context.assert(
+        evidenceDiagnostics(verify).length === 1
+          && evidenceDiagnostics(verify)[0]?.source === "regression_evidence_stale"
+          && (evidenceDiagnostics(verify)[0]?.message.includes("strict-spec-cli evidence-run demo-change") ?? false),
+        "[req:cli-foundation#cli-verify-requires-passing-regression-evidence] verify blocks evidence whose tree was edited during the run",
+        verify.stdout,
+      );
+      cli(["evidence-run", "demo-change"], { cwd: root });
+      const rerun = cli(["verify", "demo-change"], { cwd: root });
+      context.assert(evidenceDiagnostics(rerun).length === 0, "rerunning once the tree is stable records fresh evidence", rerun.stdout);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+
+  {
+    // Evidence an earlier CLI recorded carries the retired fields; it stays valid and is compared by digest.
+    const root = makeWorkspace({ command: "node -e \"0\"", requireEvidence: true });
+    try {
+      cli(["evidence-run", "demo-change"], { cwd: root });
+      const evidencePath = path.join(root, ".strict-spec-driven", "changes", "demo-change", "evidence.yaml");
+      const legacy = readFileSync(evidencePath, "utf8").trimEnd()
+        + "\n    method: git-worktree\n    excludes:\n      - .strict-spec-driven/\n";
+      writeFileSync(evidencePath, legacy, "utf8");
+      const accepted = cli(["verify", "demo-change"], { cwd: root });
+      writeFileSync(evidencePath, `${legacy}  tree_changed_during_run: true\n`, "utf8");
+      const unstable = cli(["verify", "demo-change"], { cwd: root });
+      context.assert(
+        legacy.includes("    digest: sha256:")
+          && evidenceDiagnostics(accepted).length === 0
+          && evidenceDiagnostics(unstable).map((diagnostic) => diagnostic.source).join() === "regression_evidence_stale",
+        "[req:cli-foundation#cli-verify-requires-passing-regression-evidence] evidence in the earlier format is still read, and an earlier record of a changing tree never passes",
+        `${legacy}${accepted.stdout}${unstable.stdout}`,
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

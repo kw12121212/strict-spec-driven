@@ -303,12 +303,12 @@ strict-spec-cli evidence-run <change-name>
 repository root, writes its output to
 `.strict-spec-driven/.runtime/evidence/<change-name>.log` (the `.runtime`
 directory ignores itself), and records the exit status and a fingerprint of the
-working tree in the change's `evidence.yaml`. Once the project opts in, `verify`
+working tree the run started from in the change's `evidence.yaml`. Once the project opts in, `verify`
 and `archive` refuse a change whose evidence is missing, failed, or recorded
 against a different tree, and name `evidence-run` as the remedy. The fingerprint
 excludes `.strict-spec-driven/`, so marking tasks, recording lessons, and
-archiving keep evidence fresh, while any other edit after the run requires a
-rerun. A project that does not opt in sees no new diagnostic, and `ready` never
+archiving keep evidence fresh, while any other edit during or after the run
+requires a rerun. A project that does not opt in sees no new diagnostic, and `ready` never
 checks evidence.
 
 A full suite can take minutes. `evidence-run <change-name> --background` starts
@@ -316,7 +316,9 @@ the same run as a detached process and returns at once with its pid and log
 path; `evidence-status <change-name>` then reports `running`, `finished` with
 the recorded outcome, or `interrupted` when the process died. Only one run per
 change executes at a time: a second `evidence-run`, foreground or background,
-is refused while the first is alive. The MCP `evidence_run` tool always runs in
+is refused while the first is alive. If a refusal names a process that is not an
+evidence run, for example a reused pid after a reboot, remove the run record file
+it names. The MCP `evidence_run` tool always runs in
 the background, and `evidence_status` polls it.
 
 ## Optional Task List

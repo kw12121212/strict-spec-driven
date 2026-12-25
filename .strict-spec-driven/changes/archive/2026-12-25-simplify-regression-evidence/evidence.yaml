@@ -1,0 +1,13 @@
+schema: strict-spec-driven/change-evidence/v1
+schema_version: 1
+artifact_type: change_evidence
+schema_file: templates/strict-spec-driven/schemas/change-evidence.yaml
+change: simplify-regression-evidence
+project_regression:
+  command: bun scripts/coverage-gate.ts --threshold 78
+  exit_status: 0
+  started_at: '2026-12-25T15:30:39.281Z'
+  finished_at: '2026-12-25T15:39:57.544Z'
+  log_path: .strict-spec-driven/.runtime/evidence/simplify-regression-evidence.log
+  fingerprint:
+    digest: sha256:e1bfed705dbab5881ad12a9e9764b2c57dc37dd7ecdbd7f8773b5eb2dd7b3d5a

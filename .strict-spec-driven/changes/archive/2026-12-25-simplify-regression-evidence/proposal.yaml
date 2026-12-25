@@ -1,0 +1,31 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: simplify-regression-evidence
+  status: proposed
+  lane: full
+summary:
+  what:
+    - Record one working-tree digest per evidence run, computed before the regression command starts, and let verify's single comparison with the current tree catch every later edit, including one made while the command ran.
+    - Stop writing the fingerprint method, the constant excludes list, and tree_changed_during_run, and retire the fingerprint-method and unstable-run diagnostics; the change-evidence schema still accepts the retired fields so recorded evidence stays valid.
+    - 'Reduce the background run record to the running process itself: the starter records the detached child''s pid, the child recognizes the record by its own pid, and the lock directory, handoff token, host name, and boot time are removed.'
+  why:
+    - 'The fingerprint is the only thing that stops an edit made after a passing run from reaching archive, because CI and git hooks run no tests, but most of what surrounds it changes no gate decision: excludes is a constant nothing reads, a method mismatch only words a stale digest differently, and every record that passes today has equal before and after digests.'
+    - The run-record bookkeeping is about 390 of the module's 854 lines and mostly guards against reboots with pid reuse, workspaces shared between hosts, and millisecond races, which this local single-operator tool does not need to cover.
+scope:
+  in:
+    - 'src/regression-evidence.ts and its callers: digest recording, verify diagnostics, run record acquire and release, background start, status report.'
+    - The change-evidence schema and example, command metadata for evidence-run and evidence-status, and the rebuilt CLI, MCP, and dsh plugin bundles.
+    - The zcode viewer's evidence view labels a digest recorded without a method; it still shows the retired fields of older evidence.
+    - README.md and README.zh.md evidence text, and the regression-evidence and background-evidence suites.
+  out:
+    - How a project opts in to the gate, and which paths the digest excludes.
+    - Making the regression suite faster or skipping it for documentation edits.
+    - The --background flag, the evidence-status command, the MCP tools, and refusing a second concurrent run; all of them stay.
+unchanged_behavior:
+  - verify and archive still refuse missing, invalid, failed, and stale evidence, evidence recorded with another command, and evidence copied from another change, naming evidence-run.
+  - Writes under .strict-spec-driven/ and re-rendered ARCHITECTURE.md or DESIGN.md keep evidence fresh.
+  - Evidence recorded by an earlier CLI stays schema-valid and is still compared by digest, and an earlier record marked tree_changed_during_run never counts as passing.
+  - A project that does not set require_cli_evidence observes no evidence diagnostic.

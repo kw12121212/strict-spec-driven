@@ -564,6 +564,36 @@ export async function runZcodePluginSuite(context: TestContext): Promise<void> {
   }
   assert(seenDedicatedRenderers.size >= 20, `covered ${seenDedicatedRenderers.size} distinct dedicated renderers across examples/strict-spec-driven/`);
 
+  // Evidence records one digest; a record from an earlier CLI still shows the fields it carries.
+  const renderEvidenceText = (extraFingerprint: Record<string, unknown>, extraRun: Record<string, unknown>): string => collectText(
+    renderDedicatedOrGeneric(
+      {
+        doc: exampleTestDoc,
+        locale: "en",
+        path: ".strict-spec-driven/changes/demo/evidence.yaml",
+        archived: false,
+        documents: tree.documents,
+        onNavigate: () => {},
+      },
+      {
+        artifact_type: "change_evidence",
+        change: "demo",
+        project_regression: { command: "npm test", exit_status: 0, fingerprint: { digest: "sha256:abc", ...extraFingerprint }, ...extraRun },
+      },
+      "change_evidence",
+    ) as TestElement,
+  );
+  const currentEvidence = renderEvidenceText({}, {});
+  const earlierEvidence = renderEvidenceText({ method: "git-worktree", excludes: ["DESIGN.md"] }, { tree_changed_during_run: true });
+  assert(
+    currentEvidence.includes("Digest:") && currentEvidence.includes("sha256:abc") && !currentEvidence.includes("Tree changed during the run"),
+    "evidence recorded with a digest alone labels it as the digest",
+  );
+  assert(
+    ["git-worktree:", "sha256:abc", "DESIGN.md", "Tree changed during the run"].every((text) => earlierEvidence.includes(text)),
+    "evidence recorded by an earlier CLI still shows its method, excluded paths, and changed-tree warning",
+  );
+
   // Unknown artifact_type falls back to generic structured view
   const genericEl = renderDedicatedOrGeneric(
     {

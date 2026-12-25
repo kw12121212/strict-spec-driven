@@ -16006,6 +16006,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     "view.evidence.finished": "Finished",
     "view.evidence.log": "Log",
     "view.evidence.fingerprint": "Working-tree fingerprint",
+    "view.evidence.digest": "Digest",
     "view.evidence.excludes": "Excluded",
     "view.tasks.overall": "Overall completion",
     "view.tasks.done": "Done",
@@ -16166,6 +16167,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     "view.evidence.finished": "结束时间",
     "view.evidence.log": "日志",
     "view.evidence.fingerprint": "工作区指纹",
+    "view.evidence.digest": "摘要",
     "view.evidence.excludes": "排除路径",
     "view.tasks.overall": "总体完成度",
     "view.tasks.done": "已完成",
@@ -18800,7 +18802,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       root.appendChild(renderSection(ctx.doc, t(ctx, "view.evidence.title"), runRows));
     if (body.fingerprint !== undefined) {
       const fingerprintRows = [
-        row(body.fingerprint.method ?? "", body.fingerprint.digest, true)
+        row(body.fingerprint.method ?? t(ctx, "view.evidence.digest"), body.fingerprint.digest, true)
       ].filter((entry) => entry !== null);
       if (body.fingerprint.excludes.length > 0) {
         fingerprintRows.push(row(t(ctx, "view.evidence.excludes"), body.fingerprint.excludes.join(", "), true));

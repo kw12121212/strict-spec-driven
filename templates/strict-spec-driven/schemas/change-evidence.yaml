@@ -50,20 +50,21 @@ json_schema:
               enum:
                 - git-worktree
                 - filesystem-walk
+              description: Retired; accepted in evidence recorded by an earlier CLI and ignored.
             digest:
               type: string
               pattern: ^sha256:[0-9a-f]{64}$
+              description: Digest of the working tree outside .strict-spec-driven/ and the generated ARCHITECTURE.md and DESIGN.md, taken before the command started.
             excludes:
               type: array
               items:
                 type: string
+              description: Retired; accepted in evidence recorded by an earlier CLI and ignored.
           required:
-            - method
             - digest
-            - excludes
         tree_changed_during_run:
           type: boolean
-          description: Present and true when the working-tree fingerprint changed while the command ran, so the run never counts as passing evidence.
+          description: Retired; accepted in evidence recorded by an earlier CLI, where true means the run never counts as passing evidence.
       required:
         - command
         - exit_status

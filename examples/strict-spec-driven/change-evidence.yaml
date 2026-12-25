@@ -10,7 +10,4 @@ project_regression:
   finished_at: '2026-01-01T00:01:00.000Z'
   log_path: .strict-spec-driven/.runtime/evidence/example-change.log
   fingerprint:
-    method: git-worktree
     digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
-    excludes:
-      - .strict-spec-driven/

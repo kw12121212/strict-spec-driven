@@ -133,10 +133,10 @@ viewer.
 Install the published release tarball by URL — no checkout, no build step, no
 npm account. Pick the latest `plugin-v*` tag from the repository's [Releases
 page](https://github.com/kw12121212/strict-spec-driven/releases) and install
-its tarball (0.12.0 shown):
+its tarball (0.13.0 shown):
 
 ```sh
-dsh plugin --profile web add https://github.com/kw12121212/strict-spec-driven/releases/download/plugin-v0.12.0/dsh-plugin-strict-spec-0.12.0.tgz
+dsh plugin --profile web add https://github.com/kw12121212/strict-spec-driven/releases/download/plugin-v0.13.0/dsh-plugin-strict-spec-0.13.0.tgz
 ```
 
 When a registry release exists, the name form works too:
