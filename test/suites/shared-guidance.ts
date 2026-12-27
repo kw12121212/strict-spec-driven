@@ -70,7 +70,7 @@ export async function runSharedGuidanceSuite(context: TestContext): Promise<void
     );
     context.assert(
       protocol.status === 0 && boundary?.id === "no-direct-edit-fallback",
-      "[req:cli-foundation#cli-mutation-capable-skills-carry-authoring-protocol] the protocol command check-workflow-state names reports the no-fallback boundary bound to the artifact kind",
+      "[req:cli-skills#cli-mutation-capable-skills-carry-authoring-protocol] the protocol command check-workflow-state names reports the no-fallback boundary bound to the artifact kind",
       protocol.stderr,
     );
 

@@ -22,7 +22,7 @@ type RecommendOutput = {
 };
 
 const ROADMAP_DOMAIN = "[req:roadmap-domain-behavior#roadmap-recommend-contract]";
-const PROPOSE_GUIDANCE = "[req:cli-foundation#cli-propose-roadmap-backed-guidance]";
+const PROPOSE_GUIDANCE = "[req:cli-roadmap#cli-propose-roadmap-backed-guidance]";
 const SCRIPTED_SELECTION = "[req:contracts-yaml-artifacts#strict-roadmap-scripted-selection]";
 
 // Roadmap order is creation order. '0001-retired' is created first and then archived, so the

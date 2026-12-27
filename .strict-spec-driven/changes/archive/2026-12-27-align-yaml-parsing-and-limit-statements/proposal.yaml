@@ -1,0 +1,28 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: align-yaml-parsing-and-limit-statements
+  status: proposed
+  lane: full
+summary:
+  what:
+    - Parse every strict YAML artifact in the CLI, the MCP server, and repository scripts under the YAML 1.2 core schema the viewers already use, so one document reads as the same values everywhere.
+    - Let a project record a maximum requirement statement length, and have ready and verify block an added or lengthened requirement statement that exceeds it.
+  why:
+    - An unquoted date in a hand-edited artifact is a Date object to the CLI and a string to both viewers, so the same file means two different things.
+    - 99 of 510 recorded requirement statements exceed 500 characters and the longest is 2111; such a statement bundles several obligations, is hard to read, and turns a one-word edit into a whole-line diff.
+scope:
+  in:
+    - The shared YAML parse function, the comment-preserving writer that must agree with it, and the direct js-yaml callers in the MCP resources and the inventory check script.
+    - config.yaml requirement_statements.max_length, set and removed through config-edit, with a typed schema entry.
+    - A ready and verify diagnostic for over-long ADDED and MODIFIED statements, documentation, tests, and enabling a limit of 500 in this repository.
+  out:
+    - Rewriting or splitting the requirement statements already recorded over the limit.
+    - Limiting the length of scenario steps, technical-standard rules, or any other text.
+    - Replacing YAML with another format.
+unchanged_behavior:
+  - Serialized output keeps its current quoting and line layout, so dates stay quoted and no recorded artifact is reformatted.
+  - A project that records no maximum observes no new diagnostic from ready, verify, or archive.
+  - Existing over-long statements block nothing until a change makes them longer.

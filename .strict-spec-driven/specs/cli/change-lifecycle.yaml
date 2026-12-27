@@ -1,0 +1,716 @@
+schema: strict-spec-driven/main-spec/v1
+schema_version: 1
+artifact_type: main_spec
+schema_file: templates/strict-spec-driven/schemas/main-spec.yaml
+spec:
+  id: cli-change-lifecycle
+  title: CLI Change Lifecycle
+requirements:
+  cli-apply-reads-tasks-yaml:
+    strength: MUST
+    statement: The system MUST provide an apply subcommand that reads tasks.yaml from a named active strict change directory under .strict-spec-driven/changes/<name>/, and MUST exit non-zero without writing when the change exists but carries no task list, stating that the change has no task list and naming generate tasks as the way to create one.
+    scenarios:
+      apply-locates-tasks-for-an-existing-change:
+        - GIVEN: '''.strict-spec-driven/changes/<name>/tasks.yaml'' exists with at least one pending task'
+        - WHEN: '''strict-spec-driven apply <name>'' is executed'
+        - THEN: the command reads and parses the tasks artifact from the change directory
+      apply-rejects-missing-change:
+        - GIVEN: '''.strict-spec-driven/changes/<name>/'' does not exist'
+        - WHEN: '''strict-spec-driven apply <name>'' is executed'
+        - THEN: the command exits non-zero with an error on stderr indicating the change was not found
+      apply-reports-change-without-task-list:
+        - GIVEN: '''.strict-spec-driven/changes/<name>/'' exists without tasks.yaml'
+        - WHEN: '''strict-spec-driven apply <name>'' is executed'
+        - THEN: the command exits non-zero, writes nothing, and states that the change has no task list, naming generate tasks
+  cli-apply-completes-next-pending-task:
+    strength: MUST
+    statement: 'The system MUST complete exactly one pending task per `apply` invocation by locating the first task with `status: pending` across all task sections, setting its status to `complete`, and writing the updated `tasks.yaml` back to disk.'
+    scenarios:
+      apply-completes-first-pending-task:
+        - GIVEN: a strict change has `tasks.yaml` with multiple pending tasks across sections
+        - WHEN: '`strict-spec-driven apply <name>` is executed'
+        - THEN: 'the first task with `status: pending` across sections is set to `complete`'
+        - AND: the updated `tasks.yaml` is written back to the change directory
+        - AND: no other task statuses are modified
+      apply-preserves-tasks-yaml-structure:
+        - GIVEN: a strict change has `tasks.yaml` with sections, task fields, and testing gates
+        - WHEN: '`strict-spec-driven apply <name>` is executed'
+        - THEN: the `tasks.yaml` sections, task identifiers, task text, commands, and testing gates remain unchanged
+        - AND: only the target task `status` field is modified
+  cli-apply-rejects-all-complete:
+    strength: MUST
+    statement: The system MUST exit non-zero when no pending tasks remain in the change.
+    scenarios:
+      apply-rejects-when-all-tasks-complete:
+        - GIVEN: 'a strict change has `tasks.yaml` with all tasks having `status: complete`'
+        - WHEN: '`strict-spec-driven apply <name>` is executed'
+        - THEN: the command exits non-zero
+        - AND: an error message is written to stderr indicating no pending tasks remain
+  cli-apply-emits-task-status-json:
+    strength: MUST
+    statement: The system MUST emit a deterministic JSON object to stdout describing the completed task and remaining task summary.
+    scenarios:
+      apply-output-is-parseable-json:
+        - GIVEN: '`strict-spec-driven apply <name>` completes a task successfully'
+        - WHEN: command stdout is parsed as JSON
+        - THEN: the JSON includes the completed task section name, task id, and task text
+        - AND: the JSON includes the total task count and remaining pending count
+      apply-status-output-is-deterministic:
+        - GIVEN: the same change tasks state is applied twice in sequence
+        - WHEN: each JSON output is compared
+        - THEN: each output reflects only the task completed in that invocation
+  cli-verify-reads-active-change-artifacts:
+    strength: MUST
+    statement: The system MUST provide a verify subcommand that reads the planning artifacts proposal.yaml, design.yaml, and questions.yaml, tasks.yaml when the change carries one, and any delta spec files under specs/ from a named active strict change directory under .strict-spec-driven/changes/<name>/; for a change whose proposal records lane light, design.yaml and questions.yaml are read when present and are not required.
+    scenarios:
+      verify-locates-artifacts-for-an-existing-change:
+        - GIVEN: '''.strict-spec-driven/changes/<name>/'' exists with planning artifacts'
+        - WHEN: '''strict-spec-driven verify <name>'' is executed'
+        - THEN: the command reads and parses each planning artifact present in the change directory
+      verify-rejects-missing-change:
+        - GIVEN: '''.strict-spec-driven/changes/<name>/'' does not exist'
+        - WHEN: '''strict-spec-driven verify <name>'' is executed'
+        - THEN: the command exits non-zero with an error on stderr indicating the change was not found
+      verify-accepts-light-change-without-design-or-questions:
+        - GIVEN: a change whose proposal records lane light and which holds neither design.yaml nor questions.yaml
+        - WHEN: '''strict-spec-driven verify <name>'' is executed'
+        - THEN: the command reports no missing-artifact diagnostic for either file
+  cli-verify-validates-artifacts-against-schemas:
+    strength: MUST
+    statement: The system MUST validate each change planning artifact against its registered strict YAML schema and include any schema violations in the verification diagnostics.
+    scenarios:
+      valid-artifacts-produce-no-schema-diagnostics:
+        - GIVEN: a strict change has valid proposal.yaml, design.yaml, tasks.yaml, and questions.yaml
+        - WHEN: '`strict-spec-driven verify <name>` is executed'
+        - THEN: no schema validation diagnostics are emitted for those artifacts
+      invalid-artifact-produces-schema-diagnostics:
+        - GIVEN: a strict change has a tasks.yaml missing a required field
+        - WHEN: '`strict-spec-driven verify <name>` is executed'
+        - THEN: a schema validation diagnostic is emitted identifying the artifact path and field path
+  cli-verify-checks-task-completion:
+    strength: MUST
+    statement: The system MUST report a verification diagnostic when any task in the change has a status other than `complete`.
+    scenarios:
+      all-tasks-complete-produce-no-task-diagnostics:
+        - GIVEN: 'a strict change has tasks.yaml with all tasks having `status: complete`'
+        - WHEN: '`strict-spec-driven verify <name>` is executed'
+        - THEN: no task-completion diagnostics are emitted
+      pending-task-produces-diagnostic:
+        - GIVEN: 'a strict change has tasks.yaml with at least one task having `status: pending`'
+        - WHEN: '`strict-spec-driven verify <name>` is executed'
+        - THEN: a diagnostic is emitted identifying the incomplete task
+  cli-verify-checks-open-questions:
+    strength: MUST
+    statement: The system MUST report a verification diagnostic when the questions artifact contains any open questions.
+    scenarios:
+      no-open-questions-produce-no-question-diagnostics:
+        - GIVEN: a strict change has questions.yaml with an empty `open` list
+        - WHEN: '`strict-spec-driven verify <name>` is executed'
+        - THEN: no open-question diagnostics are emitted
+      open-questions-produce-diagnostics:
+        - GIVEN: a strict change has questions.yaml with at least one entry in the `open` list
+        - WHEN: '`strict-spec-driven verify <name>` is executed'
+        - THEN: a diagnostic is emitted for each open question
+  cli-verify-validates-testing-gates:
+    strength: MUST
+    statement: The system MUST validate that every testing gate a present tasks.yaml sets to a non-empty task id references an existing task in the Testing section and report a diagnostic when it does not; an absent testing_gates block or an empty gate value MUST produce no diagnostic.
+    scenarios:
+      missing-testing-gate-target-produces-diagnostic:
+        - GIVEN: a strict change has tasks.yaml where testing_gates.validation_task references a task ID that does not exist in the Testing section
+        - WHEN: '''strict-spec-driven verify <name>'' is executed'
+        - THEN: a diagnostic is emitted identifying the invalid testing gate reference
+      valid-testing-gates-produce-no-diagnostics:
+        - GIVEN: a strict change has tasks.yaml where both testing gates reference existing task IDs in the Testing section
+        - WHEN: '''strict-spec-driven verify <name>'' is executed'
+        - THEN: no testing-gate diagnostics are emitted
+      unset-testing-gates-produce-no-diagnostics:
+        - GIVEN: a strict change has tasks.yaml with no testing_gates block, or with empty gate values
+        - WHEN: '''strict-spec-driven verify <name>'' is executed'
+        - THEN: no testing-gate diagnostics are emitted
+  cli-verify-validates-delta-specs:
+    strength: MUST
+    statement: The system MUST validate each YAML file under the change `specs/` directory against the registered delta-spec schema and include any violations in the verification diagnostics.
+    scenarios:
+      valid-delta-specs-produce-no-diagnostics:
+        - GIVEN: a strict change has delta spec files under `specs/` that conform to the delta-spec schema
+        - WHEN: '`strict-spec-driven verify <name>` is executed'
+        - THEN: no delta-spec diagnostics are emitted
+      malformed-delta-spec-produces-diagnostics:
+        - GIVEN: a strict change has a delta spec file under `specs/` that violates the delta-spec schema
+        - WHEN: '`strict-spec-driven verify <name>` is executed'
+        - THEN: a diagnostic is emitted identifying the delta spec path and violation
+  cli-verify-enforces-exclusive-active-targets:
+    strength: MUST
+    statement: The system MUST report a verification diagnostic when two or more active changes have delta specs that target the same requirement ID with MODIFIED or REMOVED operations.
+    scenarios:
+      no-target-overlap-produces-no-conflict-diagnostics:
+        - GIVEN: active changes have delta specs with disjoint MODIFIED and REMOVED target_requirement values
+        - WHEN: '`strict-spec-driven verify <name>` is executed'
+        - THEN: no exclusive-active-target diagnostics are emitted
+      overlapping-targets-produce-conflict-diagnostics:
+        - GIVEN: two active changes each have a delta spec with a MODIFIED entry targeting the same requirement ID
+        - WHEN: '`strict-spec-driven verify <name>` is executed'
+        - THEN: a diagnostic is emitted identifying the conflicting requirement ID and the competing change names
+  cli-verify-emits-deterministic-json-output:
+    strength: MUST
+    statement: The system MUST emit a deterministic JSON object to stdout containing `valid`, `diagnostics`, `changeName`, `totalTasks`, `completeTasks`, `remainingPending`, and `openQuestionCount`.
+    scenarios:
+      verify-output-is-parseable-json:
+        - GIVEN: '`strict-spec-driven verify <name>` completes'
+        - WHEN: command stdout is parsed as JSON
+        - THEN: the JSON includes `valid` as a boolean
+        - AND: the JSON includes `diagnostics` as an array
+        - AND: the JSON includes `changeName`, `totalTasks`, `completeTasks`, `remainingPending`, and `openQuestionCount`
+      verify-exits-non-zero-when-invalid:
+        - GIVEN: a strict change has verification diagnostics
+        - WHEN: '`strict-spec-driven verify <name>` is executed'
+        - THEN: the command exits with a non-zero exit code
+      verify-exits-zero-when-valid:
+        - GIVEN: a strict change has no verification diagnostics
+        - WHEN: '`strict-spec-driven verify <name>` is executed'
+        - THEN: the command exits with exit code zero
+  cli-verify-works-from-dist-only:
+    strength: MUST
+    statement: The system MUST allow `strict-spec-driven verify` to validate change artifacts correctly when run from the compiled `dist/` output without the source tree present.
+    scenarios:
+      verify-succeeds-from-dist-only-environment:
+        - GIVEN: only the `dist/` directory exists with compiled JS and bundled templates
+        - WHEN: '`strict-spec-driven verify <name>` is executed against an active change'
+        - THEN: it validates the change and emits correct diagnostics
+  cli-archive-reads-active-change-artifacts:
+    strength: MUST
+    statement: The system MUST provide an `archive` subcommand that reads planning artifacts and delta specs from a named active strict change directory under `.strict-spec-driven/changes/<name>/`.
+    scenarios:
+      archive-locates-artifacts-for-an-existing-change:
+        - GIVEN: '`.strict-spec-driven/changes/<name>/` exists with proposal, design, tasks, questions, and delta spec files'
+        - WHEN: '`strict-spec-driven archive <name>` is executed'
+        - THEN: the command reads the change artifacts needed for archive processing
+      archive-rejects-missing-change:
+        - GIVEN: '`.strict-spec-driven/changes/<name>/` does not exist'
+        - WHEN: '`strict-spec-driven archive <name>` is executed'
+        - THEN: the command exits non-zero
+        - AND: an error message is written to stderr indicating the change was not found
+  cli-archive-requires-verified-change-state:
+    strength: MUST
+    statement: The system MUST block archive when the named active change has incomplete tasks, open questions, or validation diagnostics.
+    scenarios:
+      archive-rejects-incomplete-or-unresolved-change-state:
+        - GIVEN: a strict change has at least one pending task or at least one open question
+        - WHEN: '`strict-spec-driven archive <name>` is executed'
+        - THEN: the command exits non-zero
+        - AND: the change remains in the active changes directory
+      archive-rejects-schema-invalid-change-artifacts:
+        - GIVEN: a strict change contains an artifact that fails strict schema validation
+        - WHEN: '`strict-spec-driven archive <name>` is executed'
+        - THEN: the command exits non-zero
+        - AND: the archive move is not performed
+  cli-archive-merges-delta-specs-into-main-specs:
+    strength: MUST
+    statement: The system MUST merge delta specs from the archived change into their corresponding main strict specs using stable requirement identifiers and explicit ADDED, MODIFIED, and REMOVED operations.
+    scenarios:
+      archive-applies-added-and-modified-operations:
+        - GIVEN: a strict change includes delta specs with ADDED and MODIFIED entries targeting existing strict main specs
+        - WHEN: '`strict-spec-driven archive <name>` is executed'
+        - THEN: ADDED requirements are appended to the target specs and MODIFIED requirements replace the targeted requirements by stable requirement identifier
+      archive-applies-removed-operations:
+        - GIVEN: a strict change includes delta specs with REMOVED entries targeting existing requirements
+        - WHEN: '`strict-spec-driven archive <name>` is executed'
+        - THEN: targeted requirements are removed from the target main specs
+  cli-archive-applies-missing-target-merge-rules:
+    strength: MUST
+    statement: The system MUST apply deterministic missing-target merge rules during archive processing.
+    scenarios:
+      missing-modified-target-is-treated-as-added:
+        - GIVEN: a delta MODIFIED entry targets a requirement ID missing from the target main spec at archive time
+        - WHEN: '`strict-spec-driven archive <name>` is executed'
+        - THEN: the replacement requirement is merged as an added requirement
+        - AND: the fallback outcome is recorded in the archive merge report
+      missing-removed-target-is-skipped:
+        - GIVEN: a delta REMOVED entry targets a requirement ID missing from the target main spec at archive time
+        - WHEN: '`strict-spec-driven archive <name>` is executed'
+        - THEN: the removal is skipped
+        - AND: the skipped removal is recorded in the archive merge report
+  cli-archive-moves-change-to-date-prefixed-archive:
+    strength: MUST
+    statement: The system MUST move a successfully archived change from the active changes directory to `.strict-spec-driven/changes/archive/<YYYY-MM-DD>-<name>/` using local date naming.
+    scenarios:
+      successful-archive-move-uses-date-prefixed-destination:
+        - GIVEN: '`strict-spec-driven archive <name>` completes merge successfully'
+        - WHEN: archive move behavior is evaluated
+        - THEN: the active change directory is removed from `.strict-spec-driven/changes/`
+        - AND: the change is present at `.strict-spec-driven/changes/archive/<YYYY-MM-DD>-<name>/`
+      archive-destination-collisions-use-deterministic-suffixes:
+        - GIVEN: '`.strict-spec-driven/changes/archive/<YYYY-MM-DD>-<name>/` already exists'
+        - WHEN: '`strict-spec-driven archive <name>` completes merge successfully'
+        - THEN: the archived change uses the next available destination suffix
+        - AND: the existing archive directory is preserved
+  cli-archive-regenerates-spec-index-after-merge:
+    strength: MUST
+    statement: The system MUST regenerate strict specs index artifacts after archive merge writes updated main strict specs.
+    scenarios:
+      specs-index-reflects-merged-spec-state:
+        - GIVEN: archive merges one or more delta specs into main strict specs
+        - WHEN: '`strict-spec-driven archive <name>` completes'
+        - THEN: the strict specs index is regenerated from the resulting spec state
+        - AND: index entries remain aligned with the available main strict spec files
+  cli-archive-emits-deterministic-json-output:
+    strength: MUST
+    statement: The system MUST emit deterministic JSON to stdout describing archive validity, merge outcomes, and archive destination details.
+    scenarios:
+      archive-output-is-parseable-json:
+        - GIVEN: '`strict-spec-driven archive <name>` completes'
+        - WHEN: command stdout is parsed as JSON
+        - THEN: the output includes archive validity state
+        - AND: the output includes merged, skipped, and conflict/fallback outcome summaries when present
+        - AND: the output includes the archive destination path
+  cli-list-reports-active-and-archived-strict-changes:
+    strength: MUST
+    statement: The system MUST provide a `list` subcommand that reports active and archived strict changes from `.strict-spec-driven/changes/`.
+    scenarios:
+      list-reports-active-changes:
+        - GIVEN: one or more active strict change directories exist under `.strict-spec-driven/changes/`
+        - WHEN: '`strict-spec-driven list` is executed'
+        - THEN: the command output includes active change names
+        - AND: each active change includes a status summary derived from strict planning artifacts
+      list-reports-archived-changes:
+        - GIVEN: one or more archived strict change directories exist under `.strict-spec-driven/changes/archive/`
+        - WHEN: '`strict-spec-driven list` is executed'
+        - THEN: the command output includes archived directory names
+      list-handles-empty-state:
+        - GIVEN: no active and no archived strict changes exist
+        - WHEN: '`strict-spec-driven list` is executed'
+        - THEN: the command reports that no changes are present
+  cli-modify-reports-strict-artifact-paths:
+    strength: MUST
+    statement: The system MUST provide a `modify` subcommand that reports editable strict artifact paths for the selected change.
+    scenarios:
+      modify-with-no-argument-lists-active-changes:
+        - GIVEN: one or more active strict changes exist
+        - WHEN: '`strict-spec-driven modify` is executed without a change target'
+        - THEN: the command lists active changes with status summaries
+      modify-reports-active-change-artifacts:
+        - GIVEN: '`.strict-spec-driven/changes/<name>/` exists'
+        - WHEN: '`strict-spec-driven modify <name>` is executed'
+        - THEN: the command output lists `proposal.yaml`, `design.yaml`, `tasks.yaml`, `questions.yaml`, and the `specs/` delta spec paths for that change
+      modify-reports-archived-change-artifacts-by-exact-directory-name:
+        - GIVEN: '`.strict-spec-driven/changes/archive/<archive-dir>/` exists'
+        - WHEN: '`strict-spec-driven modify <archive-dir>` is executed with the exact archive directory name'
+        - THEN: the command output lists the strict planning artifact and delta spec paths for the archived change
+      modify-rejects-archived-bare-name-ambiguity:
+        - GIVEN: archived changes exist whose directories use `YYYY-MM-DD-<name>`
+        - WHEN: '`strict-spec-driven modify <name>` is executed without the date prefix'
+        - THEN: the command exits non-zero
+        - AND: the error explains that archived targets require exact archive directory names
+  cli-cancel-removes-active-strict-changes-only:
+    strength: MUST
+    statement: The system MUST provide a `cancel` subcommand that removes active strict changes and rejects archived change targets.
+    scenarios:
+      cancel-removes-an-active-change:
+        - GIVEN: '`.strict-spec-driven/changes/<name>/` exists'
+        - WHEN: '`strict-spec-driven cancel <name>` is executed'
+        - THEN: the active change directory is removed
+        - AND: command output confirms cancellation
+      cancel-rejects-archived-target:
+        - GIVEN: '`.strict-spec-driven/changes/archive/<archive-dir>/` exists'
+        - WHEN: '`strict-spec-driven cancel <archive-dir>` is executed'
+        - THEN: the command exits non-zero
+        - AND: the archived directory remains unchanged
+        - AND: the error explains that cancel is limited to active changes
+  cli-ship-reads-archived-change:
+    strength: MUST
+    statement: The system MUST provide a `ship` subcommand that resolves a named archived change under `.strict-spec-driven/changes/archive/` and reads its proposal summary, supporting both exact archive directory names and bare change names expanded via date-prefix matching.
+    scenarios:
+      ship-resolves-exact-archive-directory-name:
+        - GIVEN: '`.strict-spec-driven/changes/archive/<YYYY-MM-DD>-<name>/` exists'
+        - WHEN: '`strict-spec-driven ship <YYYY-MM-DD>-<name>` is executed'
+        - THEN: the command reads the archived change artifacts from that directory
+      ship-expands-bare-name-to-date-prefixed-archive-directory:
+        - GIVEN: '`.strict-spec-driven/changes/archive/<YYYY-MM-DD>-<name>/` exists'
+        - WHEN: '`strict-spec-driven ship <name>` is executed with the bare change name'
+        - THEN: the command resolves the archived directory by date-prefix expansion and reads its artifacts
+      ship-reports-ambiguity-when-multiple-date-prefixed-matches-exist:
+        - GIVEN: multiple archive directories matching `*-<name>` exist under `.strict-spec-driven/changes/archive/`
+        - WHEN: '`strict-spec-driven ship <name>` is executed with the bare name'
+        - THEN: the command exits non-zero
+        - AND: the error message lists the matching archive directories and asks the operator to specify the full archive directory name
+      ship-rejects-missing-archived-change:
+        - GIVEN: no matching archived directory exists for the given name
+        - WHEN: '`strict-spec-driven ship <name>` is executed'
+        - THEN: the command exits non-zero
+        - AND: an error message is written to stderr indicating the archived change was not found
+  cli-ship-emits-deterministic-json-output:
+    strength: MUST
+    statement: The system MUST emit a deterministic JSON object to stdout from the `ship` subcommand containing `changeName`, `archivePath`, `proposalSummary`, and `roadmapSnapshot`.
+    scenarios:
+      ship-output-is-parseable-json:
+        - GIVEN: '`strict-spec-driven ship <name>` resolves a valid archived change'
+        - WHEN: command stdout is parsed as JSON
+        - THEN: the JSON includes `changeName` as a string
+        - AND: the JSON includes `archivePath` as the resolved archive directory path
+        - AND: the JSON includes `proposalSummary` derived from the archived `proposal.yaml`
+        - AND: the JSON includes `roadmapSnapshot` reflecting current roadmap milestone and planned change state
+      ship-exits-zero-for-a-valid-archived-change:
+        - GIVEN: a named archived change exists and its artifacts are readable
+        - WHEN: '`strict-spec-driven ship <name>` is executed'
+        - THEN: the command exits with exit code zero
+  cli-archive-rejects-added-requirement-collisions:
+    strength: MUST
+    statement: The system MUST block archive when a strict delta spec ADDED operation would overwrite an existing requirement in the target main spec.
+    scenarios:
+      added-collision-blocks-archive-before-main-spec-write:
+        - GIVEN: a complete strict change contains a delta spec whose ADDED keyed map includes a requirement id already present in the target main spec
+        - WHEN: '`strict-spec-driven archive <name>` is executed'
+        - THEN: the command exits non-zero before rewriting the target main spec
+        - AND: the active change remains in the active changes directory
+        - AND: the error output identifies the duplicate ADDED requirement id and target spec
+      verify-reports-added-collision:
+        - GIVEN: a strict change contains a delta spec whose ADDED keyed map includes a requirement id already present in the target main spec
+        - WHEN: '`strict-spec-driven verify <name>` is executed'
+        - THEN: verification reports a deterministic validation diagnostic for the ADDED collision
+        - AND: the diagnostic identifies the delta spec path, target spec, and requirement id
+  cli-reports-deterministic-change-next-steps:
+    strength: MUST
+    statement: The system MUST provide CLI behavior that reports a named active change's deterministic workflow state, blocking conditions, and scriptable next-step command suggestions without inventing product or implementation decisions.
+    scenarios:
+      next-step-output-reports-blocking-state:
+        - GIVEN: an active strict change exists with planning artifacts, tasks, questions, and delta specs
+        - WHEN: the deterministic workflow-state CLI behavior is executed for that change
+        - THEN: the output identifies blocking conditions such as pending tasks, open questions, missing delta specs, or validation diagnostics
+        - AND: the output includes concrete command suggestions only for script-owned workflow mechanics
+        - AND: the output does not decide product scope, requirement content, or user checkpoint answers
+  cli-checks-proposal-readiness:
+    strength: MUST
+    statement: The system MUST provide deterministic proposal-readiness checks that can be run before implementation to identify missing or incomplete strict planning artifacts, treating the task list as optional.
+    scenarios:
+      readiness-check-finds-incomplete-planning-artifacts:
+        - GIVEN: a strict change has been scaffolded and partially populated
+        - WHEN: proposal-readiness CLI behavior is executed for that change
+        - THEN: the output reports missing proposal, design, question-list, or delta-spec structure, or an invalid task list when one exists, that prevents a decision-ready handoff, identifying the affected artifact path and field or workflow condition deterministically
+      readiness-accepts-missing-task-list:
+        - GIVEN: a strict change whose proposal, design, questions, and delta artifacts are complete and which has no tasks.yaml
+        - WHEN: proposal-readiness CLI behavior is executed for that change
+        - THEN: the change is reported ready
+  cli-commit-and-push-auto-commits-latest-archive:
+    strength: MUST
+    statement: 'The system MUST provide a commit-and-push subcommand that finds the most recently archived change by date prefix, stages all project changes with git add ., commits with message ''feat: <change-name>'', and pushes to remote.'
+    scenarios:
+      no-archived-changes-exits-non-zero:
+        - GIVEN: no archived changes exist under .strict-spec-driven/changes/archive/
+        - WHEN: strict-spec-driven commit-and-push is executed
+        - THEN: the command exits non-zero and an error message indicates no archived changes were found
+      latest-archive-commits-and-pushes:
+        - GIVEN: one or more date-prefixed archived change directories exist
+        - WHEN: strict-spec-driven commit-and-push is executed
+        - THEN: 'the command resolves the latest archived change by date prefix, runs git add ., commits with ''feat: <change-name>'', and pushes to remote'
+      no-changes-to-commit-exits-non-zero:
+        - GIVEN: no unstaged or untracked changes exist in the working tree
+        - WHEN: strict-spec-driven commit-and-push is executed
+        - THEN: the command exits non-zero and an error message indicates nothing to commit
+      push-failure-does-not-rollback:
+        - GIVEN: git commit succeeds but git push fails
+        - WHEN: strict-spec-driven commit-and-push is executed
+        - THEN: the command exits non-zero with a push error and the commit is preserved in the local repository
+  cli-change-intake-question-gate-contract:
+    strength: MUST
+    statement: Strict proposal creation guidance MUST answer a short evidence-backed change-intake checklist from the active request and available project context before implementation, ask only required unanswered checklist items in preferred_human_language, record unresolved required answers in questions.yaml.open with impact and recommended answers or options, stop implementation handoff while required open questions remain, and keep stable technical identifiers distinct from localized human-facing question, context, recommendation, and summary text.
+    scenarios:
+      change-intake-uses-evidence-before-asking:
+        - GIVEN: a strict proposal workflow has an active request, optional roadmap planned-change provenance, main specs, technical standards, existing change artifacts, repository search results, and deterministic CLI output available for discovery
+        - WHEN: the workflow prepares a strict change proposal
+        - THEN: the workflow answers the checklist from available evidence, asks only for missing answers, and records still-missing required answers with impact and recommendations in the configured language
+      open-required-questions-block-implementation:
+        - GIVEN: a generated strict change has unresolved required checklist answers in questions.yaml.open
+        - WHEN: implementation handoff or automatic implementation is considered
+        - THEN: the workflow stops until required open questions are resolved while preserving stable technical identifiers
+  cli-question-gate-readiness-validation:
+    strength: MUST
+    statement: The ready proposal-handoff command MUST emit deterministic proposal_readiness diagnostics when machine-checkable change-intake evidence is missing from existing proposal, design, question, or delta-spec artifacts, including empty included scope, empty out-of-scope scope, empty unchanged behavior, missing design decisions, or missing delta specs when neither an explicit no-delta-spec design decision nor a recorded light lane is present, while leaving semantic product judgment outside CLI validation.
+    scenarios:
+      readiness-rejects-missing-checklist-evidence:
+        - GIVEN: a strict change has valid YAML planning artifacts but missing deterministic change-intake evidence such as empty scope lists, no unchanged behavior, no design decisions, or no delta spec and no explicit no-delta-spec design decision
+        - WHEN: strict-spec-driven ready <change-name> runs
+        - THEN: the command exits non-zero and emits proposal_readiness diagnostics that point to the missing artifact field
+      readiness-allows-explicit-empty-spec-decision:
+        - GIVEN: a strict change has no open questions and records included scope, out-of-scope scope, unchanged behavior, at least one design decision whose stable id explicitly declares no delta spec is needed, and no delta spec files
+        - WHEN: strict-spec-driven ready <change-name> runs
+        - THEN: the command exits zero without a missing-delta-spec proposal_readiness diagnostic
+      readiness-allows-light-lane-without-delta-spec:
+        - GIVEN: a light-lane change with included scope, out-of-scope scope, unchanged behavior, no design.yaml, and no delta spec files
+        - WHEN: strict-spec-driven ready <change-name> runs
+        - THEN: the command exits zero without a missing-delta-spec proposal_readiness diagnostic
+  cli-change-intake-docs-and-regression-coverage:
+    strength: MUST
+    statement: The system MUST document and regress the change-intake question gate across user documentation, packaged skill guidance, self-hosted workflow artifacts, and at least one copied real-project fixture, covering evidence-sufficient no-question paths, evidence-insufficient blocking-question paths in preferred_human_language, roadmap-backed planned-change evidence, roadmap-backed thin-detail blockers, and question resolution before implementation proceeds.
+    scenarios:
+      documented-question-gate-user-surface:
+        - GIVEN: a user reads the repository README, localized README, roadmap guide, or localized roadmap guide
+        - WHEN: the change-intake question gate is described
+        - THEN: the documentation explains the plain checklist, accepted evidence sources, when the agent asks, why questions.yaml.open blocks implementation, preferred_human_language for human-facing questions, and stable language-neutral technical identifiers
+      fixture-and-self-hosted-regression-covers-gate:
+        - GIVEN: the self-hosted repository and a copied real-project fixture both contain strict workflow artifacts
+        - WHEN: regression tests exercise ready, roadmap-backed guidance, blocked questions, and question resolution
+        - THEN: the tests prove that complete evidence proceeds without duplicate questions, missing evidence records a localized open question, roadmap planned-change detail can answer checklist items, thin roadmap detail blocks implementation, and resolved answers allow readiness to proceed
+  cli-verify-reports-unresolvable-delta-target:
+    strength: MUST
+    statement: 'The system MUST report a deterministic verify diagnostic when a strict change contains a delta spec that carries no new-spec seed block and whose target_spec resolves to neither an existing main spec nor a sibling delta introducing that spec, and MUST keep archive blocking such a change non-destructively. Both the verify diagnostic and the archive error MUST carry remediation concrete enough to apply without guessing: the repo-relative delta spec file path, the failing field path, the unresolvable target_spec id, and two labeled remedies — (A) add a new-spec seed block, quoting the exact generate delta-spec command with the change name and a convention-derived .strict-spec-driven/specs/<id>.yaml path filled in; (B) correct the target_spec in that delta file, naming .strict-spec-driven/specs/INDEX.yaml as the source of valid ids.'
+    scenarios:
+      verify-diagnostic-names-file-field-and-both-remedies:
+        - GIVEN: a strict change contains a delta spec with no new-spec seed block whose target_spec matches no existing main spec and no sibling new-spec delta in the same change
+        - WHEN: '`strict-spec-driven verify <name>` is executed'
+        - THEN: a deterministic diagnostic is emitted naming the repo-relative delta spec file path, the failing field path, and the unresolvable target_spec id
+        - AND: the diagnostic states remedy A with the exact generate delta-spec command carrying the change name and a .strict-spec-driven/specs/<id>.yaml path, and remedy B naming .strict-spec-driven/specs/INDEX.yaml as the source of valid target ids
+      archive-error-names-file-field-and-both-remedies:
+        - GIVEN: the same unresolvable-target delta spec in an otherwise complete strict change
+        - WHEN: '`strict-spec-driven archive <name>` is executed'
+        - THEN: the command exits non-zero before rewriting any main spec and the active change remains in the active changes directory
+        - AND: 'the error output carries the same concrete remediation as the verify diagnostic: delta file path, failing field path, target id, remedy A command, and remedy B index path'
+      sibling-new-spec-delta-resolves-target:
+        - GIVEN: a delta spec with no seed block targets an id that a sibling delta in the same change introduces with a valid new-spec seed block
+        - WHEN: '`strict-spec-driven verify <name>` is executed'
+        - THEN: no unresolvable-target diagnostic is emitted for that delta because the target resolves through its sibling
+  cli-tech-sync-supports-active-change-mode:
+    strength: MUST
+    statement: The system MUST require strict-spec-tech guidance to scope active-change evidence to attributable artifacts, capture confirmed active-change findings as delta-tech, and route confirmed standalone main-standard mutations through an artifact-aware CLI operation rather than direct live-standard editing.
+    scenarios:
+      active-change-sync-uses-bounded-evidence:
+        - GIVEN: An active strict change is selected for current-change tech sync
+        - WHEN: The AI determines the scan scope
+        - THEN: The scope is derived from that change's planning artifacts, delta artifacts, task evidence, attributable repository changes, and applicable standards
+      active-change-sync-routes-through-delta-tech:
+        - GIVEN: A bounded scan finds a reusable convention gap and the operator confirms its rule content
+        - WHEN: The synchronization applies the finding
+        - THEN: The finding is generated or updated as delta-tech under the selected active change and no live main standard is directly edited
+      standalone-sync-uses-cli-owned-main-standard-mutation:
+        - GIVEN: strict-spec-tech runs as standalone repository maintenance and the operator confirms a main-standard edit
+        - WHEN: The synchronization applies the confirmed mutation
+        - THEN: The skill invokes the artifact-aware main-standard CLI operation with named semantic arguments
+        - AND: The skill does not edit the live YAML document directly
+  cli-archive-runs-current-change-tech-sync:
+    strength: MUST
+    statement: The system MUST require every supported AI-guided strict change archive surface, including strict-spec-archive, strict-spec-auto, and the strict archive MCP prompt, to complete a final current-change-scoped tech sync before invoking the raw archive command; a surface MAY satisfy this by performing the sync itself or by a checked delegation to the skill that owns the archive procedure, and delegation does not remove the obligation that the sync completes. The surface MUST continue immediately when existing standards and delta-tech cover the change; MUST resolve every uncovered reusable convention finding on the recommendation the bounded evidence supports, without pausing for operator confirmation, by capturing the convention as current-change delta tech or by recording the classification that the pattern is not reusable; MUST report each applied decision in the archive summary, naming the target standard, operation, rule id, strength, statement, rationale, and enforcement for a captured convention or the recorded reason for a not-reusable classification; MUST forbid post-archive deferral of a convention confirmed as reusable; and MUST rerun strict verification and delta-tech review after archive-time delta-tech edits while treating a change-local workflow record that the configured complete regression command neither compiles nor reads, currently a change-local delta-tech artifact or a lesson, as a write that does not invalidate previously passed complete regression evidence, so any other implementation, test, strict artifact, or configuration file written after that evidence passed, including a delta spec and a planning artifact, still requires a regression rerun before archive. Every AI-guided surface that directs a lesson or delta-tech write after complete regression evidence has passed, including strict-spec-review and strict-spec-bugfix, MUST state that evidence rule at the step where the rerun decision is made, or declare a delegation to the skill that states it; skill packaging validation checks that delegation by its anchor rather than by matching the rule's wording.
+    scenarios:
+      archive-obligation-survives-delegation:
+        - GIVEN: an AI-guided archive surface delegates the archive procedure to the skill that owns it instead of restating it
+        - WHEN: the surface runs to archive
+        - THEN: the final current-change-scoped tech sync still completes before the raw archive command is invoked, and the delegation is resolved by the delegation-target check
+      archive-continues-when-tech-state-is-covered:
+        - GIVEN: a verified active change reaches final AI-guided archive preparation and its bounded scan finds no uncaptured reusable convention or confirms that existing delta-tech already covers each finding
+        - WHEN: the current-change tech sync checkpoint completes
+        - THEN: archive preparation continues without creating unnecessary tech artifacts
+      archive-applies-the-recommendation-without-confirmation:
+        - GIVEN: the final bounded scan finds a possible reusable convention absent from the applicable main standards and current delta-tech
+        - WHEN: archive preparation evaluates the finding
+        - THEN: the surface applies the recommendation the bounded evidence supports without asking the operator to confirm it, captures a convention it judges reusable as current-change delta tech before invoking the strict archive command, and reports the applied decision with its target standard, operation, rule id, strength, statement, rationale, and enforcement in the archive summary
+      archive-records-a-not-reusable-classification:
+        - GIVEN: the final bounded scan surfaces a pattern the bounded evidence shows is specific to this change rather than a reusable engineering convention
+        - WHEN: archive preparation evaluates the finding
+        - THEN: the surface records the not-reusable classification with its reason in the archive summary, writes no delta-tech artifact for it, and continues to archive without an operator answer
+      archive-revalidates-after-delta-tech-capture:
+        - GIVEN: archive preparation applies its recommendation and generates or updates current-change delta-tech, with complete regression evidence already passing for the change
+        - WHEN: the delta-tech artifact is the only file written since that evidence passed
+        - THEN: strict verification and delta-tech artifact review are rerun before archive, and the previously passed complete regression evidence stands without a rerun
+      lesson-write-preserves-regression-evidence:
+        - GIVEN: complete regression evidence has passed for a change and the agent then records the lesson for that change through the lesson store
+        - WHEN: the surface evaluates its regression evidence before archive and the lesson is the only file written since that evidence passed
+        - THEN: the previously passed complete regression evidence stands and the configured regression command is not rerun for that write
+      code-edit-still-invalidates-regression-evidence:
+        - GIVEN: archive preparation writes any file outside the carve-out after complete regression evidence passed, such as a source file, a test, a delta spec, a planning artifact, or the workflow config
+        - WHEN: the archive surface evaluates its regression evidence before invoking archive
+        - THEN: the configured complete project regression command is rerun and must pass before archive proceeds
+      raw-archive-remains-deterministic-merge-primitive:
+        - GIVEN: the final sync checkpoint is complete under an AI-guided archive surface
+        - WHEN: that surface invokes the strict archive command for the selected change
+        - THEN: the raw command retains its deterministic verification, delta merge, index regeneration, roadmap reconciliation, and change-move responsibilities without requiring an AI sync receipt
+  cli-verify-checks-task-list-completeness:
+    strength: MUST
+    statement: verify MUST accept a present change task list whose Implementation, Testing, or Verification sections are partly or wholly absent, reporting no completeness diagnostic for an absent section.
+    scenarios:
+      partial-task-list-produces-no-completeness-diagnostics:
+        - GIVEN: a strict change has tasks.yaml holding only an Implementation section with no placeholder content
+        - WHEN: the verify command is executed for that change
+        - THEN: no task list completeness diagnostics are emitted
+  cli-ready-requirement-intake-diagnostics:
+    strength: MUST
+    statement: The ready proposal-handoff command MUST emit requirement_intake diagnostics and exit non-zero while any canonical requirement question is absent from questions.yaml, still open, resolved with answered_by assumption, or resolved without an answered_by attribution, and each diagnostic MUST name the canonical requirement id, the artifact field path, what the unanswered question is asking for, and the command that resolves it. For a light-lane change, which is never seeded, a canonical id absent from questions.yaml MUST NOT be reported, while every canonical question it does record MUST be checked exactly as for a full-lane change.
+    scenarios:
+      ready-blocks-on-assumption-answered-requirements:
+        - GIVEN: a change whose canonical requirement questions are resolved but at least one carries answered_by assumption
+        - WHEN: strict-spec-driven ready <name> runs
+        - THEN: the command exits non-zero with a requirement_intake diagnostic naming the assumed requirement id and the resolving command
+      ready-blocks-on-unattributed-requirement-answer:
+        - GIVEN: a change whose canonical requirement question is resolved but carries no answered_by field
+        - WHEN: strict-spec-driven ready <name> runs
+        - THEN: the command exits non-zero with a requirement_intake diagnostic reporting the missing attribution
+      ready-blocks-on-missing-canonical-requirement-id:
+        - GIVEN: a full-lane change whose questions.yaml omits one of the five canonical requirement ids entirely
+        - WHEN: strict-spec-driven ready <name> runs
+        - THEN: the command exits non-zero with a requirement_intake diagnostic naming the missing canonical id and what it asks for
+      ready-proceeds-on-human-answered-requirements:
+        - GIVEN: a change whose five canonical requirement questions are all resolved with answered_by human or roadmap and whose other proposal readiness evidence is present
+        - WHEN: strict-spec-driven ready <name> runs
+        - THEN: the command exits zero without requirement_intake diagnostics
+      ready-skips-requirement-intake-for-light-change:
+        - GIVEN: a light-lane change whose questions.yaml holds no canonical requirement question
+        - WHEN: strict-spec-driven ready <name> runs
+        - THEN: the command reports no requirement_intake diagnostic
+      light-change-keeps-recorded-requirement-answers-honest:
+        - GIVEN: a change whose canonical requirement questions are all resolved with answered_by assumption and whose proposal is then recorded as lane light
+        - WHEN: strict-spec-driven ready <name> runs
+        - THEN: the command still exits non-zero with a requirement_intake diagnostic for each assumed answer
+  cli-requirement-interrogation-docs-coverage:
+    strength: MUST
+    statement: The system MUST document the requirement-interrogation stage in both README.md and README.zh.md, explaining why it runs before the change-intake checklist, why repository evidence cannot answer requirement items, what each of the five canonical ids asks and what a sufficient answer to it contains, how seeded questions block a fresh scaffold, the prescribed asking technique and explanation duties, and the three-layer split in which the CLI enforces question existence and attribution, the skills govern asking technique, and answer honesty stays an unenforceable obligation made visible through answered_by assumption.
+    scenarios:
+      documented-requirement-interrogation-stage:
+        - GIVEN: a user reads the repository README or its localized counterpart
+        - WHEN: the requirement-interrogation stage is described
+        - THEN: the documentation explains the stage ordering, the evidence restriction, what each canonical id asks and what answers it, the seeded blocking behavior, the asking technique and explanation duties, and the three-layer enforcement split
+  cli-requirement-questions-remain-enforceable-workflow-state:
+    strength: MUST
+    statement: The system MUST preserve the canonical requirement questions of a full-lane change as enforceable workflow state created through structured command input, so that removing placeholder change artifacts does not remove the requirement-interrogation gate and those questions remain unremovable and continue to block implementation handoff until they are answered; upgrading a light-lane change to full MUST create them, and recording light on a change that already holds them MUST NOT remove them.
+    scenarios:
+      requirement-questions-exist-after-structured-authoring:
+        - GIVEN: a full-lane change whose questions artifact has been authored through the supported command
+        - WHEN: the questions artifact is read
+        - THEN: the canonical requirement questions are present as open workflow state
+      downgrade-keeps-recorded-requirement-questions:
+        - GIVEN: a change holding open canonical requirement questions
+        - WHEN: generate <name> proposal --lane light runs
+        - THEN: questions.yaml is unchanged, no supported flag removes a requirement-kind question, and the open questions still block ready
+  cli-ready-names-empty-spec-remediation:
+    strength: MUST
+    statement: 'When the ready proposal-handoff command reports that a change has no delta spec files and no explicit empty-spec design decision, the resulting proposal_readiness diagnostic MUST carry remediation concrete enough to apply without consulting CLI source or external documentation: the repo-relative specs directory of the change, and two labeled remedies -- (A) author a delta spec, quoting the generate delta-spec command with the change name filled in and naming .strict-spec-driven/specs/INDEX.yaml as the source of valid target ids; (B) record an explicit empty-spec decision, quoting the generate design command with the change name and a decision id filled in, and naming every decision id the readiness check accepts as such evidence. The suggested-command list MUST offer both invocations. The accepted decision ids named by the diagnostic MUST be exactly the ids the readiness check treats as an explicit empty-spec decision.'
+    scenarios:
+      diagnostic-names-both-remedies-with-runnable-commands:
+        - GIVEN: a strict change has no delta spec files and records no design decision that the readiness check accepts as an explicit empty-spec decision
+        - WHEN: strict-spec-cli ready <change-name> is executed
+        - THEN: the proposal_readiness diagnostic names the change's repo-relative specs directory and states remedy A with the generate delta-spec command carrying the change name and .strict-spec-driven/specs/INDEX.yaml as the source of valid target ids
+        - AND: the same diagnostic states remedy B with the generate design command carrying the change name and a decision id, and names every decision id the readiness check accepts as an explicit empty-spec decision
+      suggestions-offer-both-remedy-commands:
+        - GIVEN: the same change with no delta spec files and no accepted empty-spec decision
+        - WHEN: strict-spec-cli ready <change-name> is executed
+        - THEN: the returned suggestions include both the delta-spec authoring invocation and the design invocation that records an empty-spec decision
+      named-ids-match-the-ids-readiness-accepts:
+        - GIVEN: the set of decision ids the readiness check treats as an explicit empty-spec decision
+        - WHEN: the missing-delta-spec diagnostic is produced
+        - THEN: the decision ids named in the diagnostic are exactly that set, so an id the check accepts is never omitted from the guidance and an id it rejects is never advertised
+  cli-archive-prunes-emptied-main-specs:
+    strength: MUST
+    statement: The system MUST make archive delete a main spec whose requirements a change's delta spec removes entirely, together with any spec directory that deletion leaves empty, regenerate the spec index without it in the same archive operation, and report each pruned spec path in the archive JSON output.
+    scenarios:
+      archive-prunes-fully-removed-spec:
+        - GIVEN: an active change whose delta spec REMOVES every requirement of an existing main spec
+        - WHEN: archive runs for that change
+        - THEN: the main spec file and its emptied directory no longer exist, the regenerated spec index no longer lists the spec, and the archive output names the pruned spec path
+      archive-keeps-partially-removed-spec:
+        - GIVEN: an active change whose delta spec REMOVES some but not all requirements of an existing main spec
+        - WHEN: archive runs for that change
+        - THEN: the main spec file remains with its surviving requirements, the spec index still lists it, and the archive output reports no pruned spec
+      archive-prunes-spec-emptied-by-a-refused-attempt:
+        - GIVEN: an active change whose earlier archive attempt was refused after its delta spec had already emptied a main spec, so the emptied spec is still on disk
+        - WHEN: archive is retried for that change
+        - THEN: the absent REMOVED targets are skipped, the emptied main spec and its emptied directory are deleted, and the archive output names the pruned spec path
+  cli-change-task-list-is-optional:
+    strength: MUST
+    statement: verify, ready, next, and archive MUST accept an active change that has no tasks.yaml, reporting no missing-artifact or task diagnostic for it and zero total tasks, while a change that has tasks.yaml MUST still have that task list parsed, schema-validated, and checked for pending tasks and set testing gates.
+    scenarios:
+      change-without-task-list-verifies:
+        - GIVEN: an active change with a valid proposal, design, resolved questions, and no tasks.yaml
+        - WHEN: verify runs for the change
+        - THEN: no missing-artifact or task diagnostic is reported and totalTasks is 0
+      change-without-task-list-archives:
+        - GIVEN: an otherwise valid active change with no tasks.yaml
+        - WHEN: archive runs for the change
+        - THEN: the change is archived
+      present-task-list-still-blocks:
+        - GIVEN: an active change whose tasks.yaml holds a pending task
+        - WHEN: verify runs for the change
+        - THEN: verify reports the pending task as a blocking diagnostic
+  cli-change-lanes-light-and-full:
+    strength: MUST
+    statement: 'The system MUST let a change record its lane as change.lane light or full on proposal.yaml through generate <change> proposal --lane, keep the recorded lane when the flag is absent, reject any other value, and treat a proposal without the field as full. A light-lane change MUST be one that alters no main-spec requirement or scene: verify and ready MUST report a blocking change_lane diagnostic for each delta spec under specs/ or delta scene under scenes/ a light change holds, naming the upgrade command strict-spec-cli generate <change> proposal --lane full. That upgrade MUST record lane full and, in the same committed write, append every canonical requirement question absent from questions.yaml as open while keeping each question already recorded. For a light change, design.yaml and questions.yaml MUST be optional for verify, ready, and archive and validated in full when present, ready MUST treat the lane as the explicit no-delta-spec decision, and archive MUST require only proposal.yaml.'
+    scenarios:
+      light-change-needs-only-a-proposal:
+        - GIVEN: a change whose proposal.yaml records lane light and which holds no design.yaml, questions.yaml, delta spec, or delta scene
+        - WHEN: ready, verify, and archive run for it
+        - THEN: ready and verify report no missing-artifact, missing-delta-spec, or requirement_intake diagnostic, and archive moves the change into the archive
+      light-change-with-requirement-impact-is-blocked:
+        - GIVEN: a light-lane change that holds a delta spec or a delta scene
+        - WHEN: ready or verify runs
+        - THEN: the command exits non-zero with a change_lane diagnostic naming the delta file and the command strict-spec-cli generate <change> proposal --lane full
+      upgrade-seeds-missing-requirement-questions:
+        - GIVEN: a light-lane change whose questions.yaml records one non-requirement question
+        - WHEN: generate <change> proposal --lane full runs
+        - THEN: proposal.yaml records lane full, questions.yaml keeps the recorded question and gains the five canonical requirement questions as open, and ready then reports their requirement_intake diagnostics
+      unrecorded-lane-keeps-full-gates:
+        - GIVEN: a change whose proposal.yaml records no lane
+        - WHEN: verify and ready run without design.yaml or questions.yaml
+        - THEN: both report the missing required artifacts exactly as before, and generate questions seeds the canonical requirement questions
+      invalid-lane-is-rejected:
+        - GIVEN: any change
+        - WHEN: generate <change> proposal --lane medium runs
+        - THEN: the command exits non-zero naming light and full as the accepted values and writes nothing
+  cli-ready-suggests-implementation-when-ready:
+    strength: MUST
+    statement: When the ready proposal-handoff command reports a change ready, its suggestions MUST name '/strict-spec-apply <change-name>' as the next step and MUST NOT suggest '/strict-spec-review <change-name>', because implementation follows proposal handoff; the next command's suggestions are unaffected.
+    scenarios:
+      ready-change-is-pointed-at-implementation:
+        - GIVEN: a change whose ready check reports no diagnostics
+        - WHEN: strict-spec-cli ready runs for that change
+        - THEN: the suggestions include '/strict-spec-apply <change-name>' and do not include '/strict-spec-review <change-name>'
+  cli-list-reports-task-less-change-progress:
+    strength: MUST
+    statement: The list command and the change listing of modify MUST report an active change that has no tasks.yaml and no open question as 'proposed' when it has no evidence.yaml; as 'evidence passed' when its evidence.yaml is schema-valid, names that change, records project_regression.exit_status 0, and does not record tree_changed_during_run true; as 'evidence failed' when a schema-valid record for that change records any other exit status or a tree that changed during the run; and as 'invalid' when the record is unparsable, schema-invalid, or names another change. It MUST read only the recorded evidence, without fingerprinting the working tree or running any command.
+    scenarios:
+      task-less-change-without-evidence-is-proposed:
+        - GIVEN: an active change with proposal.yaml, no tasks.yaml, no open question, and no evidence.yaml
+        - WHEN: strict-spec-cli list runs
+        - THEN: the change is listed with status 'proposed'
+      passing-evidence-is-reported:
+        - GIVEN: an active task-less change whose schema-valid evidence.yaml records exit_status 0 and no tree change during the run
+        - WHEN: strict-spec-cli list runs
+        - THEN: the change is listed with status 'evidence passed'
+      failing-evidence-is-reported:
+        - GIVEN: an active task-less change whose evidence.yaml records exit_status 1
+        - WHEN: strict-spec-cli list runs
+        - THEN: the change is listed with status 'evidence failed'
+      unstable-run-is-not-passing:
+        - GIVEN: an active task-less change whose evidence.yaml records exit_status 0 and tree_changed_during_run true
+        - WHEN: strict-spec-cli list runs
+        - THEN: the change is listed with status 'evidence failed'
+      unusable-record-is-invalid:
+        - GIVEN: an active task-less change whose evidence.yaml is schema-invalid or records another change
+        - WHEN: strict-spec-cli list runs
+        - THEN: the change is listed with status 'invalid'
+  cli-verify-limits-requirement-statement-length:
+    strength: MUST
+    statement: When requirement_statements.max_length is configured, ready and verify MUST report a blocking diagnostic for each requirement under ADDED or MODIFIED in the change's delta specs whose statement has more characters than that maximum, naming the requirement, its length, and the limit. A MODIFIED statement no longer than the recorded one MUST NOT be reported, and a project that configures no maximum MUST observe no such diagnostic.
+    scenarios:
+      long-added-statement-blocks:
+        - GIVEN: a configured maximum and a change that ADDs a requirement whose statement exceeds it
+        - WHEN: ready or verify runs for the change
+        - THEN: the command exits non-zero with a diagnostic naming the requirement, its length, and the limit
+      statement-at-limit-passes:
+        - GIVEN: a configured maximum and an ADDED statement of exactly that many characters
+        - WHEN: verify runs for the change
+        - THEN: no statement-length diagnostic is reported
+      unlengthened-modified-statement-passes:
+        - GIVEN: a recorded requirement already over the maximum
+        - WHEN: verify runs for a change that MODIFIES it without lengthening its statement
+        - THEN: no statement-length diagnostic is reported
+      unconfigured-project-not-gated:
+        - GIVEN: a project with no requirement_statements config and a change adding a very long statement
+        - WHEN: verify runs for the change
+        - THEN: no statement-length diagnostic is reported
+  cli-config-edit-records-statement-limit:
+    strength: MUST
+    statement: config-edit MUST set requirement_statements.max_length through --statement-max-length, accepting only a positive integer, and remove it through --remove-statement-max-length together with the container it empties, leaving every other config field unchanged.
+    scenarios:
+      limit-recorded-and-removed:
+        - GIVEN: a workflow config without requirement_statements
+        - WHEN: config-edit runs with --statement-max-length 500 and later with --remove-statement-max-length
+        - THEN: max_length is 500 after the first run and requirement_statements is absent after the second
+      invalid-limit-refused:
+        - GIVEN: a workflow config
+        - WHEN: config-edit runs with --statement-max-length 0 or a non-integer
+        - THEN: the command exits non-zero and the config is unchanged

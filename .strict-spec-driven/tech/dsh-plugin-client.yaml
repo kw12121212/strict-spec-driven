@@ -45,11 +45,11 @@ rules:
       detail: Review traces each component's inputs to props or store subscriptions and fails any direct remote or filesystem access inside a component.
   narrow-engines-dsh-pin:
     strength: MUST
-    statement: The plugin's package.json declares engines.dsh pinned to the patch line of the dsh release the plugin was built against, and widening the pin is its own planned change.
-    rationale: dsh is pre-stable and its slot and remote contracts change between releases; a wide pin lets a future host silently load a plugin whose contracts no longer match.
+    statement: 'The plugin package.json declares engines.dsh as the union of the patch lines of the dsh releases the plugin was verified on, never an open span across lines. Adding or widening a line is its own planned change: it type-checks against the newest line, scripts a strict fake for each wire shape that differs between lines, and loads both entry points in a real host of every declared line.'
+    rationale: dsh is pre-stable and its slot and remote contracts change between releases; an open range lets a future host silently load a plugin whose contracts no longer match, while naming each verified line lets one package serve operators on more than one release.
     enforcement:
       method: review
-      detail: Review reads engines.dsh at patch-line granularity and treats any widening as an unapproved contract change.
+      detail: Review reads engines.dsh at patch-line granularity, rejects a range that admits a line the change did not verify, and looks for the real-host check of each declared line.
   dsh-free-component-tests:
     strength: MUST
     statement: Component tests render plugin components without a running dsh host, for example through react-dom/server static rendering, and the plugin adds no browser or DOM test dependency unless the change that adds it justifies why static rendering cannot exercise the behavior under test.

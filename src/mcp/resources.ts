@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "fs";
 import path from "path";
-import yaml from "js-yaml";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
+import { parseYamlDocument } from "../yaml.js";
 import { MCP_RESOURCE_INVENTORY, type McpCapabilityInventory } from "./inventory.js";
 
 type ResourceReadResult = {
@@ -89,7 +89,7 @@ function enumerateTemplateIds(projectRoot: string, resourceName: string): string
 function listSpecIds(projectRoot: string): string[] {
   const indexPath = strictPath(projectRoot, "specs/INDEX.yaml");
   if (!existsSync(indexPath)) return [];
-  const index = yaml.load(readFileSync(indexPath, "utf8")) as { specs?: Array<{ id?: string }> };
+  const index = parseYamlDocument<{ specs?: Array<{ id?: string }> }>(readFileSync(indexPath, "utf8"));
   return (index.specs ?? [])
     .map((entry) => entry.id)
     .filter((id): id is string => typeof id === "string" && SAFE_ID.test(id))
@@ -178,9 +178,9 @@ function readChangeArtifact(projectRoot: string, change: string, artifact: strin
 
 function readSpec(projectRoot: string, specId: string): string {
   assertSafeId(specId);
-  const index = yaml.load(readYamlArtifact(projectRoot, "specs/INDEX.yaml")) as {
+  const index = parseYamlDocument<{
     specs?: Array<{ id?: string; path?: string }>;
-  };
+  }>(readYamlArtifact(projectRoot, "specs/INDEX.yaml"));
   const spec = index.specs?.find((entry) => entry.id === specId);
   if (!spec?.path) throw new Error(`strict spec not found: ${specId}`);
   return readYamlArtifact(projectRoot, spec.path.replace(/^\.strict-spec-driven\//, ""));
@@ -202,7 +202,7 @@ function readAndValidateYaml(filePath: string): string {
   if (!existsSync(filePath)) throw new Error(`strict resource artifact not found: ${filePath}`);
   const content = readFileSync(filePath, "utf8");
   try {
-    yaml.load(content);
+    parseYamlDocument(content);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`malformed strict YAML resource: ${message}`);

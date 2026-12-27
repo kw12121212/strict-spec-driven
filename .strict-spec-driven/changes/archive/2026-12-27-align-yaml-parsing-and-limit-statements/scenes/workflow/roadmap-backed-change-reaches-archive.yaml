@@ -1,0 +1,18 @@
+schema: strict-spec-driven/delta-scene/v1
+schema_version: 1
+artifact_type: delta_scene
+schema_file: templates/strict-spec-driven/schemas/delta-scene.yaml
+target_scene: roadmap-backed-change-reaches-archive
+operations:
+  ADDED:
+    exception_flows:
+      requirement-statement-too-long:
+        trigger: In a project that records a maximum statement length, the change adds a requirement whose statement exceeds it, or lengthens a recorded statement beyond it.
+        steps:
+          refuse-long-statement:
+            action: Ready and verify refuse the change and name the requirement, its length, and the limit, so the agent splits the requirement or moves detail into scenarios before implementation begins.
+            covered_by:
+              - spec_id: cli-change-lifecycle
+                requirement_id: cli-verify-limits-requirement-statement-length
+  MODIFIED: {}
+  REMOVED: {}

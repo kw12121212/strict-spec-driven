@@ -14,7 +14,10 @@ import { readdirSync, readFileSync, statSync } from "fs";
 import path from "path";
 import { ROOT, TestContext } from "../support/harness.js";
 import type { ByteWindow, DirectoryEntry, DirectoryListing, TextPage, WatchFrame, WorkspaceFilesPort } from "../../plugins/dsh-strict-spec/src/model/port.ts";
-import { createRemotePort, workspaceFileErrorCode } from "../../plugins/dsh-strict-spec/src/model/port.ts";
+import { addressByLocation, addressByPath, createRemotePort, takesPlainPaths, workspaceFileErrorCode } from "../../plugins/dsh-strict-spec/src/model/port.ts";
+import type { WorkspaceLocation } from "../../plugins/dsh-strict-spec/src/model/port.ts";
+import { createSessionRootResolver } from "../../plugins/dsh-strict-spec/src/model/sessionRoot.ts";
+import type { SessionRootsSnapshot } from "../../plugins/dsh-strict-spec/src/model/sessionRoot.ts";
 import { FAMILY_ORDER } from "../../plugins/dsh-strict-spec/src/model/nodes.ts";
 import type { DocumentNode, TreeState } from "../../plugins/dsh-strict-spec/src/model/nodes.ts";
 import { createViewerStores } from "../../plugins/dsh-strict-spec/src/model/store.ts";
@@ -1173,34 +1176,46 @@ export async function runDshPluginModelSuite(context: TestContext): Promise<void
   context.section("dsh plugin model: remote port adapter over the wire result envelope");
 
   {
-    // A scripted remote face mirroring the pinned wire: every method
-    // resolves the ok/failure envelope, and the adapter must unwrap the
-    // value, throw the failure carrying its code, and forward omitted
-    // option objects as the empty objects the wire requires.
-    const seenCalls: Array<{ method: string; range?: unknown; options?: unknown }> = [];
+    // A scripted remote face mirroring the 0.4.0 wire: every method takes
+    // a location whose path the host refuses unless it is absolute, and
+    // resolves the ok/failure envelope. The adapter must join each path to
+    // the Session's root, unwrap the value, throw the failure carrying its
+    // code, and forward omitted option objects as the empty objects the wire
+    // requires.
+    const seenCalls: Array<{ method: string; location: WorkspaceLocation; range?: unknown; options?: unknown }> = [];
+    const assertAbsolute = (location: WorkspaceLocation): void => {
+      if (typeof location.path !== "string" || !location.path.startsWith("/")) {
+        throw { code: "gateway/bad-request", message: "path must be an absolute path" };
+      }
+    };
     const listing: DirectoryListing = { path: "", entries: [], truncated: false };
     const face = {
       workspaceFiles: {
-        list: async (_sessionId: string, _path: string) => {
-          seenCalls.push({ method: "list" });
+        list: async (_sessionId: string, location: WorkspaceLocation) => {
+          assertAbsolute(location);
+          seenCalls.push({ method: "list", location });
           return { ok: true as const, value: listing };
         },
-        read: async (_sessionId: string, _path: string, range: unknown) => {
-          seenCalls.push({ method: "read", range });
+        read: async (_sessionId: string, location: WorkspaceLocation, range: unknown) => {
+          assertAbsolute(location);
+          seenCalls.push({ method: "read", location, range });
           return { ok: false as const, error: { code: "not-found", message: "absent" } };
         },
-        readBytes: async (_sessionId: string, _path: string, options: unknown) => {
-          seenCalls.push({ method: "readBytes", options });
+        readBytes: async (_sessionId: string, location: WorkspaceLocation, options: unknown) => {
+          assertAbsolute(location);
+          seenCalls.push({ method: "readBytes", location, options });
           return { ok: true as const, value: { offset: 0, data: new Uint8Array(), eof: true } satisfies ByteWindow };
         },
-        changes: (_sessionId: string, _path: string) => ({
+        changes: (_sessionId: string, location: WorkspaceLocation) => ({
           async *[Symbol.asyncIterator]() {
-            /* no frames */
+            assertAbsolute(location);
+            seenCalls.push({ method: "changes", location });
+            yield { kind: "ready" as const };
           },
         }),
       },
     };
-    const port = createRemotePort(face);
+    const port = createRemotePort(face, addressByLocation(async () => ({ directory: "/ws" })));
     context.assert((await port.list(SESSION_ID, "")) === listing, "the ok branch resolves to the wire value");
     let thrown: unknown;
     try {
@@ -1214,6 +1229,169 @@ export async function runDshPluginModelSuite(context: TestContext): Promise<void
       seenCalls.find((call) => call.method === "read")?.range !== undefined
         && seenCalls.find((call) => call.method === "readBytes")?.options !== undefined,
       "omitted range and options objects reach the wire as objects, never undefined",
+    );
+    const frames: WatchFrame[] = [];
+    for await (const frame of port.changes(SESSION_ID, WORKFLOW_ROOT)) {
+      frames.push(frame);
+    }
+    context.assert(frames.length === 1 && frames[0]?.kind === "ready", "a watch forwards the wire's frames through the adapter");
+    context.assert(
+      JSON.stringify(seenCalls.map((call) => call.location)) === JSON.stringify([
+        { path: "/ws/" },
+        { path: "/ws/gone.yaml" },
+        { path: "/ws/bytes.bin" },
+        { path: `/ws/${WORKFLOW_ROOT}` },
+      ]),
+      "every method addresses an absolute path under the Session root and names no host for a local Session",
+      JSON.stringify(seenCalls.map((call) => call.location)),
+    );
+
+    const callsBefore = seenCalls.length;
+    const closed = new AbortController();
+    closed.abort();
+    for await (const _frame of port.changes(SESSION_ID, WORKFLOW_ROOT, closed.signal)) {
+      /* a closed watch yields nothing */
+    }
+    context.assert(seenCalls.length === callsBefore, "a watch closed while its root resolves opens no stream");
+
+    const remotePort = createRemotePort(face, addressByLocation(async () => ({ hostId: "dev-01", directory: "/srv/app" })));
+    await remotePort.list(SESSION_ID, WORKFLOW_ROOT);
+    context.assert(
+      JSON.stringify(seenCalls.at(-1)?.location) === JSON.stringify({ hostId: "dev-01", path: `/srv/app/${WORKFLOW_ROOT}` }),
+      "a Session on an execution host is addressed by that host's id and directory",
+      JSON.stringify(seenCalls.at(-1)?.location),
+    );
+  }
+
+  {
+    // The 0.3.0 wire: every method takes a plain string and refuses anything
+    // else, so a location object leaking onto that line fails here.
+    const seen: string[] = [];
+    const take = (path: string): void => {
+      if (typeof path !== "string") {
+        throw { code: "gateway/bad-request", message: "path must be a string" };
+      }
+      seen.push(path);
+    };
+    const port = createRemotePort<string>({
+      workspaceFiles: {
+        list: async (_sessionId, path) => {
+          take(path);
+          return { ok: true, value: { path: "", entries: [], truncated: false } };
+        },
+        read: async (_sessionId, path) => {
+          take(path);
+          return { ok: true, value: { offset: 1, text: "", lines: 0, eof: true } };
+        },
+        readBytes: async (_sessionId, path) => {
+          take(path);
+          return { ok: true, value: { offset: 0, data: new Uint8Array(), eof: true } };
+        },
+        changes: async function* (_sessionId, path) {
+          take(path);
+          yield { kind: "ready" as const };
+        },
+      },
+    }, addressByPath);
+    await port.list(SESSION_ID, WORKFLOW_ROOT);
+    await port.read(SESSION_ID, "a.yaml");
+    await port.readBytes(SESSION_ID, "b.yaml");
+    for await (const _frame of port.changes(SESSION_ID, "c.yaml")) {
+      /* one ready frame */
+    }
+    context.assert(
+      JSON.stringify(seen) === JSON.stringify([WORKFLOW_ROOT, "a.yaml", "b.yaml", "c.yaml"]),
+      "on the 0.3.0 wire every method sends the workspace-relative path unchanged",
+      JSON.stringify(seen),
+    );
+
+    const shape = (...names: string[]) => ({ parameters: names.map((name) => ({ name })) });
+    context.assert(takesPlainPaths(shape("workspaceFileScope", "path")), "a descriptor naming a path parameter selects the 0.3.0 address form");
+    context.assert(!takesPlainPaths(shape("workspaceFileScope", "location")), "a descriptor naming a location parameter selects the 0.4.0 address form");
+    context.assert(!takesPlainPaths(undefined), "a missing descriptor falls to the newest line's address form");
+  }
+
+  context.section("dsh plugin model: session root resolution");
+
+  {
+    /** A scripted session catalog; `onRefresh` stands for the host's answer. */
+    const catalog = (
+      initial: Partial<SessionRootsSnapshot>,
+      onRefresh?: () => Partial<SessionRootsSnapshot>,
+      bound?: string,
+    ) => {
+      let snapshot: SessionRootsSnapshot = { byId: {}, phase: "ready", projectionsBySession: {}, ...initial };
+      const listeners = new Set<() => void>();
+      const face = {
+        refreshes: 0,
+        listeners,
+        set(next: Partial<SessionRootsSnapshot>): void {
+          snapshot = { ...snapshot, ...next };
+          for (const listener of [...listeners]) {
+            listener();
+          }
+        },
+        list: {
+          getSnapshot: () => snapshot,
+          subscribe: (listener: () => void) => {
+            listeners.add(listener);
+            return () => void listeners.delete(listener);
+          },
+        },
+        refreshProjections: async (): Promise<void> => {
+          face.refreshes += 1;
+          if (onRefresh !== undefined) {
+            face.set(onRefresh());
+          }
+        },
+        binding: () => (bound === undefined ? undefined : { session: { workingDirectory: () => bound } }),
+      };
+      return face;
+    };
+    const projected = (values: Record<string, unknown>, state = "ready"): Partial<SessionRootsSnapshot> => ({
+      projectionsBySession: { [SESSION_ID]: { values, state } },
+    });
+    const row = { byId: { [SESSION_ID]: { cwd: "/repo" } } };
+    const resolved = async (face: ReturnType<typeof catalog>): Promise<string> =>
+      JSON.stringify(await createSessionRootResolver(face)(SESSION_ID));
+
+    const local = catalog({ ...row, ...projected({ workingDirectory: null, workingDirectoryHost: null }) });
+    context.assert((await resolved(local)) === '{"directory":"/repo"}', "a local Session resolves to its recorded directory");
+    context.assert(local.refreshes === 0, "a Session whose host is already known asks the host for nothing");
+
+    const moved = catalog({ ...row, ...projected({ workingDirectory: "/repo-worktree", workingDirectoryHost: null }) });
+    context.assert((await resolved(moved)) === '{"directory":"/repo-worktree"}', "a projected directory wins over the recorded one");
+
+    const unopened = catalog(row, () => projected({ workingDirectory: "/repo", workingDirectoryHost: { id: "dev-01", cwd: "/srv/app" } }));
+    context.assert(
+      (await resolved(unopened)) === '{"hostId":"dev-01","directory":"/srv/app"}' && unopened.refreshes === 1,
+      "an unopened Session's execution host is read before its row is trusted as local",
+    );
+
+    const migrating = catalog({ ...row, ...projected({}, "migration-required") });
+    context.assert(
+      (await resolved(migrating)) === '{"directory":"/repo"}' && migrating.refreshes === 0,
+      "a Session awaiting migration is not asked again on every read",
+    );
+
+    context.assert((await resolved(catalog({}, undefined, "/open"))) === '{"directory":"/open"}', "an open Session outside the catalog resolves through its binding");
+
+    const pending = catalog({ phase: "pending" });
+    const waiting = resolved(pending);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    pending.set({ ...row, phase: "ready" });
+    context.assert((await waiting) === '{"directory":"/repo"}', "a root asked for before the catalog arrives waits for it");
+    context.assert(pending.listeners.size === 0, "the catalog wait leaves no subscription behind");
+
+    let unknown: unknown;
+    try {
+      await resolved(catalog({}));
+    } catch (error) {
+      unknown = error;
+    }
+    context.assert(
+      workspaceFileErrorCode(unknown) === "workspace-file/host-unavailable",
+      "a Session with no known directory fails with a code the viewer can show",
     );
   }
 

@@ -2120,7 +2120,7 @@ try {
   context.assert(
     removalJson.valid === true && removalJson.ready === true
       && Array.isArray(removalJson.diagnostics) && removalJson.diagnostics.length === 0,
-    "[req:cli-foundation#cli-generate-tasks-upserts-single-tasks] generate tasks reports a list holding only Implementation tasks as ready, since sections are optional",
+    "[req:cli-generation#cli-generate-tasks-upserts-single-tasks] generate tasks reports a list holding only Implementation tasks as ready, since sections are optional",
     removePlaceholder.stdout,
   );
 
@@ -3190,7 +3190,7 @@ try {
     !emptySectionJson.diagnostics.some(
       (d: { source: string; fieldPath: string }) => d.source === "task_completeness" || d.fieldPath.startsWith("$.testing_gates"),
     ),
-    "[req:cli-foundation#cli-verify-checks-task-list-completeness] verify accepts a task list holding only Implementation tasks and no testing gates",
+    "[req:cli-change-lifecycle#cli-verify-checks-task-list-completeness] verify accepts a task list holding only Implementation tasks and no testing gates",
     emptySectionVerify.stdout.trim(),
   );
 

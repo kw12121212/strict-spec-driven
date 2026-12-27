@@ -1,0 +1,19 @@
+schema: strict-spec-driven/lesson/v1
+schema_version: 1
+artifact_type: lesson
+schema_file: templates/strict-spec-driven/schemas/lesson.yaml
+lesson:
+  id: bumping-direct-pins-leaves-transitive-peers-on-t-20eeaa
+  title: Bumping direct pins leaves transitive peers on the old release line
+category: tooling
+status: active
+created_at: '2026-12-27T09:12:59.372Z'
+updated_at: '2026-12-27T09:12:59.372Z'
+context: Retargeting the dsh plugin to a new host line by editing its exact @deepseek-ai devDependency pins and running bun install.
+observation: 'The lockfile kept 86 transitive @deepseek-ai packages on 0.2.1-rc.2 and cordis on 4.0.5 through two retargets. Type augmentations then landed on different copies, the remote namespaces stopped composing, and a cast added to work around that hid a breaking wire change: lint passed while every workspace read would have been refused.'
+takeaway: After bumping a package line, list the resolved versions of the whole scope in the lockfile and re-resolve the ones left behind before judging any type error. Treat a cast added to silence a failed composition as a blind spot over that contract.
+applies_when: A dependency line made of many same-scope packages with peer ranges is moved to a new release.
+occurrences:
+  - origin: retarget-dsh-plugin-to-0-4-0
+    date: '2026-12-27'
+    evidence: plugins/dsh-strict-spec/bun.lock at 625b0a7 holds 86 packages at 0.2.1-rc.2; probing ctx.remote.workspaceFiles after re-resolving reported WorkspaceLocation versus string.

@@ -1,5 +1,5 @@
 import { readFileSync } from "fs";
-import { dump, load, type Mark, YAMLException } from "js-yaml";
+import { CORE_SCHEMA, dump, load, type Mark, YAMLException } from "js-yaml";
 
 export type YamlDiagnosticDetails = {
   errorType?: string;
@@ -207,9 +207,13 @@ export function getYamlDiagnosticDetails(error: unknown): YamlDiagnosticDetails 
   };
 }
 
+/**
+ * Reads YAML under the 1.2 core schema, as the document viewers do: a date-like scalar stays the
+ * string written and `<<` is an ordinary key. Every reader of strict YAML goes through here.
+ */
 export function parseYamlDocument<T>(input: string, options?: { source?: string }): T {
   try {
-    return load(input) as T;
+    return load(input, { schema: CORE_SCHEMA }) as T;
   } catch (error) {
     if (error instanceof YamlParseError) {
       throw error;
@@ -224,6 +228,8 @@ export function parseYamlDocument<T>(input: string, options?: { source?: string 
 export function stringifyYamlDocument(value: unknown): string {
   // lineWidth -1 disables js-yaml scalar line folding so long values stay on a
   // single physical line, keeping re-serialized artifacts stable to read and diff.
+  // The default schema, unlike the core schema used to read, quotes date-like strings, so written
+  // files mean the same to any YAML reader.
   return dump(value, { lineWidth: -1 });
 }
 

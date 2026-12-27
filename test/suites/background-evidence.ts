@@ -4,11 +4,11 @@ import os from "os";
 import path from "path";
 import { cli, loadDistModule, TestContext } from "../support/harness.js";
 
-const START = "[req:cli-foundation#cli-evidence-run-starts-in-background]";
-const CONCURRENT = "[req:cli-foundation#cli-evidence-run-refuses-concurrent-runs]";
-const STATUS = "[req:cli-foundation#cli-evidence-status-reports-run-state]";
-const MCP = "[req:cli-foundation#cli-mcp-evidence-tools-do-not-block]";
-const RECORDS = "[req:cli-foundation#cli-evidence-run-records-regression-evidence]";
+const START = "[req:cli-evidence#cli-evidence-run-starts-in-background]";
+const CONCURRENT = "[req:cli-evidence#cli-evidence-run-refuses-concurrent-runs]";
+const STATUS = "[req:cli-evidence#cli-evidence-status-reports-run-state]";
+const MCP = "[req:cli-mcp#cli-mcp-evidence-tools-do-not-block]";
+const RECORDS = "[req:cli-evidence#cli-evidence-run-records-regression-evidence]";
 
 const CHANGE = "demo-change";
 const RUNTIME = ".strict-spec-driven/.runtime";

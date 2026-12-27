@@ -3238,7 +3238,7 @@ for (const skillName of expectedProtocolSkills) {
   const section = protocolSectionOf(skillText);
   context.assert(
     section !== undefined && RETIRED_GUIDANCE_HEADINGS.every((heading) => !skillText.includes(heading)),
-    `[req:cli-foundation#cli-mutation-capable-skills-carry-authoring-protocol] ${skillName} presents the shared-guidance section and no retired authoring or language section`,
+    `[req:cli-skills#cli-mutation-capable-skills-carry-authoring-protocol] ${skillName} presents the shared-guidance section and no retired authoring or language section`,
   );
   if (section === undefined) continue;
   const normalized = section.replace(/\s+/g, " ");
@@ -3246,7 +3246,7 @@ for (const skillName of expectedProtocolSkills) {
   context.assert(
     normalized.includes("strict-spec-cli check-workflow-state")
       && normalized.includes("strict-spec-cli yaml-authoring-protocol <artifact-kind>"),
-    `[req:cli-foundation#cli-mutation-capable-skills-carry-authoring-protocol] ${skillName} names check-workflow-state and the live yaml-authoring-protocol lookup in its shared guidance`,
+    `[req:cli-skills#cli-mutation-capable-skills-carry-authoring-protocol] ${skillName} names check-workflow-state and the live yaml-authoring-protocol lookup in its shared guidance`,
   );
   // The kinds are read from the inventory rather than from the skill, so a skill naming an
   // artifact kind nobody registers does not satisfy the requirement.
@@ -3352,7 +3352,7 @@ for (const negativeCase of pointerNegativeCases) {
   const codes = pointerDiagnosticCodes(negativeCase.text);
   context.assert(
     codes.includes(negativeCase.code),
-    `[req:cli-foundation#cli-mutation-capable-skills-carry-authoring-protocol] validate-skills reports ${negativeCase.code} for ${negativeCase.label} (got: ${codes.join(", ") || "none"})`,
+    `[req:cli-skills#cli-mutation-capable-skills-carry-authoring-protocol] validate-skills reports ${negativeCase.code} for ${negativeCase.label} (got: ${codes.join(", ") || "none"})`,
   );
   context.assert(
     negativeCase.text !== pointerSubject,
@@ -3392,7 +3392,7 @@ for (const negativeCase of pointerNegativeCases) {
     .filter((code) => code.startsWith("skill.authoring_protocol.") || code.startsWith("skill.shared_guidance."));
   context.assert(
     !bodyDirectsMutation(readOnlyText) && readOnlyCodes.length === 0,
-    "[req:cli-foundation#cli-mutation-capable-skills-carry-authoring-protocol] an inspection-only skill is not required to name the pointer command or artifact kinds in its shared guidance",
+    "[req:cli-skills#cli-mutation-capable-skills-carry-authoring-protocol] an inspection-only skill is not required to name the pointer command or artifact kinds in its shared guidance",
     readOnlyCodes.join(", "),
   );
 }
@@ -3436,7 +3436,7 @@ for (const skillName of expectedProtocolSkills) {
     }
     context.assert(
       instructing.length === 0,
-      `[req:cli-foundation#cli-mutation-capable-skills-carry-authoring-protocol] ${skillName} contains no ${label} instruction (found: ${instructing.join(" | ") || "none"})`,
+      `[req:cli-skills#cli-mutation-capable-skills-carry-authoring-protocol] ${skillName} contains no ${label} instruction (found: ${instructing.join(" | ") || "none"})`,
     );
   }
 }
@@ -4883,7 +4883,7 @@ const guidanceGaps = strictSkillNames.filter((skillName) => {
 });
 context.assert(
   guidanceGaps.length === 0,
-  "[req:cli-foundation#all-skills-preferred-human-language-guidance] every bundled skill carries exactly one single-sentence Shared Guidance section naming check-workflow-state and no retired section",
+  "[req:cli-skills#all-skills-preferred-human-language-guidance] every bundled skill carries exactly one single-sentence Shared Guidance section naming check-workflow-state and no retired section",
   guidanceGaps.join(", "),
 );
 
@@ -4899,7 +4899,7 @@ for (const identifier of skillsModel.SHARED_GUIDANCE_IDENTIFIERS) {
     probed.status !== 0
       && probed.diagnostics.some((diagnostic) => diagnostic.code === "skill.shared_guidance.element.missing"
         && (diagnostic as { path?: string }).path === `skills/${PROBE_SKILL}/SKILL.md`),
-    `[req:cli-foundation#all-skills-preferred-human-language-guidance] removing ${identifier} makes validate-skills report the missing shared-guidance identifier`,
+    `[req:cli-skills#all-skills-preferred-human-language-guidance] removing ${identifier} makes validate-skills report the missing shared-guidance identifier`,
     `status ${probed.status}; ${describeDiagnostics(probed.diagnostics)}`,
   );
 }
@@ -4937,7 +4937,7 @@ for (const retired of ["## Preferred Human Language", "## CLI-Only YAML Authorin
       && restoredProbe.status !== 0
       && restoredProbe.diagnostics.some((diagnostic) => diagnostic.code === "skill.shared_guidance.retired_section"
         && (diagnostic as { path?: string }).path === `skills/${PROBE_SKILL}/SKILL.md`),
-    `[req:cli-foundation#all-skills-preferred-human-language-guidance] restoring the retired ${retired.slice(3)} section makes validate-skills report it`,
+    `[req:cli-skills#all-skills-preferred-human-language-guidance] restoring the retired ${retired.slice(3)} section makes validate-skills report it`,
     describeDiagnostics(restoredProbe.diagnostics),
   );
 }
@@ -4956,7 +4956,7 @@ context.assert(
 const abbreviatedProbe = validateSkillsOverPackage(PROBE_SKILL, abbreviatedGuidance);
 context.assert(
   abbreviatedProbe.status === 0 && abbreviatedProbe.diagnostics.length === 0,
-  "[req:cli-foundation#all-skills-preferred-human-language-guidance] an abbreviation inside the shared-guidance sentence is not counted as a sentence end",
+  "[req:cli-skills#all-skills-preferred-human-language-guidance] an abbreviation inside the shared-guidance sentence is not counted as a sentence end",
   `status ${abbreviatedProbe.status}; ${describeDiagnostics(abbreviatedProbe.diagnostics)}`,
 );
 const secondSentenceGuidance = probeSkillText.replace(
@@ -4970,7 +4970,7 @@ context.assert(
     && secondSentenceProbe.diagnostics.some(
       (diagnostic) => diagnostic.code === "skill.shared_guidance.not_single_sentence",
     ),
-  "[req:cli-foundation#all-skills-preferred-human-language-guidance] a genuine second shared-guidance sentence is still reported after the abbreviation mask",
+  "[req:cli-skills#all-skills-preferred-human-language-guidance] a genuine second shared-guidance sentence is still reported after the abbreviation mask",
   describeDiagnostics(secondSentenceProbe.diagnostics),
 );
 

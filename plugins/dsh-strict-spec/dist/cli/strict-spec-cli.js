@@ -14090,6 +14090,14 @@ json_schema:
           items:
             type: string
             minLength: 1
+    requirement_statements:
+      type: object
+      additionalProperties: false
+      description: Requirement statement limits. max_length is the most characters a requirement statement may have when a change adds it or makes it longer; ready and verify enforce it only when it is recorded.
+      properties:
+        max_length:
+          type: integer
+          minimum: 1
 `,
   "strict-spec-driven/schemas/delta-scene.yaml": `schema: strict-spec-driven/schema/v1
 schema_version: 1
@@ -21658,6 +21666,7 @@ function renamed(from, to) {
     throw new Error("Function yaml." + from + " is removed in js-yaml 4. " + "Use yaml." + to + " instead, which is now safe by default.");
   };
 }
+var CORE_SCHEMA = core;
 var load = loader.load;
 var loadAll = loader.loadAll;
 var dump = dumper.dump;
@@ -21842,7 +21851,7 @@ function getYamlDiagnosticDetails(error) {
 }
 function parseYamlDocument(input, options) {
   try {
-    return load(input);
+    return load(input, { schema: CORE_SCHEMA });
   } catch (error) {
     if (error instanceof YamlParseError) {
       throw error;
@@ -23898,6 +23907,8 @@ var COMMAND_METADATA_ENTRIES = {
       { name: "--require-regression-evidence", arity: "boolean", description: "Set review_evidence.project_regression.require_cli_evidence to true, so verify and archive require evidence that evidence-run recorded against the current working tree." },
       { name: "--remove-require-regression-evidence", arity: "boolean", description: "Remove review_evidence.project_regression.require_cli_evidence, so verify stops requiring CLI-executed regression evidence." },
       { name: "--citation-test-glob", arity: "value", valueLabel: "<glob>", description: "Append one requirement_citations.test_globs entry naming test sources that verify and citation-status scan for [req:<spec-id>#<requirement-id>] citations; supports *, ** and ?, must be repository-relative without .. segments, and the scan skips node_modules, .git, and dist.", repeatable: true, repeatSemantics: "Repeated values append uniquely." },
+      { name: "--statement-max-length", arity: "value", valueLabel: "<characters>", description: "Set requirement_statements.max_length, a positive integer; ready and verify then block a requirement statement a change adds, or makes longer, beyond that many characters." },
+      { name: "--remove-statement-max-length", arity: "boolean", description: "Remove requirement_statements.max_length, so ready and verify stop limiting requirement statement length." },
       ...["rule", "coverage-include", "coverage-exclude", "maintenance-check", "citation-test-glob"].map((name) => ({ name: `--remove-${name}`, arity: "value", valueLabel: name === "rule" ? "<category>:<text>" : "<value>", description: `Remove only the exact named ${name.replaceAll("-", " ")}.`, repeatable: true, repeatSemantics: "Each occurrence removes one exact entry." })),
       ...["preferred-human-language", "context", "regression-method", "regression-command", "regression-meaning", "regression-unavailable-behavior", "coverage"].map((name) => ({ name: `--remove-${name}`, arity: "boolean", description: `Remove only the ${name.replaceAll("-", " ")} field.` }))
     ],
@@ -32850,17 +32861,18 @@ function compareText(left, right) {
 function toPosix4(relativePath) {
   return relativePath.split(path22.sep).join("/");
 }
-function readCitationTestGlobs(rootDir) {
+function readWorkflowConfig(rootDir) {
   const configPath = path22.join(rootDir, CONFIG_PATH);
   if (!existsSync21(configPath))
     return;
-  let config;
   try {
-    config = parseYamlDocument(readFileSync17(configPath, "utf8"), { source: CONFIG_PATH });
+    return asRecord5(parseYamlDocument(readFileSync17(configPath, "utf8"), { source: CONFIG_PATH }));
   } catch {
     return;
   }
-  const globs = asRecord5(asRecord5(config)?.requirement_citations)?.test_globs;
+}
+function readCitationTestGlobs(rootDir) {
+  const globs = asRecord5(readWorkflowConfig(rootDir)?.requirement_citations)?.test_globs;
   if (!Array.isArray(globs))
     return;
   const values = globs.filter((entry) => typeof entry === "string" && entry.length > 0);
@@ -32971,7 +32983,8 @@ function readMainSpecRequirements(rootDir) {
     const specId = asRecord5(artifact.spec)?.id;
     if (typeof specId !== "string" || specId.length === 0)
       continue;
-    records.push({ specId, artifactPath, requirementIds: Object.keys(asRecord5(artifact.requirements) ?? {}) });
+    const requirements = asRecord5(artifact.requirements) ?? {};
+    records.push({ specId, artifactPath, requirementIds: Object.keys(requirements), requirements });
   }
   return records.sort((left, right) => compareText(left.specId, right.specId));
 }
@@ -33122,6 +33135,47 @@ function getCitationStatus(rootDir, options = {}) {
     danglingCitations: dangling,
     diagnostics: []
   };
+}
+
+// src/requirement-statements.ts
+function characterCount(text) {
+  return [...text].length;
+}
+function readStatementMaxLength(rootDir) {
+  const value = asRecord5(readWorkflowConfig(rootDir)?.requirement_statements)?.max_length;
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : undefined;
+}
+function collectStatementLengthDiagnostics(rootDir, changeName) {
+  const maximum = readStatementMaxLength(rootDir);
+  if (maximum === undefined)
+    return [];
+  const diagnostics = [];
+  const mainSpecs = readMainSpecRequirements(rootDir);
+  for (const delta of readDeltaSpecs(rootDir, changeName)) {
+    const recorded = mainSpecs.find((spec) => spec.specId === delta.targetSpec)?.requirements;
+    for (const operation of ["ADDED", "MODIFIED"]) {
+      for (const [requirementId, body] of Object.entries(delta.operations[operation] ?? {})) {
+        const statement = asRecord5(body)?.statement;
+        if (typeof statement !== "string")
+          continue;
+        const length = characterCount(statement);
+        if (length <= maximum)
+          continue;
+        const previous = operation === "MODIFIED" ? asRecord5(recorded?.[requirementId])?.statement : undefined;
+        if (typeof previous === "string" && length <= characterCount(previous))
+          continue;
+        diagnostics.push({
+          source: "requirement_statement_length",
+          artifactPath: delta.artifactPath,
+          fieldPath: `$.operations.${operation}.${requirementId}.statement`,
+          message: `the statement of requirement '${requirementId}' of spec '${delta.targetSpec}' has ${length} characters, over the ` + `requirement_statements.max_length of ${maximum}; split it into separate requirements or move detail into scenarios ` + `through 'strict-spec-cli generate ${changeName} delta-spec', then rerun 'strict-spec-cli ready ${changeName}'`,
+          expected: `at most ${maximum} characters`,
+          actual: `${length} characters`
+        });
+      }
+    }
+  }
+  return diagnostics;
 }
 
 // src/regression-evidence.ts
@@ -34426,6 +34480,7 @@ function verifyChange(rootDir, changeName) {
   allDiagnostics.push(...checkExclusiveActiveTargets(rootDir, changeName));
   allDiagnostics.push(...checkChangeLane(rootDir, changeName));
   allDiagnostics.push(...collectCitationDiagnostics(rootDir, changeName));
+  allDiagnostics.push(...collectStatementLengthDiagnostics(rootDir, changeName));
   allDiagnostics.push(...collectRegressionEvidenceDiagnostics(rootDir, changeName));
   const scenesPrefix = `.strict-spec-driven/changes/${changeName}/scenes`;
   const sceneSchemaDiagnostics = validateDeltaScenes(changeDir, scenesPrefix);
@@ -35580,7 +35635,7 @@ function splitScoped(value, flagName) {
   return [value.slice(0, delimiter), value.slice(delimiter + 1)];
 }
 function hasIntent(input) {
-  return input.preferredHumanLanguage !== undefined || input.context !== undefined || input.regressionMethod !== undefined || input.regressionCommand !== undefined || input.regressionMeaning !== undefined || input.regressionUnavailableBehavior !== undefined || input.coverageThreshold !== undefined || input.rules.length > 0 || input.coverageIncludes.length > 0 || input.coverageExcludes.length > 0 || input.maintenanceChecks.length > 0 || input.removeRules.length > 0 || input.removeCoverageIncludes.length > 0 || input.removeCoverageExcludes.length > 0 || input.removeMaintenanceChecks.length > 0 || input.citationTestGlobs.length > 0 || input.removeCitationTestGlobs.length > 0 || input.removePreferredHumanLanguage || input.removeContext || input.removeRegressionMethod || input.removeRegressionCommand || input.removeRegressionMeaning || input.removeRegressionUnavailableBehavior || input.removeCoverage || input.requireRegressionEvidence || input.removeRequireRegressionEvidence;
+  return input.preferredHumanLanguage !== undefined || input.context !== undefined || input.regressionMethod !== undefined || input.regressionCommand !== undefined || input.regressionMeaning !== undefined || input.regressionUnavailableBehavior !== undefined || input.coverageThreshold !== undefined || input.rules.length > 0 || input.coverageIncludes.length > 0 || input.coverageExcludes.length > 0 || input.maintenanceChecks.length > 0 || input.removeRules.length > 0 || input.removeCoverageIncludes.length > 0 || input.removeCoverageExcludes.length > 0 || input.removeMaintenanceChecks.length > 0 || input.citationTestGlobs.length > 0 || input.removeCitationTestGlobs.length > 0 || input.removePreferredHumanLanguage || input.removeContext || input.removeRegressionMethod || input.removeRegressionCommand || input.removeRegressionMeaning || input.removeRegressionUnavailableBehavior || input.removeCoverage || input.requireRegressionEvidence || input.removeRequireRegressionEvidence || input.statementMaxLength !== undefined || input.removeStatementMaxLength;
 }
 function mutateRules(candidate, input) {
   const rules = asRecord7(candidate.rules);
@@ -35715,6 +35770,22 @@ function mutateRequirementCitations(candidate, input) {
   else
     candidate.requirement_citations = citations;
 }
+function mutateRequirementStatements(candidate, input) {
+  if (input.statementMaxLength === undefined && !input.removeStatementMaxLength)
+    return;
+  if (input.statementMaxLength !== undefined && input.removeStatementMaxLength) {
+    throw new Error("--statement-max-length and --remove-statement-max-length cannot be combined");
+  }
+  const statements = asRecord7(candidate.requirement_statements);
+  if (input.statementMaxLength !== undefined)
+    statements.max_length = input.statementMaxLength;
+  else
+    delete statements.max_length;
+  if (Object.keys(statements).length === 0)
+    delete candidate.requirement_statements;
+  else
+    candidate.requirement_statements = statements;
+}
 function authorWorkflowConfig(rootDir, input) {
   if (!hasIntent(input))
     throw new Error("config-edit requires named semantic fields or removals");
@@ -35735,6 +35806,7 @@ function authorWorkflowConfig(rootDir, input) {
   mutateReviewEvidence(candidate, input);
   mutateMaintenance(candidate, input);
   mutateRequirementCitations(candidate, input);
+  mutateRequirementStatements(candidate, input);
   const mutation = commitYamlMutation({
     rootDir,
     mutations: [{
@@ -36072,7 +36144,8 @@ var CONFIG_VALUE_FLAGS = new Set([
   "remove-coverage-exclude",
   "remove-maintenance-check",
   "citation-test-glob",
-  "remove-citation-test-glob"
+  "remove-citation-test-glob",
+  "statement-max-length"
 ]);
 var CONFIG_BOOLEAN_FLAGS = new Set([
   "remove-preferred-human-language",
@@ -36083,7 +36156,8 @@ var CONFIG_BOOLEAN_FLAGS = new Set([
   "remove-regression-unavailable-behavior",
   "remove-coverage",
   "require-regression-evidence",
-  "remove-require-regression-evidence"
+  "remove-require-regression-evidence",
+  "remove-statement-max-length"
 ]);
 function parseConfigEditArgs(argv) {
   const flags = {};
@@ -36121,6 +36195,10 @@ function parseConfigEditArgs(argv) {
   if (thresholdText !== undefined && (!Number.isFinite(threshold) || threshold < 0 || threshold > 100)) {
     throw new Error("--coverage-threshold must be a number from 0 through 100");
   }
+  const maxLengthText = scalar("statement-max-length");
+  if (maxLengthText !== undefined && !/^[1-9]\d*$/.test(maxLengthText)) {
+    throw new Error("--statement-max-length must be a positive integer");
+  }
   return {
     preferredHumanLanguage: scalar("preferred-human-language"),
     context: scalar("context"),
@@ -36147,7 +36225,9 @@ function parseConfigEditArgs(argv) {
     removeRegressionUnavailableBehavior: flags["remove-regression-unavailable-behavior"] !== undefined,
     removeCoverage: flags["remove-coverage"] !== undefined,
     requireRegressionEvidence: flags["require-regression-evidence"] !== undefined,
-    removeRequireRegressionEvidence: flags["remove-require-regression-evidence"] !== undefined
+    removeRequireRegressionEvidence: flags["remove-require-regression-evidence"] !== undefined,
+    statementMaxLength: maxLengthText === undefined ? undefined : Number(maxLengthText),
+    removeStatementMaxLength: flags["remove-statement-max-length"] !== undefined
   };
 }
 function runEvidenceRun(argv) {
@@ -45627,35 +45707,27 @@ var $visit = visit.visit;
 var $visitAsync = visit.visitAsync;
 
 // src/yaml-document-preserve.ts
-var YAML_OPTIONS = { customTags: ["timestamp"], merge: true, uniqueKeys: false };
+var YAML_OPTIONS = { uniqueKeys: false };
 function isPlainObject(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value) && !(value instanceof Date);
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 function isCollectionValue(value) {
   return Array.isArray(value) || isPlainObject(value);
 }
 function scalarKey(pair) {
-  if (!$isScalar(pair.key) || typeof pair.key.value === "symbol")
+  if (!$isScalar(pair.key))
     return;
   return String(pair.key.value);
 }
-function isMergePair(pair) {
-  return $isScalar(pair.key) && typeof pair.key.value === "symbol";
-}
 function mapEntries(node) {
-  const own = new Map;
-  let hasMerge = false;
+  const entries = new Map;
   for (const pair of node.items) {
-    if (isMergePair(pair)) {
-      hasMerge = true;
-      continue;
-    }
     const key = scalarKey(pair);
     if (key === undefined)
       return;
-    own.set(key, pair);
+    entries.set(key, pair);
   }
-  return { own, hasMerge };
+  return entries;
 }
 function readsBackAs(text, nextValue) {
   try {
@@ -45779,16 +45851,14 @@ function plan(source, node, current, next, edits) {
       return false;
     const added = Object.keys(next).filter((key) => !Object.hasOwn(current, key));
     const removedKeys = Object.keys(current).filter((key) => !Object.hasOwn(next, key));
-    for (const key of Object.keys(current)) {
-      if (!entries.own.has(key) && (!Object.hasOwn(next, key) || !isDeepStrictEqual2(current[key], next[key])))
-        return false;
-    }
+    if (Object.keys(current).some((key) => !entries.has(key)))
+      return false;
     if ((added.length > 0 || removedKeys.length > 0) && node.flow)
       return false;
     const pairs = node.items;
     const anchors = pairs.map((pair) => pairAnchor(source, pair));
     const ends = pairs.map((pair, index) => anchors[index] ? source.entryEnd(anchors[index].line, anchors[index].column, $isSeq(pair.value)) : -1);
-    for (const [key, pair] of entries.own) {
+    for (const [key, pair] of entries) {
       if (!Object.hasOwn(next, key))
         continue;
       const index = pairs.indexOf(pair);
@@ -45810,7 +45880,7 @@ function plan(source, node, current, next, edits) {
     if (anchors.length === 0 || anchors.some((anchor) => anchor === undefined))
       return false;
     for (const key of removedKeys) {
-      const index = pairs.indexOf(entries.own.get(key));
+      const index = pairs.indexOf(entries.get(key));
       const anchor = anchors[index];
       if (anchor.opensItem)
         return false;
@@ -45914,7 +45984,7 @@ function scalarChanges(node, current, value, context, changes) {
       return false;
     const childContext = node.flow ? "flow" : "value";
     return keys.every((key) => {
-      const pair = entries.own.get(key);
+      const pair = entries.get(key);
       if (!pair)
         return isDeepStrictEqual2(current[key], value[key]);
       return scalarChanges(pair.value, current[key], value[key], childContext, changes);
@@ -45935,6 +46005,9 @@ function scalarChanges(node, current, value, context, changes) {
 function plainWouldMisread(value, context) {
   if (value.length === 0 || value.includes(`
 `) || value !== value.trim())
+    return true;
+  if (stringifyYamlDocument(value) !== `${value}
+`)
     return true;
   const probe = { value: [`k: ${value}
 `, { k: value }], item: [`- ${value}
@@ -45991,21 +46064,21 @@ function sync(doc, node, current, value) {
     return node;
   if (isPlainObject(value) && $isMap(node)) {
     const entries = mapEntries(node);
-    if (!entries || entries.hasMerge)
+    if (!entries)
       return createNode(doc, value);
     const currentMap = isPlainObject(current) ? current : {};
-    for (const [key, pair] of entries.own) {
+    for (const [key, pair] of entries) {
       if (!Object.hasOwn(value, key))
         node.items.splice(node.items.indexOf(pair), 1);
     }
     for (const [key, child] of Object.entries(value)) {
-      const pair = entries.own.get(key);
+      const pair = entries.get(key);
       if (pair)
         pair.value = sync(doc, pair.value, currentMap[key], child);
       else
         node.items.push(doc.createPair(key, createNode(doc, child)));
     }
-    if (entries.own.size === 0 && node.items.length > 0)
+    if (entries.size === 0 && node.items.length > 0)
       node.flow = false;
     return node;
   }

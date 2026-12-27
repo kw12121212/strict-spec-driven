@@ -24,26 +24,26 @@ main_flow:
     covered_by:
       - spec_id: roadmap-domain-behavior
         requirement_id: roadmap-recommend-contract
-      - spec_id: cli-foundation
+      - spec_id: cli-roadmap
         requirement_id: cli-roadmap-recommend-command
   scaffold:
     action: The agent asks the recommendation command to create the change container, which names it exactly after the recommended planned change id, and then authors its proposal through named CLI arguments, recording the light lane when the change alters no main-spec requirement or scene, and its design and questions, which a light change records only for a real trade-off or decision, adding a task list only when the work spans sessions, with the roadmap milestone and planned change recorded on the proposal.
     covered_by:
-      - spec_id: cli-foundation
-        requirement_id: cli-propose-populates-artifacts-from-structured-input
-      - spec_id: cli-foundation
-        requirement_id: cli-propose-generation-uses-named-arguments
-      - spec_id: cli-foundation
-        requirement_id: cli-propose-roadmap-backed-guidance
       - spec_id: roadmap-domain-behavior
         requirement_id: roadmap-recommend-create-reserves-recommended-change
-      - spec_id: cli-foundation
+      - spec_id: cli-generation
+        requirement_id: cli-propose-populates-artifacts-from-structured-input
+      - spec_id: cli-generation
+        requirement_id: cli-propose-generation-uses-named-arguments
+      - spec_id: cli-roadmap
+        requirement_id: cli-propose-roadmap-backed-guidance
+      - spec_id: cli-roadmap
         requirement_id: cli-generate-proposal-infers-roadmap-link
-      - spec_id: cli-foundation
+      - spec_id: cli-roadmap
         requirement_id: cli-roadmap-backed-guidance-creates-change-through-recommend
-      - spec_id: cli-foundation
+      - spec_id: cli-change-lifecycle
         requirement_id: cli-change-task-list-is-optional
-      - spec_id: cli-foundation
+      - spec_id: cli-change-lifecycle
         requirement_id: cli-change-lanes-light-and-full
   record-delta:
     action: The agent records the change's spec impact as a delta artifact whose operations address requirements by stable id.
@@ -55,16 +55,16 @@ main_flow:
   answer-questions:
     action: The operator answers every open question, and the agent records each answer with the source it came from before implementation begins.
     covered_by:
-      - spec_id: cli-foundation
+      - spec_id: cli-change-lifecycle
         requirement_id: cli-verify-checks-open-questions
   implement:
     action: The agent implements the change; when the change carries a task list, it completes the pending tasks in list order, marking each complete through the CLI as it finishes.
     covered_by:
-      - spec_id: cli-foundation
+      - spec_id: cli-change-lifecycle
         requirement_id: cli-apply-completes-next-pending-task
-      - spec_id: cli-foundation
+      - spec_id: cli-change-lifecycle
         requirement_id: cli-apply-emits-task-status-json
-      - spec_id: cli-foundation
+      - spec_id: cli-change-lifecycle
         requirement_id: cli-apply-reads-tasks-yaml
   run-regression:
     action: The agent runs the configured complete project regression and the coverage gate, which exits non-zero when measured coverage falls below the declared threshold.
@@ -76,11 +76,11 @@ main_flow:
   verify:
     action: The agent verifies the change, and verification reports every artifact, task, gate, and delta-target conflict it checked.
     covered_by:
-      - spec_id: cli-foundation
+      - spec_id: cli-change-lifecycle
         requirement_id: cli-verify-validates-artifacts-against-schemas
-      - spec_id: cli-foundation
+      - spec_id: cli-change-lifecycle
         requirement_id: cli-verify-checks-task-completion
-      - spec_id: cli-foundation
+      - spec_id: cli-change-lifecycle
         requirement_id: cli-verify-enforces-exclusive-active-targets
   review:
     action: The agent reads every changed implementation and test file and reports findings against the recorded technical standards.
@@ -88,29 +88,29 @@ main_flow:
   archive:
     action: The agent archives the change, which merges its delta artifacts into the main specs and technical standards, deletes any main spec or standard the delta empties together with its emptied directory, regenerates the spec and tech indexes, reconciles the roadmap planned-change status, and moves the change into the dated archive.
     covered_by:
-      - spec_id: cli-foundation
-        requirement_id: cli-archive-merges-delta-specs-into-main-specs
-      - spec_id: cli-foundation
-        requirement_id: cli-archive-regenerates-spec-index-after-merge
-      - spec_id: cli-foundation
-        requirement_id: cli-archive-moves-change-to-date-prefixed-archive
       - spec_id: roadmap-domain-behavior
         requirement_id: roadmap-sync-contract
       - spec_id: contracts-yaml-artifacts
         requirement_id: yaml-delta-tech-archive-merge
-      - spec_id: cli-foundation
-        requirement_id: cli-archive-prunes-emptied-main-specs
       - spec_id: contracts-yaml-artifacts
         requirement_id: yaml-delta-tech-archive-prunes-emptied-standards
+      - spec_id: cli-change-lifecycle
+        requirement_id: cli-archive-merges-delta-specs-into-main-specs
+      - spec_id: cli-change-lifecycle
+        requirement_id: cli-archive-regenerates-spec-index-after-merge
+      - spec_id: cli-change-lifecycle
+        requirement_id: cli-archive-moves-change-to-date-prefixed-archive
+      - spec_id: cli-change-lifecycle
+        requirement_id: cli-archive-prunes-emptied-main-specs
   ship:
     action: Archive commits only the archived change's files with a focused message, and the push remains the operator's to run.
     covered_by:
       - spec_id: operations-domain-behavior
         requirement_id: operations-ship-contract
-      - spec_id: cli-foundation
-        requirement_id: cli-ship-reads-archived-change
       - spec_id: contracts-yaml-artifacts
         requirement_id: strict-archive-skill-commit-step
+      - spec_id: cli-change-lifecycle
+        requirement_id: cli-ship-reads-archived-change
 exception_flows:
   no-eligible-planned-change:
     trigger: Every planned change in the earliest incomplete milestone is blocked by an incomplete dependency or an active change already targeting it.
@@ -126,7 +126,7 @@ exception_flows:
       refuse-handoff:
         action: The proposal handoff check reports the unresolved questions and names the command that records each answer, and implementation does not start.
         covered_by:
-          - spec_id: cli-foundation
+          - spec_id: cli-change-lifecycle
             requirement_id: cli-verify-checks-open-questions
   regression-or-coverage-fails:
     trigger: The configured regression command exits non-zero, either from a failing test or from measured coverage below the declared threshold.
@@ -144,9 +144,9 @@ exception_flows:
       refuse-and-name-blockers:
         action: Archive is refused and the deterministic diagnostics name each blocker, so the change returns to implementation rather than merging partially.
         covered_by:
-          - spec_id: cli-foundation
+          - spec_id: cli-change-lifecycle
             requirement_id: cli-archive-requires-verified-change-state
-          - spec_id: cli-foundation
+          - spec_id: cli-change-lifecycle
             requirement_id: cli-verify-emits-deterministic-json-output
   mismatched-roadmap-link:
     trigger: The agent records a roadmap link naming a planned change that is absent from the roadmap, is owned by another milestone, or has an id different from the change name.
@@ -154,9 +154,9 @@ exception_flows:
       refuse-mismatched-link:
         action: The proposal write is refused, the proposal is left unchanged, and the diagnostic names the planned change, the change, and the command that records a consistent link.
         covered_by:
-          - spec_id: cli-foundation
+          - spec_id: cli-roadmap
             requirement_id: cli-generate-proposal-roadmap-link-must-match-change
-          - spec_id: cli-foundation
+          - spec_id: cli-generation
             requirement_id: cli-generate-proposal-refuses-duplicated-planned-change-link
   create-cannot-reserve:
     trigger: The recommended change container cannot be reserved because active changes already fill the limit or a populated change of that name exists.
@@ -172,9 +172,9 @@ exception_flows:
       refuse-uncited-requirement:
         action: Verification refuses the change and names each uncited requirement with the citation token to add, or each dangling citation with its file and line, so archive cannot proceed until the citations match the requirements.
         covered_by:
-          - spec_id: cli-foundation
+          - spec_id: cli-evidence
             requirement_id: cli-verify-requires-citations-for-delta-must-requirements
-          - spec_id: cli-foundation
+          - spec_id: cli-evidence
             requirement_id: cli-verify-reports-dangling-requirement-citations
   regression-evidence-not-fresh:
     trigger: In a project that requires CLI evidence, the change has no recorded regression evidence, its recorded run failed, or files outside the workflow state changed after the run.
@@ -182,9 +182,9 @@ exception_flows:
       refuse-without-fresh-evidence:
         action: Verification and archive refuse the change and name the evidence command that reruns the configured regression and records fresh evidence.
         covered_by:
-          - spec_id: cli-foundation
+          - spec_id: cli-evidence
             requirement_id: cli-verify-requires-passing-regression-evidence
-          - spec_id: cli-foundation
+          - spec_id: cli-evidence
             requirement_id: cli-evidence-run-records-regression-evidence
   light-change-gains-requirement-impact:
     trigger: A light-lane change gains a delta spec or a delta scene while it is authored or implemented.
@@ -192,7 +192,15 @@ exception_flows:
       upgrade-before-handoff:
         action: Ready and verify refuse the change with a change_lane diagnostic naming the upgrade command; the agent upgrades it to the full lane, which seeds the canonical requirement questions open, and the operator answers them before implementation continues.
         covered_by:
-          - spec_id: cli-foundation
-            requirement_id: cli-change-lanes-light-and-full
           - spec_id: contracts-yaml-artifacts
             requirement_id: proposal-skills-requirement-interrogation-pass
+          - spec_id: cli-change-lifecycle
+            requirement_id: cli-change-lanes-light-and-full
+  requirement-statement-too-long:
+    trigger: In a project that records a maximum statement length, the change adds a requirement whose statement exceeds it, or lengthens a recorded statement beyond it.
+    steps:
+      refuse-long-statement:
+        action: Ready and verify refuse the change and name the requirement, its length, and the limit, so the agent splits the requirement or moves detail into scenarios before implementation begins.
+        covered_by:
+          - spec_id: cli-change-lifecycle
+            requirement_id: cli-verify-limits-requirement-statement-length

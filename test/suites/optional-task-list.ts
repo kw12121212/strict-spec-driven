@@ -58,7 +58,7 @@ export async function runOptionalTaskListSuite(context: TestContext): Promise<vo
           && payload.totalTasks === 0
           && !payload.diagnostics.some((diagnostic) => diagnostic.source === "missing_artifact")
           && ready.ready === true,
-        "[req:cli-foundation#cli-change-task-list-is-optional] [req:cli-foundation#cli-verify-reads-active-change-artifacts] [req:cli-foundation#cli-checks-proposal-readiness] verify and ready accept a change that has no tasks.yaml",
+        "[req:cli-change-lifecycle#cli-change-task-list-is-optional] [req:cli-change-lifecycle#cli-verify-reads-active-change-artifacts] [req:cli-change-lifecycle#cli-checks-proposal-readiness] verify and ready accept a change that has no tasks.yaml",
         JSON.stringify(payload),
       );
 
@@ -68,7 +68,7 @@ export async function runOptionalTaskListSuite(context: TestContext): Promise<vo
           && apply.stderr.includes("has no task list")
           && apply.stderr.includes(`strict-spec-cli generate ${change} tasks`)
           && !existsSync(tasksPath),
-        "[req:cli-foundation#cli-apply-reads-tasks-yaml] apply on a change without a task list says so, names generate tasks, and writes nothing",
+        "[req:cli-change-lifecycle#cli-apply-reads-tasks-yaml] apply on a change without a task list says so, names generate tasks, and writes nothing",
         apply.stderr,
       );
       const missingChange = cli(["apply", "absent-change"], { cwd: root });
@@ -98,7 +98,7 @@ export async function runOptionalTaskListSuite(context: TestContext): Promise<vo
       const archive = cli(["archive", change], { cwd: root });
       context.assert(
         archive.status === 0,
-        "[req:cli-foundation#cli-change-task-list-is-optional] archive accepts an otherwise valid change that has no tasks.yaml",
+        "[req:cli-change-lifecycle#cli-change-task-list-is-optional] archive accepts an otherwise valid change that has no tasks.yaml",
         archive.stderr,
       );
     } finally {
@@ -118,7 +118,7 @@ export async function runOptionalTaskListSuite(context: TestContext): Promise<vo
           && pending.totalTasks === 1
           && pending.diagnostics.some((diagnostic) => diagnostic.source === "task_completion")
           && archive.status !== 0,
-        "[req:cli-foundation#cli-change-task-list-is-optional] a present task list is still checked, so its pending task blocks verify and archive",
+        "[req:cli-change-lifecycle#cli-change-task-list-is-optional] a present task list is still checked, so its pending task blocks verify and archive",
         JSON.stringify(pending.diagnostics),
       );
     } finally {
@@ -149,7 +149,7 @@ export async function runOptionalTaskListSuite(context: TestContext): Promise<vo
           && !emptyGates.diagnostics.some((diagnostic) => diagnostic.source === "testing_gates")
           && dangling.diagnostics.some((diagnostic) => diagnostic.source === "testing_gates"
             && diagnostic.fieldPath === "$.testing_gates.validation_task"),
-        "[req:cli-foundation#cli-verify-validates-testing-gates] unset or empty testing gates are accepted while a set gate naming a missing Testing task is reported",
+        "[req:cli-change-lifecycle#cli-verify-validates-testing-gates] unset or empty testing gates are accepted while a set gate naming a missing Testing task is reported",
         JSON.stringify({ ungated: ungated.diagnostics, emptyGates: emptyGates.diagnostics, dangling: dangling.diagnostics }),
       );
 

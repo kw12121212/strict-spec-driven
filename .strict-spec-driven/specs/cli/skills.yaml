@@ -1,0 +1,601 @@
+schema: strict-spec-driven/main-spec/v1
+schema_version: 1
+artifact_type: main_spec
+schema_file: templates/strict-spec-driven/schemas/main-spec.yaml
+spec:
+  id: cli-skills
+  title: CLI Skill Packaging and Guidance
+requirements:
+  cli-skill-packaging-validation-smoke-coverage:
+    strength: MUST
+    statement: The system MUST include automated checks that exercise strict skill packaging validation behavior for both passing and failing package states, with validation logic sourced from focused modules under `src/skills/` rather than a single monolithic file.
+    scenarios:
+      packaging-checks-confirm-valid-strict-package-state:
+        - GIVEN: strict skill packages satisfy metadata, command reference, and symlink assumptions
+        - WHEN: repository automated checks are executed
+        - THEN: strict skill packaging checks pass
+      packaging-checks-report-deterministic-diagnostics-for-invalid-state:
+        - GIVEN: a strict skill package has stale naming, missing required metadata, or broken symlink assumptions
+        - WHEN: repository automated checks are executed
+        - THEN: strict skill packaging checks fail
+        - AND: diagnostics remain machine-readable and path-specific
+      validate-skills-command-emits-machine-readable-results:
+        - GIVEN: strict skill packaging validation is executed through CLI
+        - WHEN: '`strict-spec-driven validate-skills` runs'
+        - THEN: command output is parseable JSON
+        - AND: output includes validity, deterministic diagnostics, and summary counts
+  cli-core-skill-content-validation-smoke-coverage:
+    strength: MUST
+    statement: The system MUST include automated checks that exercise strict core lifecycle skill content for both passing and failing states, not only package-shape validation, where failing states are a generic placeholder command block, a missing required command mapping, or a missing required section heading.
+    scenarios:
+      automated-checks-accept-aligned-core-skill-content:
+        - GIVEN: the strict core lifecycle skills carry their required command mappings and section headings
+        - WHEN: repository automated checks are executed
+        - THEN: the core skill content checks pass
+      automated-checks-reject-placeholder-core-skill-content:
+        - GIVEN: a strict core lifecycle skill keeps a generic placeholder command block, omits a required command mapping, or omits a required section heading
+        - WHEN: repository automated checks are executed
+        - THEN: the core skill content checks fail and diagnostics identify the failing skill package deterministically
+  cli-planning-skill-content-validation-smoke-coverage:
+    strength: MUST
+    statement: The system MUST include automated checks that exercise strict planning and documentation skill content for both passing and failing states, not only package-shape validation, where failing states are a generic placeholder command block, a missing required command mapping, or a missing required section heading.
+    scenarios:
+      automated-checks-accept-aligned-planning-skill-content:
+        - GIVEN: the strict planning and documentation skills carry their required command mappings and section headings
+        - WHEN: repository automated checks are executed
+        - THEN: the planning skill content checks pass
+      automated-checks-reject-placeholder-planning-skill-content:
+        - GIVEN: a strict planning or documentation skill keeps a generic placeholder command block, omits a required command mapping, or omits a required section heading
+        - WHEN: repository automated checks are executed
+        - THEN: the planning skill content checks fail and diagnostics identify the failing skill package deterministically
+  cli-migration-skill-content-validation-smoke-coverage:
+    strength: MUST
+    statement: The system MUST include automated checks that exercise strict migration skill content for both passing and failing states, not only generic package-shape validation.
+    scenarios:
+      automated-checks-accept-aligned-migration-skill-content:
+        - GIVEN: the strict migration skill contains explicit strict command mappings and `.strict-spec-driven/` migration guidance
+        - WHEN: repository automated checks are executed
+        - THEN: the migration skill content checks pass
+      automated-checks-reject-placeholder-migration-skill-content:
+        - GIVEN: the strict migration skill keeps a generic placeholder command block or omits required migration guidance
+        - WHEN: repository automated checks are executed
+        - THEN: the migration skill content checks fail
+        - AND: diagnostics identify the failing skill package deterministically
+  cli-ship-skill-content-validation-smoke-coverage:
+    strength: MUST
+    statement: The system MUST include automated checks that exercise the strict-spec-archive skill's ship command mapping for both passing and failing states, not only package-shape validation, where failing states are a generic placeholder command block or a missing ship command mapping.
+    scenarios:
+      automated-checks-accept-aligned-ship-skill-content:
+        - GIVEN: strict-spec-archive/SKILL.md maps the ship command
+        - WHEN: repository automated checks are executed
+        - THEN: the archive skill content checks pass
+      automated-checks-reject-placeholder-ship-skill-content:
+        - GIVEN: strict-spec-archive/SKILL.md retains a generic placeholder command block or omits the ship command mapping
+        - WHEN: repository automated checks are executed
+        - THEN: the archive skill content checks fail and diagnostics identify the failing skill package deterministically
+  cli-skills-templates-symlink-optional:
+    strength: MUST
+    statement: The system MUST validate strict skill packaging without requiring every skill directory to include a templates symlink, while continuing to require executable script access for documented skill commands.
+    scenarios:
+      skills-without-template-symlink-validate:
+        - GIVEN: a strict skill package includes valid skill metadata, SKILL.md content, and the required scripts symlink
+        - WHEN: skill packaging validation runs
+        - THEN: the package is not rejected solely because a templates symlink is absent
+      script-symlink-remains-required:
+        - GIVEN: a strict skill package is missing the scripts symlink required by documented commands
+        - WHEN: skill packaging validation runs
+        - THEN: the missing scripts symlink remains a validation failure
+  cli-skill-yaml-rules-schema-lookup-reminder:
+    strength: SHOULD
+    statement: Core strict skills that supply semantic intent for strict YAML mutations SHOULD direct agents to the applicable command's machine-readable help, schema-show, and sample-show when inputs or artifact fields are unclear, while requiring the mutation itself to remain CLI-owned.
+    scenarios:
+      yaml-rules-route-lookup-and-mutation-safely:
+        - GIVEN: A core strict skill needs to explain or perform a strict YAML mutation
+        - WHEN: An agent reads the skill's YAML authoring rules
+        - THEN: The rules identify CLI help, schema-show, and sample-show as supported contract lookup surfaces
+        - AND: The rules require named semantic mutation commands and do not instruct direct YAML editing
+  cli-review-command-is-removed:
+    strength: MUST
+    statement: The system MUST remove the deterministic review subcommand from the strict CLI lifecycle so review is not represented as a script-completed code audit.
+    scenarios:
+      review-command-is-not-registered:
+        - GIVEN: the strict CLI command registry is inspected
+        - WHEN: available lifecycle commands are enumerated
+        - THEN: review is not registered as a CLI subcommand
+      review-command-is-not-suggested-after-verify:
+        - GIVEN: a strict change verifies without diagnostics
+        - WHEN: workflow-state next-step suggestions are produced
+        - THEN: the suggestions do not include strict-spec-driven review
+        - AND: any review handoff is represented as skill guidance rather than a CLI command
+  cli-review-auto-fixes-and-retests:
+    strength: MUST
+    statement: The system MUST require strict review workflow guidance to automatically fix safe in-scope review findings, rerun strict verification and the configured complete project regression after review-time code changes, and block archive recommendation or execution unless that regression evidence passes.
+    scenarios:
+      review-findings-are-fixed-and-retested:
+        - GIVEN: a completed strict change has passed strict verification and enters review
+        - WHEN: the AI review finds issues that are safe to fix within the current change scope
+        - THEN: the review workflow guidance requires the AI to apply those fixes automatically
+        - AND: the workflow requires strict verification and the configured complete project regression command to be rerun after the review-time code changes
+        - AND: archive recommendation or execution remains blocked unless the rerun regression evidence passes
+  cli-auto-skill-efficient-resume-guidance:
+    strength: MUST
+    statement: The system MUST require strict-spec-auto guidance to resume existing populated strict change scaffolds without regenerating planning artifacts, narrow context reset to current change artifacts and mapped files, and avoid rerunning an identical complete project regression command when unchanged passing evidence already satisfies the configured archive gate.
+    scenarios:
+      auto-resumes-populated-scaffold:
+        - GIVEN: a strict change directory already contains populated proposal, design, tasks, questions, and delta spec artifacts
+        - WHEN: strict-spec-auto guidance is used for that change
+        - THEN: the guidance instructs the agent to resume the existing artifacts instead of running propose or generate again
+        - AND: ready or next remains available to surface blockers before implementation
+      auto-uses-targeted-context-reset:
+        - GIVEN: strict-spec-auto resumes or proposes a strict change
+        - WHEN: the context reset step is followed
+        - THEN: the guidance limits required rereads to current change artifacts, relevant main specs, mapped implementation and test files, repository status, and regression configuration when needed
+      auto-reuses-unchanged-regression-evidence:
+        - GIVEN: a Testing task command has passed and exactly matches the configured complete project regression command, and no implementation, test, strict artifact, or configuration files relevant to the change have changed since that command passed
+        - WHEN: strict-spec-auto evaluates archive readiness
+        - THEN: the guidance allows that passing command result to satisfy the complete project regression evidence requirement without rerunning the identical command
+        - AND: review-time changes still require strict verification and complete project regression evidence to be refreshed
+  init-skill-generates-agents-md-when-missing:
+    strength: MUST
+    statement: The strict-spec-init skill prompt MUST instruct the agent to generate an AGENTS.md describing the project when the target project has none, and MUST instruct it not to overwrite an existing AGENTS.md; strict skill packaging validation MUST require the init skill's init command mapping.
+    scenarios:
+      init-skill-prompt-carries-agents-md-guidance:
+        - GIVEN: the packaged strict-spec-init skill prompt is reviewed
+        - WHEN: its steps are read
+        - THEN: the prompt contains the AGENTS.md generation and non-overwrite guidance, and validate-skills passes with the init command mapping present
+  cli-review-surfaces-uncaptured-tech-conventions:
+    strength: MUST
+    statement: The system MUST require strict review workflow guidance in both strict-spec-review and strict-spec-auto to perform an early non-blocking reflection on whether the reviewed change established a reusable engineering convention absent from .strict-spec-driven/tech/, to report each finding together with the recommendation the reviewer derived rather than offering the operator a choice between capturing it immediately and deferring it, and to state that an uncaptured finding is carried to the mandatory final current-change tech sync before archive, which applies that recommendation without operator confirmation; a convention confirmed as reusable MUST NOT be deferred until after the change is archived.
+    scenarios:
+      review-prompts-early-tech-convention-reflection:
+        - GIVEN: a completed strict change has passed strict verification and enters standalone or automatic review guidance
+        - WHEN: the AI reviews the changed implementation, tests, strict artifacts, and applicable technical standards
+        - THEN: the guidance requires an early reflection on uncaptured reusable engineering conventions and reports each finding with the recommendation the reviewer derived for it
+      review-reflection-offers-no-operator-choice:
+        - GIVEN: the review reflection surfaces a possible reusable engineering convention absent from the applicable standards
+        - WHEN: the reviewer reports it
+        - THEN: the operator is not asked to choose between immediate delta-tech capture and deferral, and the stated recommendation is what the final pre-archive tech sync applies
+      review-deferral-reaches-final-archive-gate:
+        - GIVEN: the review reflection surfaces a possible reusable convention that is not captured during review
+        - WHEN: review otherwise completes successfully
+        - THEN: review may continue without treating the reflection itself as a correctness blocker, and the finding and its recommendation are carried only to the mandatory final current-change tech sync before archive rather than to a post-archive standalone sync
+      review-no-finding-remains-non-blocking:
+        - GIVEN: the early review reflection finds no uncaptured reusable convention
+        - WHEN: review concludes
+        - THEN: the reflection adds no review blocker and the final archive workflow still performs its bounded current-change sync checkpoint
+  cli-roadmap-review-skill-packaging-validation:
+    strength: MUST
+    statement: The system MUST validate the strict-roadmap-review skill package through validate-skills by requiring its roadmap-generate, roadmap-status, and roadmap-sync command mappings, and its guidance MUST review every roadmap milestone whose status is not complete, apply direct definition fixes through the CLI, elaborate planned-change detail, check milestone intake_questions for answer evidence in milestone fields and owned planned-change details, and keep completed milestones out of scope as historical record.
+    scenarios:
+      validate-skills-requires-roadmap-review-command-mappings:
+        - GIVEN: the strict-roadmap-review package is inspected by validate-skills
+        - WHEN: the package omits its roadmap-generate, roadmap-status, or roadmap-sync command mapping
+        - THEN: validation rejects the package with a deterministic diagnostic naming the missing command mapping
+      roadmap-review-skill-documents-intake-answer-review:
+        - GIVEN: an operator invokes strict-roadmap-review and at least one milestone is incomplete
+        - WHEN: the skill prompt is followed
+        - THEN: the agent inspects intake questions, uses milestone planning fields and owned planned-change details as evidence, applies safe fixes, and surfaces unresolved human decisions
+  all-skills-preferred-human-language-guidance:
+    strength: MUST
+    statement: Every bundled strict skill MUST carry exactly one Shared Guidance section, stated as a single sentence, that names strict-spec-cli check-workflow-state as the command reporting the human language recorded by the preferred_human_language field of .strict-spec-driven/config.yaml, and MUST NOT carry a separate Preferred Human Language or CLI-Only YAML Authoring Protocol section. Skill packaging validation MUST report a diagnostic naming the offending skill when the Shared Guidance section is absent or repeated, when it does not name check-workflow-state, when it holds more than one sentence, or when the skill still carries a retired section heading, and the single-sentence check MUST NOT count an ordinary prose abbreviation as a sentence end.
+    scenarios:
+      every-skill-states-the-guidance-in-one-sentence:
+        - GIVEN: the bundled strict skill directory
+        - WHEN: skill packaging validation inspects each SKILL.md
+        - THEN: every skill carries one Shared Guidance section that names check-workflow-state in a single sentence and no Preferred Human Language section
+      validation-reports-a-skill-missing-an-identifier:
+        - GIVEN: a bundled strict skill whose Shared Guidance section does not name check-workflow-state
+        - WHEN: the strict skill validation command runs
+        - THEN: the command exits non-zero and reports a diagnostic naming the offending skill path and the missing check-workflow-state identifier
+      an-abbreviation-does-not-end-a-sentence:
+        - GIVEN: a bundled strict skill whose Shared Guidance sentence contains an ordinary prose abbreviation such as e.g. or i.e.
+        - WHEN: the strict skill validation command runs
+        - THEN: the command reports no single-sentence diagnostic for that skill
+      a-second-sentence-is-still-reported:
+        - GIVEN: a bundled strict skill whose Shared Guidance section states the guidance and then adds a second sentence
+        - WHEN: the strict skill validation command runs
+        - THEN: the command exits non-zero and reports the single-sentence diagnostic naming that skill path
+      a-restored-language-section-is-reported:
+        - GIVEN: a bundled strict skill that carries a Preferred Human Language or CLI-Only YAML Authoring Protocol section alongside its Shared Guidance section
+        - WHEN: the strict skill validation command runs
+        - THEN: the command exits non-zero and reports a diagnostic naming that skill path and the retired section
+  cli-roadmap-archive-command-and-skill:
+    strength: MUST
+    statement: The system MUST expose roadmap-archive as a canonical strict CLI subcommand with help and usage handling, and MUST package the roadmap state-transition skill's archive operation with a command mapping that matches the bundled CLI command.
+    scenarios:
+      cli-lists-roadmap-archive:
+        - GIVEN: the strict CLI command table is inspected or root help is rendered
+        - WHEN: available commands are listed
+        - THEN: roadmap-archive is included as a canonical command
+      roadmap-archive-help-and-usage:
+        - GIVEN: the roadmap-archive command is invoked with --help or invalid extra arguments
+        - WHEN: the command router handles the invocation
+        - THEN: help exits zero with command usage and invalid arguments exit non-zero with usage
+      transition-skill-maps-roadmap-archive:
+        - GIVEN: skill packaging validation reads bundled strict skills
+        - WHEN: validate-skills runs
+        - THEN: the bundled roadmap state-transition skill is validated with a roadmap-archive command mapping
+      no-standalone-archive-skill-is-required:
+        - GIVEN: the bundled skill set contains no skill package named strict-roadmap-archive
+        - WHEN: validate-skills runs
+        - THEN: validation reports no diagnostic about a missing strict-roadmap-archive package
+  cli-roadmap-skills-use-milestone-authoring-command:
+    strength: MUST
+    statement: The system MUST require strict roadmap planning and review skill guidance to route milestone and standalone planned-change creation and field-level modification through roadmap-generate with named semantic arguments, preserving roadmap artifacts as canonical planning state without a direct YAML editing path.
+    scenarios:
+      roadmap-skills-route-all-roadmap-shape-through-cli:
+        - GIVEN: Strict roadmap planning or review guidance needs to create or modify a milestone or standalone planned change
+        - WHEN: The bundled skill guidance is inspected
+        - THEN: The guidance invokes roadmap-generate for the matching artifact kind and names only semantic fields
+        - AND: The guidance does not instruct the agent to write roadmap YAML directly
+  cli-bugfix-skill-packaging-validation:
+    strength: MUST
+    statement: The system MUST package a strict-spec-bugfix skill whose guidance is limited to known bugs with reproduction evidence, regression coverage, minimal fixes, strict verification, direct review, and handoff to strict-spec-brainstorm when an issue is unclear or unreproduced, and validate-skills MUST confirm that its command mappings are present and that every skill it names as a handoff target is packaged.
+    scenarios:
+      bugfix-skill-documents-narrow-fix-workflow:
+        - GIVEN: an agent follows the strict-spec-bugfix skill for a known defect
+        - WHEN: the workflow creates or resumes a strict change
+        - THEN: the skill requires narrow strict artifacts, a regression-oriented task flow, strict verification, direct review, and complete regression evidence before archive
+      handoff-target-is-a-packaged-skill:
+        - GIVEN: the strict-spec-bugfix skill names the skill it hands an unclear or unreproduced issue to
+        - WHEN: validate-skills inspects the bundled skill set
+        - THEN: the named handoff target is a skill package that exists under skills/
+  cli-skills-use-bare-command:
+    strength: MUST
+    statement: Bundled strict skill prompts MUST document strict CLI invocations with the bare strict-spec-driven command instead of {{SKILL_DIR}}-relative Node script paths or hard-coded user bin paths.
+    scenarios:
+      skill-command-snippets-are-path-independent:
+        - GIVEN: bundled strict skill SKILL.md files are validated
+        - WHEN: their command snippets and workflow prerequisite snippets are inspected
+        - THEN: strict CLI subcommands are expressed as strict-spec-driven <subcommand>
+        - AND: the snippets do not contain node {{SKILL_DIR}}/scripts/strict-spec-driven.js or ~/.local/bin/strict-spec-driven
+  cli-skills-remind-sample-lookup:
+    strength: SHOULD
+    statement: Core strict skills that supply semantic inputs for strict YAML operations SHOULD mention sample-show and shared cached samples as read-only examples, and MUST NOT use sample access as a reason to copy, hand-author, or directly edit repository-owned YAML.
+    scenarios:
+      yaml-rules-use-samples-without-owning-shape:
+        - GIVEN: A core strict skill includes YAML authoring guidance
+        - WHEN: An agent reads the rules before supplying mutation intent
+        - THEN: The rules identify sample-show as the supported example lookup
+        - AND: The rules require the applicable CLI operation to own the resulting artifact shape and write
+  cli-skills-route-repository-yaml-mutations-through-cli:
+    strength: MUST
+    statement: The system MUST require AI-facing skills to express repository-owned YAML mutation intent through the applicable artifact-aware CLI operation whenever that family supports mutation, while retaining direct access only for inventory-classified read-only or human-only exceptions.
+    scenarios:
+      skills-never-hand-author-cli-owned-yaml:
+        - GIVEN: A skill needs to create, modify, remove an entry from, or delete a repository-owned YAML artifact
+        - WHEN: Its workflow guidance is followed
+        - THEN: The agent invokes the applicable CLI operation with named semantic arguments instead of editing YAML text or constructing a payload file
+        - AND: Any direct-access exception is explicitly classified as read-only or human-only in the mutation inventory
+  cli-mutation-capable-skills-carry-authoring-protocol:
+    strength: MUST
+    statement: Every bundled skill that directs a CLI-owned create, update, named removal, or deletion of a repository-owned YAML artifact MUST name, in its one Shared Guidance sentence, the artifact kinds the skill writes and the strict-spec-cli yaml-authoring-protocol <artifact-kind> command that renders the live artifact-bound protocol, and MUST direct running that command before the first write of each kind; the skill MUST NOT carry a separate CLI-only YAML authoring section. The skill MUST NOT be required to restate the ordered authoring steps, the validation command, the schema and example lookups, or the no-fallback boundary, because the named command reports all of them bound to the artifact kind, and validation MUST report a mutation-capable skill whose Shared Guidance omits the pointer command or every inventoried artifact kind, or that restates an ordered protocol step.
+    scenarios:
+      mutation-skill-presents-protocol-pointer:
+        - GIVEN: a bundled skill that directs a CLI-owned mutation for an inventoried YAML artifact family
+        - WHEN: the skill package is validated
+        - THEN: the skill's Shared Guidance names its artifact kinds and strict-spec-cli yaml-authoring-protocol <artifact-kind>, and a skill whose section omits the pointer command or names no inventoried artifact kind is reported
+      pointer-reaches-the-no-fallback-boundary:
+        - GIVEN: a bundled mutation-capable skill and an authoring step that cannot be completed because a required command, schema, or example is unavailable
+        - WHEN: the agent follows the skill's direction to run the authoring-protocol command before the first write
+        - THEN: the command output states the boundary that directs the agent to stop and report the missing capability rather than write the YAML artifact by any other means
+      restated-protocol-steps-are-reported:
+        - GIVEN: a bundled mutation-capable skill that restates an ordered protocol step title
+        - WHEN: the skill package is validated
+        - THEN: validation reports a diagnostic naming the restated step
+      read-only-skill-exempt:
+        - GIVEN: a bundled skill whose CLI usage is limited to inspection and validation commands
+        - WHEN: the skill package is validated
+        - THEN: the skill is not required to name the pointer command or artifact kinds in its Shared Guidance section
+      no-direct-write-instruction-remains:
+        - GIVEN: a bundled mutation-capable skill
+        - WHEN: its instructions for mutating a repository-owned YAML path are read
+        - THEN: no instruction directs writing that path through direct text editing, shell redirection, a heredoc, a constructed payload file, or an ad hoc writer script
+      a-restored-protocol-section-is-reported:
+        - GIVEN: a bundled skill that carries a CLI-Only YAML Authoring Protocol section
+        - WHEN: the skill package is validated
+        - THEN: validation reports a diagnostic naming that skill path and the retired section
+  cli-validate-skills-rejects-direct-yaml-mutation-guidance:
+    strength: MUST
+    statement: The system MUST make validate-skills report deterministic path-specific diagnostics for a mutation-capable bundled skill package whose guidance directs direct YAML mutation, covering direct file editing or apply_patch of a repository-owned YAML artifact, shell or heredoc YAML construction, a raw YAML payload file supplied to a command, and fallback-to-hand-edit guidance for an unavailable command, while reporting no diagnostic for read-only YAML inspection guidance or illustrative CLI command examples.
+    scenarios:
+      validate-skills-flags-direct-edit-guidance:
+        - GIVEN: a mutation-capable bundled skill package instructs the agent to edit a repository-owned YAML artifact directly
+        - WHEN: validate-skills runs
+        - THEN: the command reports a deterministic diagnostic naming the skill path and the CLI command that must be used instead
+      validate-skills-flags-heredoc-payload-guidance:
+        - GIVEN: a mutation-capable bundled skill package instructs the agent to build YAML through a heredoc or a raw payload file passed to a command
+        - WHEN: validate-skills runs
+        - THEN: the command reports a deterministic path-specific diagnostic for the payload-construction guidance
+      validate-skills-flags-hand-edit-fallback:
+        - GIVEN: a mutation-capable bundled skill package tells the agent to edit the artifact by hand when a required command is unavailable
+        - WHEN: validate-skills runs
+        - THEN: the command reports a deterministic path-specific diagnostic for the fallback guidance
+      validate-skills-allows-read-only-inspection:
+        - GIVEN: a bundled skill package documents read-only YAML inspection and illustrative CLI command examples only
+        - WHEN: validate-skills runs
+        - THEN: the command reports no direct-YAML-mutation diagnostic for that package
+  cli-validate-skills-requires-mutation-command-mappings:
+    strength: MUST
+    statement: The system MUST make validate-skills report a deterministic path-specific diagnostic when a bundled skill package describes a repository-owned YAML mutation without declaring the owning CLI command in its commands block, or names a mutation flag in prose that the command metadata registry does not declare, and MUST determine which packages are mutation-capable from the mutation surface inventory and the command metadata registry rather than from the guidance text under inspection.
+    scenarios:
+      validate-skills-flags-missing-command-mapping:
+        - GIVEN: a bundled skill package describes a repository-owned YAML mutation but its commands block declares no owning CLI command for it
+        - WHEN: validate-skills runs
+        - THEN: the command reports a deterministic diagnostic naming the skill path and the missing command mapping
+      validate-skills-flags-undeclared-mutation-flag:
+        - GIVEN: a bundled skill package names a mutation flag that the owning command's metadata does not declare
+        - WHEN: validate-skills runs
+        - THEN: the command reports a deterministic diagnostic naming the skill path, the command, and the undeclared flag
+      validate-skills-scope-survives-guidance-deletion:
+        - GIVEN: a mutation-capable bundled skill package has its CLI-only authoring guidance removed entirely
+        - WHEN: validate-skills runs
+        - THEN: the package is still classified as mutation-capable and the command reports diagnostics for the missing guidance rather than treating the package as exempt
+  cli-skills-document-task-order-adjustment:
+    strength: MUST
+    statement: Every bundled skill that directs an agent to author or extend a change task list MUST state how to adjust task order, namely that a task which must run before existing pending work is placed with a positional anchor rather than appended, or MUST declare a delegation of task-list-authoring to the skill that owns it; the apply skill MUST additionally state that work finished out of list order is recorded by addressing the task by id rather than by repeating the positional apply command. The set of governed skills MUST be discovered by scanning bundled skill content for task-list authoring usage rather than from an enumerated list, and validate-skills MUST fail, naming the offending skill file, when a governed skill that declares no task-list-authoring delegation does not map the generate command, or when its delegation names an owner lacking the task-list-authoring anchor.
+    scenarios:
+      task-authoring-skills-state-how-to-place-a-task:
+        - GIVEN: a bundled skill directs an agent to populate or extend a change task list and declares no delegation for it
+        - WHEN: an agent reads that skill before writing tasks
+        - THEN: the skill states that a task which must run before existing pending work is placed with a positional anchor rather than appended, and names the arguments that express it
+      apply-skill-states-how-to-record-out-of-order-work:
+        - GIVEN: an agent implementing a change finishes work in a different order than the task list records
+        - WHEN: the agent reads the apply skill for how to record that completion
+        - THEN: the skill states that the completed task is addressed by id rather than by repeating the positional apply command
+      governed-skill-set-is-discovered-by-scanning:
+        - GIVEN: a bundled skill that directs task-list authoring is added without being listed anywhere in the validation code
+        - WHEN: the skill-validation command runs against it while it maps no generate command and declares no delegation
+        - THEN: the scan discovers the skill as governed and the check fails for it
+      delegating-skill-reaches-task-order-guidance-through-its-owner:
+        - GIVEN: a governed skill declares that task-list authoring is owned by a skill carrying the task-list-authoring anchor
+        - WHEN: the skill-validation command runs
+        - THEN: the delegation is accepted and no task-order diagnostic is reported for the delegating skill
+  cli-mutation-capable-skill-classification-regression:
+    strength: MUST
+    statement: The regression suite MUST assert the exact set of bundled skills classified as mutation-capable, so a change to bundled skill guidance that reclassifies a skill fails the suite rather than passing because the classification was checked only by inspection, and MUST prove the classifier still distinguishes the two cases rather than trusting a pinned list that a broken classifier would also satisfy.
+    scenarios:
+      classification-set-is-pinned-by-a-test:
+        - GIVEN: the bundled skill packages and the mutation inventory
+        - WHEN: the regression suite runs
+        - THEN: the suite asserts the named set of mutation-capable skills and the named read-only skills, and asserts that the two named sets together account for every skill package on disk
+      classifier-distinguishes-both-cases:
+        - GIVEN: guidance naming an inventory-registered mutation command and guidance naming only inspection commands
+        - WHEN: the regression suite runs
+        - THEN: the first is classified mutation-capable and the second is not, so a classifier that answered the same way for every input would fail the suite
+  cli-roadmap-transition-skill-covers-every-transition-operation:
+    strength: MUST
+    statement: The system MUST provide a bundled roadmap state-transition skill that selects its transition from an explicit operation naming exactly one of pause, resume, defer, refine, move, reopen, archive, and sync, and MUST make strict skill content validation require that skill's owning CLI command mapping for every one of those eight operations; the skill's guidance MUST describe each operation. The reorder operation MUST NOT be one of them, because it is owned by its own bundled skill package.
+    scenarios:
+      transition-skill-declares-every-operation-command:
+        - GIVEN: the bundled roadmap state-transition skill package maps one owning strict roadmap CLI command for each of its eight operations
+        - WHEN: strict skill content validation is executed
+        - THEN: the roadmap skill content checks pass
+      missing-operation-command-is-rejected:
+        - GIVEN: the bundled roadmap state-transition skill package omits the command mapping for any one of the eight operations
+        - WHEN: strict skill content validation is executed
+        - THEN: the roadmap skill content checks fail and the diagnostics identify the failing skill package deterministically
+      unnamed-operation-stops-for-a-human-answer:
+        - GIVEN: a roadmap state-transition request that names none of the eight operations
+        - WHEN: the bundled roadmap state-transition skill's instructions are read
+        - THEN: they direct the agent to stop and ask which operation is intended rather than infer one from the request
+      reorder-is-not-a-transition-operation:
+        - GIVEN: the bundled roadmap state-transition skill package is inspected for the reorder operation
+        - WHEN: strict skill content validation is executed
+        - THEN: the skill declares no roadmap-reorder command mapping, so exactly one bundled package owns the operation
+  cli-validate-skills-rejects-guidance-naming-an-absent-skill:
+    strength: MUST
+    statement: Skill packaging validation MUST report a diagnostic when a bundled skill's guidance names a strict skill package that does not exist under skills/, and the diagnostic MUST name the offending SKILL.md path, the line the reference appears on, and the missing skill name; the validation command MUST exit non-zero when any such reference is present, so a project that runs only the shipped command observes the failure without depending on this repository's regression suite.
+    scenarios:
+      validation-rejects-a-reference-to-an-absent-skill:
+        - GIVEN: a bundled strict skill whose guidance names a strict skill package that has no directory under skills/
+        - WHEN: the strict skill validation command runs
+        - THEN: the command exits non-zero and reports a diagnostic naming the offending SKILL.md path, the line of the reference, and the missing skill name
+      validation-accepts-a-reference-to-a-packaged-skill:
+        - GIVEN: a bundled strict skill whose guidance names only strict skill packages that exist under skills/, plus the non-skill strict identifiers that share the prefix
+        - WHEN: the strict skill validation command runs
+        - THEN: the command reports no absent-skill diagnostic for that skill
+      scope-comes-from-the-packaged-skill-directories:
+        - GIVEN: the set of skill packages discovered by scanning skills/
+        - WHEN: skill packaging validation checks a skill's references against that set
+        - THEN: the set of valid names is derived from the discovered directories rather than from a list written inside the guidance being checked, so deleting a skill package makes every reference to it fail
+  cli-roadmap-reorder-skill-is-standalone:
+    strength: MUST
+    statement: The system MUST package a standalone bundled roadmap reorder skill that owns the reorder operation alone and MUST make strict skill content validation require its roadmap-reorder and roadmap-renumber command mappings. Its guidance MUST state that milestone order comes from the optional integer order field rather than an id prefix, that placement is expressed with --before, --after, or --order, that roadmap-renumber is run only when no integer gap remains between the requested neighbours or the user asks for it, and that a reorder contradicting a declared dependency stops for an explicit human answer.
+    scenarios:
+      reorder-skill-is-packaged-and-validated:
+        - GIVEN: the bundled skill set and marketplace metadata are inspected
+        - WHEN: validate-skills runs
+        - THEN: a strict-roadmap-reorder skill package and its marketplace entry both exist, and its roadmap-reorder and roadmap-renumber command mappings are validated against the registered CLI commands
+      missing-reorder-command-is-rejected:
+        - GIVEN: the bundled roadmap reorder skill omits its roadmap-reorder or roadmap-renumber command mapping
+        - WHEN: strict skill content validation is executed
+        - THEN: validation fails and the diagnostics name the strict-roadmap-reorder package deterministically
+      reorder-has-exactly-one-owning-skill:
+        - GIVEN: the bundled skill set is searched for packages declaring a roadmap-reorder command mapping
+        - WHEN: strict skill content validation is executed
+        - THEN: the standalone roadmap reorder skill is the only such package
+  cli-review-independence-skill-content-validation:
+    strength: MUST
+    statement: The strict-spec-review, strict-spec-auto, and strict-spec-bugfix skill packages MUST each either carry a Review Independence section or declare a delegation of review-independence to a skill that carries one, and validate-skills MUST reject a package that does neither, or whose delegation names an owner lacking that section, with a deterministic path-specific diagnostic. The section MUST convey, for review of the skill text rather than literal matching, that the requirement is reconstructed from the planning artifacts and delta specs before any implementation file, diff, or test file is read, that the reconstruction writes down numbered acceptance items, that the requirement is never derived from the implementation, that the reviewer takes an outside-reviewer stance, that each item receives one of the verdicts satisfied, not satisfied, or unprovable from evidence with an implementation reference and a test reference, that a blanket claim of matching the proposal does not replace per-item verdicts, that an unprovable verdict on a MUST-strength requirement is a MUST FIX finding blocking the archive recommendation, and that handing the review to a sub-agent started with a fresh context is recommended when the running harness provides one, is not a requirement, and such a reviewer edits no file.
+    scenarios:
+      review-guidance-delegation-is-accepted-when-the-owner-carries-it:
+        - GIVEN: the auto or bugfix skill package declares that review-independence is owned by the review skill and that skill carries the Review Independence section
+        - WHEN: validate-skills runs
+        - THEN: the package is accepted without carrying the section inline
+      review-guidance-delegation-is-rejected-when-the-owner-lacks-it:
+        - GIVEN: a skill package declares that review-independence is owned by a skill that carries no Review Independence section
+        - WHEN: validate-skills runs
+        - THEN: the command rejects the package and names the delegating skill, the owning skill, and the missing anchor
+      review-skill-missing-section-is-rejected:
+        - GIVEN: a governed review-capable strict skill package whose guidance omits the Review Independence section and declares no delegation for it
+        - WHEN: strict skill packaging validation runs
+        - THEN: the command exits non-zero and a diagnostic names that skill package path and reports the missing review-independence section
+      aligned-review-skills-pass:
+        - GIVEN: every governed skill package carries the Review Independence section or a resolving delegation
+        - WHEN: strict skill packaging validation runs
+        - THEN: no review-independence diagnostic is reported
+  cli-validate-skills-resolves-declared-delegations:
+    strength: MUST
+    statement: The validate-skills command MUST resolve every delegation a bundled skill declares. Each delegable obligation MUST declare one anchor, and resolution MUST confirm that the named owning skill exists under the bundled skill set and carries that anchor either as a level-two section heading or as a bold numbered-step label. A delegation naming an unknown obligation, an absent skill, or a skill lacking the anchor MUST exit non-zero with a deterministic diagnostic naming the delegating skill, the obligation, the named owning skill, and the missing anchor, and a delegating skill that carries the anchor as its own level-two heading MUST be reported as restating the delegated procedure. The check MUST derive the set of delegations it resolves from the skills themselves rather than from a hand-maintained list.
+    scenarios:
+      absent-delegation-target-fails:
+        - GIVEN: a bundled skill declares a delegation naming a skill that is not present under the bundled skill set
+        - WHEN: validate-skills runs
+        - THEN: the command exits non-zero with a diagnostic naming the delegating skill and the missing owning skill
+      owner-without-anchor-fails:
+        - GIVEN: a bundled skill declares a delegation naming an existing skill that carries neither a heading nor a step label matching the obligation's anchor
+        - WHEN: validate-skills runs
+        - THEN: the command exits non-zero with a diagnostic naming the delegating skill, the owning skill, and the missing anchor
+      step-label-anchor-is-accepted:
+        - GIVEN: a delegation whose owning skill states the procedure as a numbered step whose bold label equals the obligation's anchor
+        - WHEN: validate-skills resolves the delegation
+        - THEN: the delegation is accepted
+      delegation-scope-is-derived-not-enumerated:
+        - GIVEN: a new bundled skill declares a delegation and no list of delegations is updated
+        - WHEN: validate-skills runs
+        - THEN: the new delegation is resolved and checked, because the check derives its scope from the skills themselves
+  skill-handoff-states-no-harness-mechanism:
+    strength: MUST
+    statement: Skill packaging validation MUST report a diagnostic when a bundled skill routes an agent to another skill through a named harness tool instead of stating a plain skill handoff, and the diagnostic MUST name the offending SKILL.md path, the line the phrasing appears on, and the named mechanism; the validation command MUST exit non-zero when any such phrasing is present, so a project that runs only the shipped command observes the failure without depending on this repository regression suite. Guidance that names a command-line program on a line that routes the reader to no skill MUST NOT be reported, because the rule governs how a handoff is worded rather than every mention of a program.
+    scenarios:
+      named-harness-mechanism-fails-validation:
+        - GIVEN: a bundled skill whose guidance tells the agent to reach another skill through a named harness tool
+        - WHEN: the shipped skill validation command runs over the skill set
+        - THEN: the command exits non-zero and reports a diagnostic naming that SKILL.md path, the line the phrasing appears on, and the named mechanism
+      plain-skill-handoff-passes-validation:
+        - GIVEN: the same bundled skill with the handoff stated as a plain skill handoff that leaves loading to the running harness
+        - WHEN: the shipped skill validation command runs over the skill set
+        - THEN: the command exits zero and reports no harness-mechanism diagnostic for that skill
+      naming-a-program-outside-a-handoff-is-not-reported:
+        - GIVEN: bundled skill guidance that names a command-line program on a line that routes the reader to no skill
+        - WHEN: the shipped skill validation command runs over the skill set
+        - THEN: no harness-mechanism diagnostic is reported for that line
+  skill-guidance-names-no-ai-product:
+    strength: MUST
+    statement: Skill packaging validation MUST report a diagnostic when bundled skill guidance names a specific AI product or casts a named product as the actor the guidance addresses, and the diagnostic MUST name the offending SKILL.md path, the line the text appears on, and the matched text; the validation command MUST exit non-zero when any such text is present, so a project that runs only the shipped command observes the failure without depending on this repository regression suite. The scan MUST read the whole SKILL.md including its frontmatter, because a skill description is the routing text a reader consults first and sits outside the checks that read the body.
+    scenarios:
+      product-named-in-a-skill-description-fails-validation:
+        - GIVEN: a bundled skill whose frontmatter description names a specific AI product as the actor the skill is for
+        - WHEN: the shipped skill validation command runs over the skill set
+        - THEN: the command exits non-zero and reports a diagnostic naming that SKILL.md path, the line the text appears on, and the matched text
+      agent-less-description-passes-validation:
+        - GIVEN: the same bundled skill with its description stating the same routing conditions without an agent subject
+        - WHEN: the shipped skill validation command runs over the skill set
+        - THEN: the command exits zero and reports no product-name diagnostic for that skill
+      unnamed-actor-in-a-use-when-clause-is-not-reported:
+        - GIVEN: bundled skill guidance whose use-when clause names a condition rather than a capitalised actor
+        - WHEN: the shipped skill validation command runs over the skill set
+        - THEN: no product-name diagnostic is reported for that clause
+  cli-validate-skills-enforces-scene-first-requirement-routing:
+    strength: MUST
+    statement: The system MUST validate the strict-spec-propose and strict-spec-brainstorm skill packages through validate-skills by requiring strict-spec-propose to carry the Scene-First Requirement Routing section and to map the generate-delta-scene and scene-status commands, and requiring strict-spec-brainstorm to carry that section or delegate scene-first-routing to a skill that carries it. The routing guidance MUST interrogate actors, preconditions, main flow, and exception flows and place scene authoring before delta-spec requirement authoring, and validation MUST report deterministic path-specific diagnostics when a required section, delegation, or command mapping is missing.
+    scenarios:
+      validate-skills-accepts-scene-first-proposal-guidance:
+        - GIVEN: strict-spec-propose carries the Scene-First Requirement Routing section and its scene command mappings and strict-spec-brainstorm delegates scene-first-routing to it
+        - WHEN: validate-skills runs against the strict skill packages
+        - THEN: the command reports no diagnostic for either package
+      validate-skills-reports-missing-scene-first-guidance:
+        - GIVEN: the Scene-First Requirement Routing section is removed from the strict-spec-propose package
+        - WHEN: validate-skills runs
+        - THEN: the command exits non-zero and emits a deterministic diagnostic naming the strict-spec-propose package path and the missing section
+  cli-validate-skills-enforces-scene-editing-skill-package:
+    strength: MUST
+    statement: The system MUST ship a standalone bundled scene-editing skill package and validate it through validate-skills, enforcing that it maps its scene authoring and scene status commands and carries the authoring-protocol pointer naming its artifact kind, and MUST report deterministic diagnostics when the package or one of those elements is absent.
+    scenarios:
+      validate-skills-accepts-the-scene-editing-package:
+        - GIVEN: the bundled skill set contains the standalone scene-editing package with its required commands and authoring pointer
+        - WHEN: validate-skills runs
+        - THEN: the command exits zero and reports no diagnostic for the scene-editing package
+      validate-skills-reports-a-missing-scene-command:
+        - GIVEN: the scene-editing package omits one of its required scene commands
+        - WHEN: validate-skills runs
+        - THEN: the command exits non-zero and emits a deterministic diagnostic naming the scene-editing package path and the missing command
+  cli-validate-skills-enforces-scene-aware-lifecycle-skills:
+    strength: MUST
+    statement: The system MUST validate the strict-spec-apply, strict-spec-review, strict-spec-specs, strict-spec-archive, and strict-spec-auto skill packages through validate-skills by requiring each to map the scene-status command, and their guidance MUST recognize scenes and the coverage-gap diagnostic without restating the gating rules those skills delegate; validation MUST report deterministic path-specific diagnostics when the mapping is missing.
+    scenarios:
+      validate-skills-accepts-scene-aware-lifecycle-guidance:
+        - GIVEN: the apply, review, specs, archive, and auto packages map the scene status command
+        - WHEN: validate-skills runs
+        - THEN: the command reports no scene-awareness diagnostic for any of those packages
+      validate-skills-reports-missing-scene-status-mapping:
+        - GIVEN: the scene-status command mapping is removed from the strict-spec-auto package
+        - WHEN: validate-skills runs
+        - THEN: the command exits non-zero and emits a deterministic diagnostic naming the strict-spec-auto package path and the missing command mapping
+  cli-strict-skill-family-prefixes-are-one-registry:
+    strength: MUST
+    statement: The system MUST recognize the scene-editing skill family as a strict skill name prefix in every check that decides whether a name is a strict skill name — the skill directory scan, the marketplace entry scan, the workflow-state guidance scope, and the delegated-procedure owner check — and MUST resolve all of them from one shared registry of family prefixes, so registering a family there is accepted by every check at once and no check carries its own copy of the list.
+    scenarios:
+      scene-family-skill-directory-is-accepted:
+        - GIVEN: a bundled skill package directory and marketplace entry named for the scene-editing family
+        - WHEN: strict skill package validation runs
+        - THEN: the package is validated as a strict skill and no legacy-name diagnostic is reported for its directory or its marketplace entry
+      scene-family-skill-may-own-a-delegated-procedure:
+        - GIVEN: a bundled skill declares a delegated procedure owned by a skill in the scene-editing family
+        - WHEN: strict skill package validation runs
+        - THEN: the declaration is recognized as a delegation to that owner rather than reported as an unrecognized line
+      unknown-family-prefix-is-still-rejected:
+        - GIVEN: a bundled skill package directory whose name carries none of the registered family prefixes
+        - WHEN: strict skill package validation runs
+        - THEN: the command exits non-zero and reports a legacy-name diagnostic naming the registered family prefixes
+  cli-harness-capability-absent:
+    strength: MUST
+    statement: The system MUST NOT register any harness command, MUST NOT scaffold a harness declaration during init, MUST NOT list harness or harness-session schemas, scaffold templates, or samples through the discovery commands, MUST NOT expose harness tools, resources, or prompts through the MCP server, and MUST ignore residual harness declaration, harness session, and harness wrapper files left in a consuming project.
+    scenarios:
+      former-harness-command-is-unknown:
+        - GIVEN: the strict CLI is installed
+        - WHEN: an operator or AI agent invokes a former harness command such as harness-plan or harness-session
+        - THEN: the command exits non-zero through the ordinary unknown-command diagnostic and no alias or harness-specific retirement message is printed
+      init-scaffolds-no-harness-declaration:
+        - GIVEN: a project without strict workflow state
+        - WHEN: init runs
+        - THEN: the created .strict-spec-driven/ directory contains no harness.yaml and no harness-sessions directory
+      discovery-lists-no-harness-assets:
+        - GIVEN: the bundled schema, scaffold, and sample assets
+        - WHEN: schema-list, template-list, sample-list, and yaml-surface-list run
+        - THEN: no harness or harness-session schema, template, sample, or artifact family is reported
+      residual-harness-files-are-ignored:
+        - GIVEN: a strict project that still contains .strict-spec-driven/harness.yaml, a harness-sessions directory, and scripts/harness-* wrappers from an earlier version
+        - WHEN: check-workflow-state, ready, and verify run for a valid change
+        - THEN: each command succeeds exactly as it would without those files and reports no diagnostic about them
+  cli-validate-skills-checks-structure-not-wording:
+    strength: MUST
+    statement: 'Skill packaging validation MUST verify bundled skill guidance through structure only: frontmatter fields, the command mapping block and each skill''s required command mappings, each skill''s required section headings, delegation declarations resolving to an anchor the owning skill carries, the authoring-protocol pointer and artifact kinds of mutation-capable skills, the CLI-only YAML policy scan, and the reference, handoff, and product-name checks. It MUST NOT require or forbid a prose phrase in a skill beyond section headings, step-label anchors, identifiers, and command strings, so guidance obligations stated by other requirements are verified by review of the skill text rather than by literal matching.'
+    scenarios:
+      rewritten-prose-passes:
+        - GIVEN: a bundled skill whose prose is reworded while its command mappings, required headings, delegation anchors, and authoring pointer are unchanged
+        - WHEN: validate-skills runs
+        - THEN: the command reports no diagnostic for that skill
+      missing-required-heading-fails:
+        - GIVEN: a bundled skill that drops a section heading its skill expectation requires
+        - WHEN: validate-skills runs
+        - THEN: the command exits non-zero with a diagnostic naming the skill path and the missing heading
+      missing-required-command-fails:
+        - GIVEN: a bundled skill that drops a command mapping its skill expectation requires
+        - WHEN: validate-skills runs
+        - THEN: the command exits non-zero with a diagnostic naming the skill path and the missing command mapping
+  cli-skill-command-mappings-name-registered-commands:
+    strength: MUST
+    statement: Skill packaging validation MUST report a diagnostic when a value in a bundled skill's command mapping block invokes a strict CLI subcommand that is not registered in the CLI command table, naming the skill path, the mapping key, and the unregistered subcommand, and the validation command MUST exit non-zero when any such mapping is present.
+    scenarios:
+      unregistered-subcommand-fails:
+        - GIVEN: a bundled skill whose command mapping invokes strict-spec-cli with a subcommand absent from the registered command table
+        - WHEN: validate-skills runs
+        - THEN: the command exits non-zero with a diagnostic naming the skill path, the mapping key, and the unregistered subcommand
+      registered-subcommands-pass:
+        - GIVEN: a bundled skill whose every command mapping invokes a registered subcommand
+        - WHEN: validate-skills runs
+        - THEN: no unregistered-subcommand diagnostic is reported for that skill
+  cli-auto-skill-keeps-blocking-gate-steps:
+    strength: MUST
+    statement: The strict-spec-auto skill MUST keep review and archive as separate numbered steps labelled Review and Archive, open its Review step with the strict verify readiness gate, declare no more than eight steps in total, and skill packaging validation MUST report a diagnostic naming the skill path and the missing step when either label is absent.
+    scenarios:
+      auto-with-gate-steps-passes:
+        - GIVEN: the bundled strict-spec-auto skill with numbered steps labelled Review and Archive
+        - WHEN: validate-skills runs
+        - THEN: no required-step diagnostic is reported
+      auto-missing-a-gate-step-fails:
+        - GIVEN: a strict-spec-auto skill whose Review step is merged into another step's prose and no longer carries its label
+        - WHEN: validate-skills runs
+        - THEN: the command exits non-zero with a skill.core.required_step.missing diagnostic naming the skill path and Review

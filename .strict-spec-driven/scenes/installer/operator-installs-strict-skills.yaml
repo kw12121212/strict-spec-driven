@@ -22,7 +22,7 @@ main_flow:
   install-cli:
     action: The installer builds the CLI bundle and installs strict-spec-cli through npm global or the native executable fallback.
     covered_by:
-      - spec_id: cli-foundation
+      - spec_id: cli-installer
         requirement_id: cli-installer-compiles-native-executable
   add-skills-default:
     action: The installer adds every packaged skill through the skills tool to the agents the tool targets by default.
@@ -30,12 +30,12 @@ main_flow:
   add-skills-antigravity:
     action: Because Antigravity is detected, the installer runs an explicit Antigravity CLI pass that installs every packaged skill into the Antigravity CLI global skills directory and reports that pass.
     covered_by:
-      - spec_id: cli-foundation
+      - spec_id: cli-installer
         requirement_id: cli-installer-installs-into-antigravity
   remove-retired:
     action: The installer removes the retired skills recorded in retired-skills.json and reports their names.
     covered_by:
-      - spec_id: cli-foundation
+      - spec_id: cli-installer
         requirement_id: cli-installer-removes-retired-skills
 exception_flows:
   antigravity-absent:
@@ -44,5 +44,5 @@ exception_flows:
       skip-antigravity-pass:
         action: The installer runs no Antigravity CLI pass, creates no Antigravity skills directory, and continues with retired-skill removal.
         covered_by:
-          - spec_id: cli-foundation
+          - spec_id: cli-installer
             requirement_id: cli-installer-installs-into-antigravity

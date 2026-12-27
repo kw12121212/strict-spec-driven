@@ -411,7 +411,17 @@ Projected from `.strict-spec-driven/specs/INDEX.yaml` and the main specs it refe
 | Spec | ID | Requirements |
 | --- | --- | --- |
 | [Architecture Document Domain Behavior](.strict-spec-driven/specs/architecture/domain-behavior.yaml) | `architecture-domain-behavior` | 7 |
-| [CLI Foundation](.strict-spec-driven/specs/cli/foundation.yaml) | `cli-foundation` | 251 |
+| [CLI Change Lifecycle](.strict-spec-driven/specs/cli/change-lifecycle.yaml) | `cli-change-lifecycle` | 47 |
+| [CLI Citations and Regression Evidence](.strict-spec-driven/specs/cli/evidence.yaml) | `cli-evidence` | 10 |
+| [CLI Foundation](.strict-spec-driven/specs/cli/foundation.yaml) | `cli-foundation` | 25 |
+| [CLI Change Artifact Generation](.strict-spec-driven/specs/cli/generation.yaml) | `cli-generation` | 26 |
+| [CLI Installer](.strict-spec-driven/specs/cli/installer.yaml) | `cli-installer` | 9 |
+| [CLI MCP Server and Installation](.strict-spec-driven/specs/cli/mcp.yaml) | `cli-mcp` | 40 |
+| [CLI Migration](.strict-spec-driven/specs/cli/migrate.yaml) | `cli-migrate` | 7 |
+| [CLI Roadmap](.strict-spec-driven/specs/cli/roadmap.yaml) | `cli-roadmap` | 19 |
+| [CLI Scenes](.strict-spec-driven/specs/cli/scenes.yaml) | `cli-scenes` | 4 |
+| [CLI Skill Packaging and Guidance](.strict-spec-driven/specs/cli/skills.yaml) | `cli-skills` | 40 |
+| [CLI YAML Authoring](.strict-spec-driven/specs/cli/yaml-authoring.yaml) | `cli-yaml-authoring` | 27 |
 | [Strict YAML Artifact Schemas](.strict-spec-driven/specs/contracts/yaml-artifacts.yaml) | `contracts-yaml-artifacts` | 127 |
 | [Design System Document Domain Behavior](.strict-spec-driven/specs/design/domain-behavior.yaml) | `design-domain-behavior` | 8 |
 | [DSH Strict Plugin Built-in Tooling Behavior](.strict-spec-driven/specs/dsh-plugin-tooling/behavior.yaml) | `dsh-plugin-tooling-behavior` | 5 |
@@ -449,7 +459,7 @@ Projected from `.strict-spec-driven/tech/`. MUST rules are binding; SHOULD rules
 - **MUST** `css-modules-dsw-tokens` — Plugin styles are written as CSS Modules that consume --dsw-alias design tokens through var() for colors and border radii, and a plugin style sheet declares no literal color value and no literal border-radius.
 - **MUST** `zh-en-locale-registration` — Every user-visible string the plugin renders is registered in both the zh and en locale catalogs, and components render text only through those registered entries.
 - **MUST** `props-and-stores-data-flow` — Data reaches plugin components only through props or stores, and no component reads the remote workspace API, the filesystem, or module-scope mutable state directly.
-- **MUST** `narrow-engines-dsh-pin` — The plugin's package.json declares engines.dsh pinned to the patch line of the dsh release the plugin was built against, and widening the pin is its own planned change.
+- **MUST** `narrow-engines-dsh-pin` — The plugin package.json declares engines.dsh as the union of the patch lines of the dsh releases the plugin was verified on, never an open span across lines. Adding or widening a line is its own planned change: it type-checks against the newest line, scripts a strict fake for each wire shape that differs between lines, and loads both entry points in a real host of every declared line.
 - **MUST** `dsh-free-component-tests` — Component tests render plugin components without a running dsh host, for example through react-dom/server static rendering, and the plugin adds no browser or DOM test dependency unless the change that adds it justifies why static rendering cannot exercise the behavior under test.
 - **MUST** `declaration-aware-slot-registration` — A dynamic plugin fiber registers into shell-owned slots through the registry's declaration-aware installation path, ctx.slots.inject with the slot key and a callback that performs the registration, never through a bare register call in apply, because the fiber can activate before the shell entries that declare the slot have committed their children tables and a bare registration into an undeclared slot throws.
 - **MUST** `model-modules-behind-owned-remote-port` — Plugin model and business modules must not import generated dsh client remote modules or touch the client remote face directly; they close over a plugin-owned port interface per remote namespace that mirrors the pinned wire contract — including parameter requiredness, so a wire-required options object or array is never forwarded as undefined — with a single adapter at the client entry converting the real remote face, and their tests script a fake that reproduces that namespace's pinned wire semantics: for workspace files, the directory-listing entry cap with its truncated flag and no paging, the complete-file cap with its too-large refusal, line pages terminated by eof, non-recursive per-target watches, and the typed workspace-files error codes; for commands, the wire-required attachments array sent as empty, an undefined value meaning an unknown or malformed command line, a settled error result as the handler's refusal, and a failed result envelope as a rejection.
@@ -541,6 +551,7 @@ Projected from `.strict-spec-driven/tech/`. MUST rules are binding; SHOULD rules
 - **MUST** `schemas-declare-contracts-in-the-enforced-dialect` — A registered strict YAML artifact schema MUST express its validation contract in the dialect the shared validator executes, so every rule the schema declares is actually checked; a validation path MUST NOT be described as validating a candidate against a declared contract when the schema behind it carries keywords the validator does not interpret.
 - **MUST** `contract-first-families-declare-no-unshipped-operation` — A repository-owned artifact family whose registered schema ships in a change that ships no command writing it MUST declare every mutation operation as not-applicable, MUST name no CLI owner and no direct-write path, and MUST record a reference side effect naming the later change that will flip the operations a command comes to own.
 - **MUST** `named-removal-prunes-the-container-it-empties` — A named-entry removal MUST also remove any grouping container the removal leaves empty — a keyed map, a nested flow, a category or area subdirectory, or a whole index whose contract requires at least one member — so the store after a removal is a state the family's own schema still accepts and a later write does not have to repair.
+- **MUST** `yaml-readers-share-the-core-schema` — Repository code under src/ and scripts/ MUST parse YAML through parseYamlDocument in src/yaml.ts rather than calling a YAML library directly, and a plugin model loader that cannot import that module MUST pass CORE_SCHEMA to its own parser.
 
 ### [ZCode Plugin Viewer Conventions](.strict-spec-driven/tech/zcode-plugin-conventions.yaml) (`zcode-plugin-conventions`) — ui
 

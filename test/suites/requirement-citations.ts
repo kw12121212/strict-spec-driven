@@ -120,7 +120,7 @@ export async function runRequirementCitationSuite(context: TestContext): Promise
         first.status === 0 && second.status === 0
           && JSON.stringify(config.requirement_citations?.test_globs) === JSON.stringify(["test/**/*.ts"])
           && config.context === "citation suite workspace",
-        "[req:cli-foundation#cli-config-edit-records-citation-test-globs] config-edit appends a citation test glob once and leaves other fields unchanged",
+        "[req:cli-evidence#cli-config-edit-records-citation-test-globs] config-edit appends a citation test glob once and leaves other fields unchanged",
         `${first.stderr}${second.stderr}${JSON.stringify(config)}`,
       );
 
@@ -207,7 +207,7 @@ export async function runRequirementCitationSuite(context: TestContext): Promise
           && missing.length === 1
           && missing[0]?.fieldPath === "$.operations.ADDED.new-requirement"
           && (missing[0]?.message.includes(cite("demo-spec", "new-requirement")) ?? false),
-        "[req:cli-foundation#cli-verify-requires-citations-for-delta-must-requirements] verify blocks an uncited ADDED MUST requirement and names the token to add",
+        "[req:cli-evidence#cli-verify-requires-citations-for-delta-must-requirements] verify blocks an uncited ADDED MUST requirement and names the token to add",
         blocked.stdout,
       );
 
@@ -296,7 +296,7 @@ export async function runRequirementCitationSuite(context: TestContext): Promise
           && dangling[0]?.artifactPath === "test/legacy.ts"
           && dangling[0]?.line === 2
           && (dangling[0]?.message.includes("retired-requirement") ?? false),
-        "[req:cli-foundation#cli-verify-reports-dangling-requirement-citations] verify blocks a citation of a requirement the change removes and names its file and line",
+        "[req:cli-evidence#cli-verify-reports-dangling-requirement-citations] verify blocks a citation of a requirement the change removes and names its file and line",
         result.stdout,
       );
 
@@ -343,7 +343,7 @@ export async function runRequirementCitationSuite(context: TestContext): Promise
           && parsed.danglingCitations.length === 1
           && parsed.danglingCitations[0]?.file === "test/a.ts"
           && parsed.danglingCitations[0]?.line === 2,
-        "[req:cli-foundation#cli-citation-status-reports-requirement-coverage] citation-status reports counts, uncited ids, and dangling citations and exits zero",
+        "[req:cli-evidence#cli-citation-status-reports-requirement-coverage] citation-status reports counts, uncited ids, and dangling citations and exits zero",
         report.stdout + report.stderr,
       );
 

@@ -42,15 +42,12 @@ import type { Context as ClientContext } from "@deepseek-ai/cordis";
 // require for them.
 import type {} from "@deepseek-ai/dsh-api-session-controller/client";
 import type {} from "@deepseek-ai/dsh-api-workspace-controller/client";
-// The pinned 0.3.0-rc.1 line publishes its generated remote halves as
-// augmentations of `TypertRemoteNamespaceMap`, and TypeScript does not
-// propagate such an augmentation through the `ClientRemote` interface chain
-// — the line's own published client d.ts files read `ctx.remote.<namespace>`
-// unresolved the same way — so no remote half is loaded for types here. The
-// runtime face still carries the namespaces the inject list declares, and
-// the entry below adapts it through the model's structural wire mirrors,
-// whose scripted fakes already pin the wire contract.
-import type {} from "@deepseek-ai/dsh-client-locale/client";
+// The generated remote halves compose `workspaceFiles` and `commands` onto
+// ctx.remote, which is what type-checks the port adapters against the real
+// wire of the newest supported line. They compose only while every @deepseek-ai package in the lockfile
+// sits on the pinned line, so a retarget re-resolves the transitive ones too.
+import type {} from "@deepseek-ai/dsh-api-workspace-files/remote";
+import type {} from "@deepseek-ai/dsh-commands/remote";
 import type {} from "@deepseek-ai/dsh-client-locale/client";
 import type {} from "@deepseek-ai/dsh-client-ui-layout/client";
 import type {} from "@deepseek-ai/dsh-client-ui-renderer/client";
@@ -65,8 +62,9 @@ import { StrictDocumentsTab } from "./client/StrictDocumentsTab.tsx";
 import { en, zh } from "./client/locales.ts";
 import { createPageController, createPageSelectionStore, createSessionCatalogPort } from "./model/picker.ts";
 import { createTabSurfaces } from "./model/tab.ts";
-import { createRemotePort, type RemoteWorkspaceFilesFace } from "./model/port.ts";
-import { createCommandPort, createGoalLaunchers, type RemoteCommandsFace } from "./model/goalLaunch.ts";
+import { addressByLocation, addressByPath, createRemotePort, takesPlainPaths, type RemoteWorkspaceFilesFace } from "./model/port.ts";
+import { createSessionRootResolver } from "./model/sessionRoot.ts";
+import { createCommandPort, createGoalLaunchers } from "./model/goalLaunch.ts";
 import { createViewerStores } from "./model/store.ts";
 
 declare module "@deepseek-ai/dsh-client-ui-slots" {
@@ -76,8 +74,12 @@ declare module "@deepseek-ai/dsh-client-ui-slots" {
   }
 }
 
-/** Services required before the panel registrations run. */
-export const inject = ["slots", "locale", "remote", "remote.workspaceFiles", "remote.commands", "sessions", "workspaces", "sidebarRightTabs"];
+/**
+ * Services required before the panel registrations run. The remote namespaces
+ * keep the dotted names of the 0.3.0 line: 0.4.0 renamed them with a colon and
+ * still resolves the dotted form, while 0.3.0 knows no colon form.
+ */
+export const inject = ["slots", "locale", "typert", "remote", "remote.workspaceFiles", "remote.commands", "sessions", "workspaces", "sidebarRightTabs"];
 
 /** The shared identity of the sidebar row and its main panel. */
 const PANEL_ID = "strict-spec";
@@ -115,15 +117,16 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register("strictSpec", { zh, en }), "dsh-plugin-strict-spec: dictionaries");
   const t = ctx.locale.bind("strictSpec");
   // The seams both surfaces consume: one stateless remote workspace-files
-  // port shared by the page viewer and every per-Session tab surface, the
-  // session catalog adapted from the injected service faces, and the
-  // root-scoped page selection that survives page remounts. Created once
-  // per client load so each surface keeps its own viewer state.
-  // Only the published types of the namespaces stopped composing (see the
-  // import note above); the runtime face is unchanged, so this one cast
-  // hands it to the wire mirrors the model and its fakes already verify.
-  const remote = ctx.remote as unknown as RemoteWorkspaceFilesFace & RemoteCommandsFace;
-  const remotePort = createRemotePort(remote);
+  // port that finds each Session's root in the session catalog, shared by
+  // the page viewer and every per-Session tab surface, the session catalog
+  // adapted from the injected service faces, and the root-scoped page
+  // selection that survives page remounts. Created once per client load so
+  // each surface keeps its own viewer state.
+  // The published types describe the newest line only, so the 0.3.0 wire is
+  // the one place the remote face is restated by hand.
+  const remotePort = takesPlainPaths(ctx.typert.remotes.get("workspaceFiles/list"))
+    ? createRemotePort(ctx.remote as unknown as RemoteWorkspaceFilesFace<string>, addressByPath)
+    : createRemotePort(ctx.remote, addressByLocation(createSessionRootResolver(ctx.sessions)));
   const viewer = createViewerStores(remotePort);
   const page = createPageSelectionStore();
   const controller = createPageController(viewer, page.store);
@@ -131,7 +134,7 @@ export function apply(ctx: ClientContext): void {
   // The milestone goal launchers: one per Session over the one command
   // port, shared by the page and the tab surfaces so both entry points
   // show the same Session's launch state.
-  const goalLaunchers = createGoalLaunchers(createCommandPort(remote));
+  const goalLaunchers = createGoalLaunchers(createCommandPort(ctx.remote));
   const tabSurfaces = createTabSurfaces(remotePort, goalLaunchers);
   // The main-slot occupant closes over the seams so the page component
   // itself stays a pure props consumer; building the element through the

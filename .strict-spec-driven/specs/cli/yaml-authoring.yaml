@@ -1,0 +1,467 @@
+schema: strict-spec-driven/main-spec/v1
+schema_version: 1
+artifact_type: main_spec
+schema_file: templates/strict-spec-driven/schemas/main-spec.yaml
+spec:
+  id: cli-yaml-authoring
+  title: CLI YAML Authoring
+requirements:
+  cli-artifact-writes-affect-only-named-fields:
+    strength: MUST
+    statement: 'The system MUST confine every artifact-authoring write to the fields named in that invocation: restating an existing scalar or keyed item MUST overwrite it without requiring a confirming flag, repeated list values MUST append, and no flag MUST cause a list the caller did not name to be replaced or cleared. Discarding a single recorded entry MUST require a removal flag that names that entry, and the CLI MUST offer no flag that rebuilds an artifact in place as a side effect of an edit.'
+    scenarios:
+      restating-a-keyed-item-overwrites-only-that-item:
+        - GIVEN: a change artifact records several keyed items and several list entries
+        - WHEN: an authoring command restates one keyed item with new content
+        - THEN: that item's content is replaced, every other keyed item and every list entry is preserved unchanged, and the command exits zero
+      an-edit-never-widens-into-unnamed-lists:
+        - GIVEN: a roadmap milestone records multiple risks, scope entries, done criteria, dependencies, and notes
+        - WHEN: an authoring command changes the milestone goal while also supplying one additional risk
+        - THEN: the goal is replaced, the new risk is appended to the existing risks, and every previously recorded risk, scope entry, done criterion, dependency, and note remains present
+      removing-an-entry-requires-naming-it:
+        - GIVEN: an artifact list records several entries
+        - WHEN: an authoring command supplies a removal flag naming exactly one entry
+        - THEN: only the named entry is removed, the remaining entries are preserved in order, and the command exits zero
+  cli-artifact-delete-is-an-isolated-act:
+    strength: MUST
+    statement: 'The system MUST support deleting a change planning artifact as a separate deliberate act rather than as a mode of an editing command: the delete flag MUST remove the target artifact file, MUST be accepted only alongside the flags that identify which artifact to delete, and the command MUST exit non-zero without writing or deleting anything when the delete flag is combined with any editing flag. The questions artifact MUST NOT accept the delete flag because its requirement entries are the interrogation gate, the proposal artifact MUST NOT accept it because it is required for every change and is merged rather than rebuilt, and the task list MUST refuse it while any task is recorded complete so no single invocation can discard completed work.'
+    scenarios:
+      delete-removes-the-artifact-file:
+        - GIVEN: a change has a populated planning artifact
+        - WHEN: an authoring command runs with the delete flag as its only flag
+        - THEN: the artifact file is removed, the removal is reported, and the command exits zero
+      delete-is-rejected-alongside-any-edit-flag:
+        - GIVEN: a change has a populated planning artifact
+        - WHEN: an authoring command supplies the delete flag together with any editing flag
+        - THEN: the command exits non-zero, reports the conflict, and leaves the artifact byte-identical
+      delete-is-refused-over-completed-tasks:
+        - GIVEN: a change whose task list records at least one completed task
+        - WHEN: an authoring command supplies the delete flag for the task list
+        - THEN: the command exits non-zero naming the completed tasks, and the task list remains in place
+      delete-is-refused-for-required-merged-artifacts:
+        - GIVEN: a change with a populated questions or proposal artifact
+        - WHEN: an authoring command supplies the delete flag for either artifact
+        - THEN: the command exits non-zero explaining why that artifact cannot be deleted, and the artifact remains present and unchanged
+  cli-yaml-mutations-use-artifact-aware-intent:
+    strength: MUST
+    statement: The system MUST expose supported mutations of repository-owned YAML through artifact-aware CLI operations that accept named semantic arguments, resolve targets only within the declared artifact-family locations, and reject raw YAML payloads and arbitrary output paths.
+    scenarios:
+      named-intent-resolves-a-confined-target:
+        - GIVEN: A caller names an artifact family, stable artifact identity, and semantic fields through a supported CLI operation
+        - WHEN: The CLI resolves the mutation target
+        - THEN: The target is derived within the repository-declared locations for that artifact family
+        - AND: The caller does not supply document shape or an arbitrary filesystem output path
+      raw-payload-or-path-is-rejected:
+        - GIVEN: A mutation request supplies raw YAML content or an arbitrary target path instead of the operation's named semantic inputs
+        - WHEN: The CLI validates the request
+        - THEN: The command exits non-zero with a deterministic diagnostic before changing the filesystem
+  cli-yaml-mutations-have-uniform-safe-semantics:
+    strength: MUST
+    statement: The system MUST give every CLI-owned YAML family uniform creation, field-level scalar and keyed-item upsert, additive list, named single-entry removal, and isolated whole-artifact deletion semantics that preserve every field, keyed item, and list entry not named by the invocation.
+    scenarios:
+      updates-preserve-unnamed-content:
+        - GIVEN: An existing valid YAML artifact contains fields, keyed items, and list entries beyond the mutation request
+        - WHEN: A caller restates one scalar or keyed item or adds list values
+        - THEN: Only the named scalar or keyed item is overwritten, list values are appended without duplicates, and all unnamed content remains unchanged
+      removal-and-deletion-are-explicitly-separated:
+        - GIVEN: An existing artifact contains multiple named entries
+        - WHEN: A caller requests removal
+        - THEN: A named-entry removal deletes only the identified entry, while whole-artifact deletion requires a separate delete-only invocation that cannot be combined with edits
+      creation-persists-meaningful-state-only:
+        - GIVEN: A caller requests creation of a YAML artifact
+        - WHEN: The required caller-supplied or workflow-required state is absent or invalid
+        - THEN: No blank or placeholder artifact and no empty artifact container is persisted
+  cli-yaml-mutations-validate-before-atomic-commit:
+    strength: MUST
+    statement: The system MUST build and validate the complete candidate YAML artifact, applicable schema relationships, path confinement, and declared reference side effects before committing a mutation atomically, and MUST leave the prior filesystem state unchanged when any check or write fails.
+    scenarios:
+      valid-candidate-commits-once:
+        - GIVEN: A mutation request produces a complete candidate artifact whose schema, relationships, paths, and reference effects are valid
+        - WHEN: The CLI commits the mutation
+        - THEN: The complete candidate and required reference updates become visible as one successful operation
+      invalid-or-failed-write-rolls-back:
+        - GIVEN: A candidate artifact, relationship, path, reference update, or filesystem write is invalid or fails
+        - WHEN: The CLI processes the mutation
+        - THEN: The command exits non-zero and every pre-existing file remains byte-for-byte unchanged
+        - AND: A failed creation leaves no new artifact file or empty container
+  cli-yaml-mutations-report-deterministic-contracts:
+    strength: MUST
+    statement: The system MUST provide deterministic machine-readable results and diagnostics for YAML mutations and machine-readable help that identifies required named inputs, append versus overwrite behavior, named removal semantics, isolated deletion semantics, output fields, and exit codes.
+    scenarios:
+      help-describes-the-complete-mutation-effect:
+        - GIVEN: A caller requests machine-readable help for a YAML mutation command
+        - WHEN: The CLI renders the command contract
+        - THEN: The output identifies every named input and whether it creates, overwrites, appends, removes one named entry, or deletes the whole artifact
+      results-identify-success-or-failure:
+        - GIVEN: A YAML mutation succeeds or fails validation
+        - WHEN: The CLI reports the outcome
+        - THEN: The result deterministically identifies the artifact, changed operation, validation status, diagnostics, and exit status without requiring prose parsing
+  cli-yaml-mutations-preserve-established-domain-interfaces:
+    strength: MUST
+    statement: The system MUST preserve established domain-specific CLI commands as compatible interfaces for the YAML artifact operations they already own while shared mutation mechanics are introduced beneath those commands.
+    scenarios:
+      existing-domain-command-remains-compatible:
+        - GIVEN: A domain-specific CLI command already owns a supported YAML artifact operation
+        - WHEN: The shared mutation boundary is adopted for that operation
+        - THEN: Existing callers can continue to use the established command name and semantic inputs
+        - AND: The command applies the uniform validation, preservation, diagnostic, and atomic-write contract without requiring callers to switch to a raw generic editor
+  cli-exposes-yaml-mutation-surface:
+    strength: MUST
+    statement: The system MUST expose a machine-readable YAML mutation surface that reports every repository-owned YAML artifact family in the checked-in mutation inventory together with its ownership class, its state for each of create, update, named removal, and whole-artifact deletion, the CLI commands that own each supported operation, its bundled schema key, its declared schema_file path, and its bundled example key, and MUST report an inventoried operation state verbatim rather than claiming CLI ownership the repository does not yet provide.
+    scenarios:
+      surface-lists-every-inventoried-family:
+        - GIVEN: The repository mutation inventory declares a set of YAML artifact families with ownership classes and per-operation states
+        - WHEN: A caller requests the YAML mutation surface listing
+        - THEN: Every inventoried family appears exactly once with its ownership class, its four operation states, and its schema and example references
+      surface-detail-identifies-assets-and-routing:
+        - GIVEN: A caller requests the surface detail for an inventoried artifact kind
+        - WHEN: The system reports that artifact kind
+        - THEN: The result names the owning CLI commands for each supported operation, the bundled schema key, the resolved schema_file path, the bundled example key, and the schema-show and sample-show commands that print them
+      surface-does-not-overstate-ownership:
+        - GIVEN: The mutation inventory records an operation for a family as direct-write rather than cli-owned
+        - WHEN: The system reports that family through the mutation surface
+        - THEN: The operation is reported with its inventoried state and no owning CLI command is claimed for it
+      unknown-artifact-kind-is-rejected-deterministically:
+        - GIVEN: A caller requests surface detail for an artifact kind that is absent from the mutation inventory
+        - WHEN: The system resolves the request
+        - THEN: The request fails with a deterministic diagnostic naming the unknown artifact kind and no partial surface result is reported
+  cli-authoring-help-identifies-schema-and-example:
+    strength: MUST
+    statement: The system MUST make every CLI command that authors repository-owned YAML identify the artifact kinds it writes, and for each kind its bundled schema key, declared schema_file path, and bundled example key together with the schema-list, schema-show, sample-list, and sample-show commands that discover and print them, through the same command-metadata source that renders text help, JSON help, and MCP tool descriptions; text help and MCP tool descriptions MUST render those asset references rather than naming artifact kinds alone, and every surface MUST state the shared schema cache root the declared paths resolve beneath and MUST keep reporting bundled asset keys when that cache is unavailable.
+    scenarios:
+      text-help-carries-artifact-assets:
+        - GIVEN: A caller requests text help for a command that authors a repository-owned YAML artifact
+        - WHEN: The system prints the help
+        - THEN: The help names each artifact kind with its bundled schema key, declared schema_file path, and bundled example key, and the discovery and inspection commands that print them
+      json-help-carries-artifact-assets:
+        - GIVEN: A caller requests machine-readable help for a command that authors a repository-owned YAML artifact
+        - WHEN: The system emits the help payload
+        - THEN: The payload names the artifact kinds the command writes with their bundled schema key, schema_file path, bundled example key, and the asset discovery and inspection commands
+      mcp-descriptions-carry-artifact-assets:
+        - GIVEN: An MCP host reads the tool description for a mutating strict command
+        - WHEN: The system builds the capability inventory
+        - THEN: The description names the artifact kinds written with their bundled schema and example keys and the commands that print them, reporting the same kinds and asset references as text help and machine-readable help
+      surfaces-state-cache-resolution:
+        - GIVEN: A command that authors repository-owned YAML is described on any help surface
+        - WHEN: The system reports the artifact's declared schema_file path and bundled example
+        - THEN: The surface states the shared schema cache root those paths resolve beneath, and when that cache is unavailable the bundled schema and example keys are still reported with no cache-derived path presented as resolved
+  cli-mutation-results-identify-recovery-assets:
+    strength: MUST
+    statement: The system MUST report the affected artifact kind, its bundled schema key, its resolved schema_file path, and its bundled example key in both successful YAML mutation results and mutation failure diagnostics, resolving the schema_file path beneath the shared schema cache root and the example beneath the cached examples tree, and falling back to the bundled asset key when that cache is unavailable rather than failing the mutation or reporting an unusable path.
+    scenarios:
+      failed-mutation-names-its-recovery-assets:
+        - GIVEN: A YAML mutation is rejected because the candidate artifact fails validation
+        - WHEN: The system emits the failure diagnostics
+        - THEN: The diagnostics identify the artifact kind, bundled schema key, schema_file path, and bundled example key needed to correct the request, and no file is written
+      successful-mutation-reports-the-same-identifiers:
+        - GIVEN: A YAML mutation commits successfully
+        - WHEN: The system emits the mutation result
+        - THEN: The result identifies the same artifact kind, bundled schema key, schema_file path, and bundled example key as the corresponding failure diagnostics would
+      missing-cache-falls-back-to-bundled-keys:
+        - GIVEN: The shared schema cache root is absent or unreadable
+        - WHEN: The system reports schema and example references for a YAML mutation
+        - THEN: The bundled schema and example keys are still reported, no cache-derived path is presented as resolved, and the mutation outcome is unaffected
+  cli-main-spec-and-tech-authoring:
+    strength: MUST
+    statement: The system MUST provide artifact-aware spec-edit and tech-edit CLI commands that create and incrementally mutate live main specs and technical standards from named semantic inputs, preserve unnamed content, add and remove keyed requirement or rule content, enforce stable identity and confined canonical paths, isolate and safeguard whole-artifact deletion, reconcile the corresponding spec or tech index in the same validated atomic operation, and report deterministic mutation and recovery metadata while preserving delta archive compatibility.
+    scenarios:
+      structured-create-and-update-reconciles-index:
+        - GIVEN: A caller supplies a stable spec or standard id and named semantic fields to spec-edit or tech-edit
+        - WHEN: The authoring command creates or updates the live main artifact
+        - THEN: Only the named content changes and the corresponding canonical index entry is created or reconciled atomically
+      named-removal-preserves-siblings:
+        - GIVEN: An existing main spec or standard contains multiple requirements or rules, scenarios, examples, exceptions, and unrelated fields
+        - WHEN: The caller names one supported keyed entry for removal
+        - THEN: Only that named entry is removed and all unnamed sibling content and index entries remain unchanged
+      unsafe-delete-or-identity-change-is-rejected:
+        - GIVEN: A delete request is mixed with edits, targets an artifact with active delta references, or conflicts with the artifact stable identity or canonical path
+        - WHEN: The live-document authoring command validates the request
+        - THEN: The command exits non-zero with deterministic conflict and recovery metadata and leaves the artifact and index unchanged
+      valid-delete-removes-artifact-and-index:
+        - GIVEN: A caller issues an isolated delete for a canonically resolved main spec or standard with no blocking references
+        - WHEN: The authoring command commits the deletion
+        - THEN: The main artifact and only its corresponding index entry are removed together without changing sibling artifacts
+      archive-merge-remains-compatible:
+        - GIVEN: A strict change contains a valid delta spec or delta tech targeting a live artifact managed by the new authoring commands
+        - WHEN: The existing archive workflow merges and reconciles the delta
+        - THEN: The merged main artifact and regenerated index remain valid and observable through the same live authoring and status surfaces
+  cli-authors-bundled-repository-assets:
+    strength: MUST
+    statement: The system MUST provide CLI-owned creation, update, named-entry removal, and whole-artifact deletion for every repository-bundled YAML asset family — bundled schema documents and the schema registry, initialization scaffolds and SOP category templates, minimal reference examples, validation test fixtures, and the YAML mutation inventory — through commands that accept named semantic arguments and resolve a confined asset destination from the command's own family rather than from a caller-supplied output path.
+    scenarios:
+      bundled-asset-families-report-cli-ownership:
+        - GIVEN: The mutation inventory declares the bundled schema, scaffold, reference example, validation fixture, and mutation inventory families
+        - WHEN: A caller requests the YAML mutation surface listing
+        - THEN: Each of those families is reported as CLI-owned for create, update, named removal, and deletion, and each supported operation names the CLI command that owns it
+      named-removal-affects-only-the-named-entry:
+        - GIVEN: A bundled asset containing several named entries
+        - WHEN: A caller removes one entry by name through its family's editing command
+        - THEN: Only that entry is gone and every sibling entry, unnamed field, and unrelated bundled asset is unchanged
+      caller-supplied-destinations-are-rejected:
+        - GIVEN: A caller invokes a bundled-asset editing command with an asset name that resolves outside its family's confined location
+        - WHEN: The system resolves the request
+        - THEN: The request is rejected with a deterministic diagnostic naming the confinement rule and no file is created or modified
+  bundled-asset-writes-are-reference-complete:
+    strength: MUST
+    statement: 'The system MUST treat a bundled asset''s dependent references and regenerated bundles as participants of the same write: an accepted bundled-asset mutation MUST leave the schema registry, primary-example references, scaffold consumers, mutation inventory, and embedded asset bundle mutually consistent, MUST refuse a deletion while any of those still reference the asset, and MUST leave every pre-existing file unchanged when any part of that set fails.'
+    scenarios:
+      embedded-bundle-is-regenerated-with-the-asset:
+        - GIVEN: A bundled schema, scaffold, example, or inventory asset is edited through its CLI command
+        - WHEN: The write is accepted
+        - THEN: The embedded asset bundle reflects the edited content, so no state exists in which the asset and the bundle disagree
+      failed-regeneration-rolls-back-the-write:
+        - GIVEN: A bundled-asset write is accepted for content but regenerating the embedded bundle fails
+        - WHEN: The system resolves the mutation
+        - THEN: The mutation fails with a deterministic diagnostic and both the asset and the embedded bundle are byte-identical to their pre-write content
+      deletion-is-refused-while-referenced:
+        - GIVEN: A bundled asset is still named by the schema registry, a primary-example reference, a scaffold consumer, the mutation inventory, or an asserting test suite
+        - WHEN: A caller requests deletion of that asset
+        - THEN: The deletion is refused with a diagnostic naming each referencing path and nothing is deleted
+      dangling-references-are-rejected-at-write-time:
+        - GIVEN: A bundled schema is created without the registry entry and primary example that make it reachable
+        - WHEN: The system validates the candidate mutation
+        - THEN: The write is rejected with a diagnostic naming the missing reference, rather than producing an asset that validates alone but is unreachable
+  fixture-and-inventory-writes-preserve-their-purpose:
+    strength: MUST
+    statement: 'The system MUST validate each bundled asset against the contract that asset actually serves: a validation fixture MUST be checked for parseability and its declared fixture intent rather than against the schema it names, so an intentionally invalid fixture stays invalid, and a mutation-inventory write MUST be gated on the repository inventory coverage check rather than on schema validation alone.'
+    scenarios:
+      invalid-fixtures-stay-invalid:
+        - GIVEN: A validation fixture that intentionally violates the schema it names
+        - WHEN: A caller edits that fixture through its CLI command
+        - THEN: The write is accepted, the fixture remains schema-invalid, and it still produces the diagnostics its test suite asserts
+      inventory-writes-are-gated-on-coverage:
+        - GIVEN: A caller edits the YAML mutation inventory in a way that leaves a tracked repository YAML path uncovered or a declared pattern stale
+        - WHEN: The system validates the candidate inventory
+        - THEN: The write is rejected with the inventory coverage diagnostics and the recorded inventory is unchanged
+      field-edits-to-an-unparseable-fixture-are-refused:
+        - GIVEN: A validation fixture whose declared intent is to be unparseable YAML
+        - WHEN: A caller attempts to edit one of its fields
+        - THEN: The edit is refused with a deterministic diagnostic naming the fixture's declared intent, the fixture is unchanged, and deletion remains the only supported mutation for it
+  bundled-asset-commands-are-checkout-scoped:
+    strength: MUST
+    statement: The system MUST confine the bundled-asset editing commands to the repository checkout that contains the bundled source tree, and MUST refuse each of them with a deterministic diagnostic naming the absent source tree when invoked where that tree does not exist, rather than creating the tree or writing a partial asset.
+    scenarios:
+      refusal-outside-the-bundled-source-tree:
+        - GIVEN: A bundled-asset editing command is invoked from a project that has no bundled source tree
+        - WHEN: The system resolves the request
+        - THEN: The command exits non-zero with a diagnostic naming the absent bundled source tree and creates no file or directory
+  cli-owns-workflow-config-and-change-yaml-mutations:
+    strength: MUST
+    statement: The system MUST expose artifact-aware CLI operations for workflow configuration and active change proposal, design, question, task, delta-spec, and delta-tech YAML that create or update only named semantic content, remove only named entries, permit whole-artifact or lifecycle deletion only where policy allows, preserve every unnamed field and related artifact, validate each complete resulting YAML artifact, atomically commit each changed artifact without requiring direct YAML editing, and preserve existing verified apply, cancel, verify, and archive lifecycle behavior.
+    scenarios:
+      config-named-mutation-preserves-unrelated-content:
+        - GIVEN: a valid workflow config contains review evidence, maintenance checks, rules, and unrelated optional content
+        - WHEN: a caller uses the config authoring command to update one named value or remove one named entry
+        - THEN: the confined config artifact is schema-valid, only the named content changes, every unrelated value remains unchanged, and deletion remains deterministically unavailable
+      planning-artifact-operations-are-intent-scoped:
+        - GIVEN: an active change contains valid proposal, design, questions, tasks, delta specs, or delta tech with content beyond the requested mutation
+        - WHEN: the corresponding domain CLI operation creates or updates a named field, keyed item, list value, mapping, requirement, rule, scenario, or testing gate, or requests a permitted named removal
+        - THEN: the command changes only the named semantic content, preserves change and target identity plus every unnamed value and sibling artifact, and emits deterministic machine-readable results
+      lifecycle-safeguards-govern-deletion:
+        - GIVEN: an active change contains proposal provenance, canonical requirement questions, completed tasks, delta targets, or archived-state relationships protected by lifecycle policy
+        - WHEN: a caller requests removal, whole-artifact deletion, cancellation, apply, verification, or archive
+        - THEN: the command preserves proposal and requirement-question gates, completed-task safeguards, active/archive identity, delta merge rules, indexes, and roadmap reconciliation, rejecting any forbidden transition before mutation
+      failed-artifact-mutation-rolls-back:
+        - GIVEN: a config, generated change artifact, artifact deletion, or apply task-status mutation would fail schema, confinement, relationship, or filesystem validation after its candidate has been prepared
+        - WHEN: the shared YAML mutation boundary attempts to commit the requested artifact operation
+        - THEN: the command exits non-zero with stable diagnostics and every pre-existing target and sibling artifact remains unchanged
+  cli-yaml-operation-matrix-regression:
+    strength: MUST
+    statement: The repository regression suite MUST prove, for every artifact family recorded in the YAML mutation inventory, the operations that family's lifecycle permits — creation, scalar and keyed updates, additive list updates, exact named removal, allowed deletion or deterministic deletion rejection, invalid-input rejection that leaves the artifact unchanged, rollback, index and reference reconciliation, deterministic repeated output, installed CLI behavior, and copied-project workflows — and MUST fail when an inventoried family has no declared operation-matrix coverage.
+    scenarios:
+      every-inventoried-family-has-matrix-coverage:
+        - GIVEN: The YAML mutation inventory declares a set of artifact families
+        - WHEN: The regression suite runs
+        - THEN: Each inventoried family is exercised through its declared CLI mutation owner across the operations its lifecycle permits
+      new-family-without-coverage-fails:
+        - GIVEN: An artifact family is added to the mutation inventory without operation-matrix coverage
+        - WHEN: The regression suite runs
+        - THEN: It fails with a diagnostic naming the family that has no declared operation-matrix coverage
+      invalid-input-leaves-artifact-unchanged:
+        - GIVEN: A matrix case supplies invalid input to a family's CLI mutation owner
+        - WHEN: The command is rejected
+        - THEN: The target artifact and every dependent index or reference are unchanged from before the attempt
+      lifecycle-rejection-is-proven:
+        - GIVEN: A family whose deletion is recorded as human-only or not-applicable
+        - WHEN: Deletion is attempted through that family's CLI mutation owner
+        - THEN: The command exits non-zero with a deterministic diagnostic explaining the lifecycle rule and the artifact remains present
+  cli-inventory-coverage-requires-registered-mutation-owner:
+    strength: MUST
+    statement: The repository YAML mutation coverage check MUST fail when a repository-owned artifact family declares an operation as CLI-owned without naming at least one CLI mutation owner, when a named owner is not a command the CLI registers, when a family declares direct-write paths while naming no registered CLI mutation owner at all, or when a declared direct-write path is covered only by mutation surfaces that classify it as something other than a writing surface, reporting each case as a distinct diagnostic identifying the family and the offending operation or path while leaving the existing path, surface, and evidence diagnostics unchanged.
+    scenarios:
+      cli-owned-operation-without-owner-fails:
+        - GIVEN: A family in the mutation inventory records an operation state of CLI-owned and declares no CLI mutation owners
+        - WHEN: The repository YAML mutation coverage check runs
+        - THEN: It exits non-zero with a diagnostic naming the family and the operation that has no declared CLI mutation owner
+      unregistered-owner-command-fails:
+        - GIVEN: A family names a CLI mutation owner that the CLI does not register as a command
+        - WHEN: The repository YAML mutation coverage check runs
+        - THEN: It exits non-zero with a diagnostic naming the family and the unregistered command
+      direct-write-path-without-any-owner-fails:
+        - GIVEN: A family declares direct-write paths while naming no registered CLI mutation owner
+        - WHEN: The repository YAML mutation coverage check runs
+        - THEN: It exits non-zero with a diagnostic naming the family and the direct-write path that no CLI command owns
+      direct-write-path-contradicted-by-its-surface-fails:
+        - GIVEN: A declared direct-write path is covered only by mutation surfaces classified as read-only, external, legacy-input, or human-only
+        - WHEN: The repository YAML mutation coverage check runs
+        - THEN: It exits non-zero with a diagnostic naming the family and the path its surfaces do not agree is a writing surface
+      current-inventory-passes:
+        - GIVEN: The checked-in mutation inventory in which every repository-owned family names registered CLI owners for its CLI-owned operations
+        - WHEN: The repository YAML mutation coverage check runs
+        - THEN: It exits zero and reports no completeness diagnostics
+  cli-help-states-artifact-operations-and-cross-file-effects:
+    strength: MUST
+    statement: For every CLI command that authors repository-owned YAML, the system MUST state, from the same command-metadata source that renders text help, JSON help, and MCP surfaces, which of create, update, named removal, and whole-artifact deletion each written artifact family supports, the CLI command that owns each supported operation, each operation the inventory records as not CLI-owned reported with its inventoried state rather than as an owned operation, the deletions that are refused, and the declared cross-file effects a write to that family also produces; root help MUST name the commands that discover this contract.
+    scenarios:
+      help-states-operations-and-owners:
+        - GIVEN: A caller requests help for a command that authors a repository-owned YAML artifact family
+        - WHEN: The system describes that command
+        - THEN: The description states which of create, update, named removal, and whole-artifact deletion the family supports and names the CLI command that owns each supported operation
+      help-states-refused-deletions-and-cross-file-effects:
+        - GIVEN: An artifact family refuses whole-artifact deletion or declares reference side effects in the mutation inventory
+        - WHEN: The system describes a command that writes that family
+        - THEN: The description states the refused deletion and names each declared cross-file effect the write also produces
+      root-help-names-discovery-commands:
+        - GIVEN: A caller requests root help
+        - WHEN: The system prints the command list
+        - THEN: The output directs the caller to the commands that list bundled schemas, list bundled samples, and report the YAML mutation surface
+      help-does-not-claim-unowned-operations:
+        - GIVEN: The mutation inventory records an operation for a written family with a state other than cli-owned
+        - WHEN: The system describes the command that writes that family
+        - THEN: The operation is reported with its inventoried state and no owning CLI command is claimed for it
+  cli-mutation-remediation-names-inspection-commands:
+    strength: MUST
+    statement: The system MUST include, in both successful YAML mutation results and mutation failure diagnostics, the ready-to-run commands that print the affected artifact's bundled schema and example, derived from the same source that supplies the reported artifact kind, schema key, schema_file path, and example key, so a rejected mutation names the exact command that prints the contract it violated.
+    scenarios:
+      failed-mutation-names-its-inspection-commands:
+        - GIVEN: A YAML mutation is rejected because the candidate artifact fails validation
+        - WHEN: The system emits the failure diagnostics
+        - THEN: The diagnostics name the commands that print the affected artifact's bundled schema and example alongside the artifact kind and asset keys, and no file is written
+      successful-mutation-reports-the-same-inspection-commands:
+        - GIVEN: A YAML mutation commits successfully
+        - WHEN: The system emits the mutation result
+        - THEN: The result names the same inspection commands the corresponding failure diagnostics would report
+  cli-publishes-ai-yaml-authoring-protocol:
+    strength: MUST
+    statement: The system MUST publish a single ordered CLI-only YAML authoring protocol that states, for any repository-owned YAML mutation, the order in which a caller reads command help, resolves the artifact schema, inspects the registered minimal example, executes the owning command with named arguments, inspects the structured result and changed paths, and runs the artifact-specific validation command, marking schema resolution and example inspection as on-demand steps taken when command help leaves a shape question open and every other step as required, together with the terminal behavior that a caller whose required command is unavailable MUST stop with an actionable missing-capability report and MUST NOT fall back to editing the YAML directly; the protocol MUST be obtainable without naming an artifact kind, and every surface that presents it MUST present the same step order, the same step necessity, and the same terminal behavior.
+    scenarios:
+      every-surface-reports-the-same-protocol:
+        - GIVEN: The protocol is presented on more than one caller-facing surface
+        - WHEN: A caller compares the protocol reported by each surface
+        - THEN: Each surface reports the same ordered steps, the same required or on-demand marking, and the same terminal missing-capability behavior
+      protocol-is-obtainable-without-an-artifact-kind:
+        - GIVEN: A caller is starting a repository-owned YAML mutation and has not yet chosen an artifact kind
+        - WHEN: The caller requests the CLI-only YAML authoring protocol
+        - THEN: The ordered steps from help lookup through validation are reported in a fixed order, schema resolution and example inspection are marked on-demand, and the report states that an unavailable required command ends the workflow with a missing-capability report and that direct YAML editing is not an available fallback
+      protocol-request-is-read-only:
+        - GIVEN: A caller requests the CLI-only YAML authoring protocol
+        - WHEN: The system reports the protocol
+        - THEN: No repository-owned YAML artifact is created, modified, or deleted and the request succeeds with empty error output
+  cli-binds-authoring-protocol-to-artifact-kind:
+    strength: MUST
+    statement: The system MUST bind the CLI-only YAML authoring protocol to a named inventoried artifact kind on request, reporting for that kind the owning CLI command for each supported operation taken verbatim from the mutation inventory, the target artifact identity, its artifact-specific validation command, and for every artifact type the kind registers the bundled schema key together with the location its declared schema_file resolves to beneath the shared schema cache root, the bundled example key together with the location it resolves to beneath that cache, and the commands that print those assets; when the shared schema cache is unavailable the bundled schema and example keys MUST still be reported with no cache-derived path presented as resolved, and an artifact kind absent from the mutation inventory MUST be rejected with a deterministic diagnostic naming it and no partial protocol result.
+    scenarios:
+      bound-protocol-names-commands-and-assets:
+        - GIVEN: A caller names an artifact kind recorded in the repository mutation inventory
+        - WHEN: The caller requests the authoring protocol for that artifact kind
+        - THEN: Each protocol step names the owning CLI command, target artifact identity, or asset lookup that applies to that artifact kind
+        - AND: The result reports the bundled schema key with its cache-resolved location, the bundled example key with its cache-resolved location, the commands that print them, and the artifact-specific validation command
+      bound-protocol-covers-every-registered-artifact-type:
+        - GIVEN: An inventoried artifact kind registers more than one artifact type
+        - WHEN: The caller requests the authoring protocol for that artifact kind
+        - THEN: Every registered artifact type is reported with its own bundled schema key, bundled example key, and resolved cache locations
+        - AND: The schema and example steps name one inspection command per registered artifact type and report no absent-asset condition
+      bound-protocol-reports-inventoried-ownership-verbatim:
+        - GIVEN: The mutation inventory records an operation for an artifact kind as something other than CLI-owned
+        - WHEN: The caller requests the authoring protocol for that artifact kind
+        - THEN: That operation is reported with its inventoried state and no owning CLI command is claimed for it
+      bound-protocol-degrades-without-the-cache:
+        - GIVEN: The shared schema cache is unavailable
+        - WHEN: A caller requests the authoring protocol for an inventoried artifact kind
+        - THEN: The bundled schema key and bundled example key are still reported
+        - AND: No cache-derived schema or example path is presented as resolved
+      bound-protocol-rejects-unknown-artifact-kind:
+        - GIVEN: A caller names an artifact kind that is absent from the mutation inventory
+        - WHEN: The system resolves the request
+        - THEN: The request fails with a deterministic diagnostic naming the unknown artifact kind
+        - AND: No partial protocol result is reported
+  cli-generated-documents-rerender-on-source-write:
+    strength: MUST
+    statement: Every strict CLI command that successfully writes an artifact a generated document is rendered from MUST, after that write commits, re-render each generated document that already exists on disk and no longer matches its sources, MUST name the re-rendered document paths in the result it emits, in its structured result where it emits one and in its reported output otherwise, MUST leave a generated document that is absent from disk absent, and MUST skip a target whose source artifact cannot be read, so that a source write never leaves a committed generated document stale.
+    scenarios:
+      stale-document-is-rerendered-by-the-writing-command:
+        - GIVEN: a workflow whose generated document exists on disk and whose sources a command is about to change
+        - WHEN: that command completes a successful source write
+        - THEN: the generated document on disk matches its sources and the command's structured result names the re-rendered document path
+      absent-document-is-not-created:
+        - GIVEN: a workflow whose generated document has never been rendered and is absent from disk
+        - WHEN: a command completes a successful source write
+        - THEN: no generated document is created, and the command's structured result names no re-rendered path
+      unreadable-source-is-skipped:
+        - GIVEN: a workflow whose generated document exists on disk but whose source artifact is missing or unreadable
+        - WHEN: a command completes a successful source write
+        - THEN: the command completes without failing on the unrenderable target and the source write remains committed
+      rejected-write-renders-nothing:
+        - GIVEN: a command invocation whose source mutation is rejected
+        - WHEN: the command exits non-zero without writing the source
+        - THEN: no generated document is re-rendered and the document on disk is left exactly as it was
+  cli-bundled-asset-sequence-entry-creation:
+    strength: MUST
+    statement: The system MUST let a caller create one new entry in a bundled asset's sequence through the same named field-addressing arguments that edit an existing field, by addressing the position immediately after the sequence's last entry, and MUST keep refusing an addressed position beyond that one with a deterministic diagnostic.
+    scenarios:
+      next-position-creates-an-entry:
+        - GIVEN: a bundled asset holding a sequence of mapping entries
+        - WHEN: a caller addresses fields under the position immediately after the last entry through the asset's editing command
+        - THEN: a new entry carrying exactly those fields is appended, every existing entry and unnamed field is unchanged, and the command exits zero
+      a-position-beyond-the-next-one-is-refused:
+        - GIVEN: a bundled asset holding a sequence of mapping entries
+        - WHEN: a caller addresses a position more than one past the last entry
+        - THEN: the command exits non-zero with a diagnostic naming the out-of-range position, and the asset and the embedded bundle are byte-identical to their pre-write content
+      restating-an-existing-position-updates-it:
+        - GIVEN: a bundled asset whose sequence already holds an entry at an addressed position
+        - WHEN: a caller restates one field under that position
+        - THEN: only that field is overwritten, every sibling field of the entry is preserved, and repeating the same invocation changes nothing further
+      a-required-empty-sequence-is-creatable:
+        - GIVEN: a bundled asset contract that requires a sequence field whose correct value for a new entry is empty
+        - WHEN: a caller creates that sequence at its absent addressed path through the asset's editing command
+        - THEN: the entry is written with an empty sequence at that field, the candidate satisfies its declared contract, and the command exits zero
+      creating-a-sequence-over-recorded-content-is-refused:
+        - GIVEN: a bundled asset whose addressed path already records content
+        - WHEN: a caller requests empty-sequence creation at that path
+        - THEN: the command exits non-zero naming the recorded content, and the asset is byte-identical to its pre-write content
+      restating-an-authored-entry-stays-idempotent:
+        - GIVEN: a bundled asset whose sequence entry was authored by a set of field edits including empty-sequence creation
+        - WHEN: the identical edits are supplied again
+        - THEN: the command exits zero and the asset is byte-identical, because creation over an already-empty sequence is accepted as the no-op it is
+  cli-bundled-asset-candidates-validate-against-their-declared-contract:
+    strength: MUST
+    statement: The system MUST validate a bundled asset's complete candidate document against the contract its own declared schema states before committing, rather than against a weaker shape assertion, so an entry of the wrong type or an entry missing required fields is refused before the write.
+    scenarios:
+      an-incomplete-entry-is-refused:
+        - GIVEN: a bundled asset whose declared contract requires several fields on every entry of a sequence
+        - WHEN: a caller creates a new entry carrying only some of those fields
+        - THEN: the command exits non-zero naming the missing fields, and the recorded asset is unchanged
+      a-valid-candidate-still-commits:
+        - GIVEN: a bundled asset and a candidate that satisfies its declared contract
+        - WHEN: the caller commits the edit through the asset's editing command
+        - THEN: the write is accepted, the embedded bundle is regenerated in the same transaction, and the command exits zero
+      a-scalar-in-a-sequence-of-mappings-is-refused:
+        - GIVEN: a bundled asset whose declared contract requires every entry of a sequence to be a mapping
+        - WHEN: a caller appends a scalar value to that sequence through the asset's editing command
+        - THEN: the command exits non-zero, neither the asset nor the embedded bundle is written, and the diagnostic names both the invalid candidate and the runnable form that does create an entry
+  cli-bundled-asset-edits-preserve-comments:
+    strength: MUST
+    statement: Field edits through schema-edit, template-edit, sample-edit, and fixture-edit that change a scalar or add or remove a key or sequence entry of a block collection MUST leave every line of the asset the edit does not address byte-for-byte unchanged, including comments, blank lines, folded scalars, and line endings; any other edit MUST keep the comment text of every node it does not address; and the written asset MUST parse to the same data as the validated edited candidate.
+    scenarios:
+      scaffold-comments-survive-rule-edit:
+        - GIVEN: the init scaffold config, which carries guidance comments
+        - WHEN: template-edit sets one rules.change entry
+        - THEN: only that entry's line changes and every comment remains
+  cli-bundled-asset-keys-accept-listed-forms:
+    strength: MUST
+    statement: The bundled-asset editing commands MUST accept an asset key in every form their help or the matching list command prints, including a key that starts with the family directory name or with the strict-spec-driven/ template prefix, and MUST resolve it to the single listed asset rather than to a nested doubled path.
+    scenarios:
+      documented-key-form-resolves:
+        - GIVEN: the scaffold config asset
+        - WHEN: template-edit is given scaffold/config.yaml or strict-spec-driven/scaffold/config.yaml
+        - THEN: the edit addresses templates/strict-spec-driven/scaffold/config.yaml

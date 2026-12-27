@@ -20,12 +20,14 @@ const CONFIG_VALUE_FLAGS = new Set([
   "regression-meaning", "regression-unavailable-behavior", "coverage-threshold", "coverage-include",
   "coverage-exclude", "maintenance-check", "remove-rule", "remove-coverage-include",
   "remove-coverage-exclude", "remove-maintenance-check", "citation-test-glob", "remove-citation-test-glob",
+  "statement-max-length",
 ]);
 
 const CONFIG_BOOLEAN_FLAGS = new Set([
   "remove-preferred-human-language", "remove-context", "remove-regression-method",
   "remove-regression-command", "remove-regression-meaning", "remove-regression-unavailable-behavior",
   "remove-coverage", "require-regression-evidence", "remove-require-regression-evidence",
+  "remove-statement-max-length",
 ]);
 
 function parseConfigEditArgs(argv: string[]): WorkflowConfigAuthorInput {
@@ -60,6 +62,10 @@ function parseConfigEditArgs(argv: string[]): WorkflowConfigAuthorInput {
   if (thresholdText !== undefined && (!Number.isFinite(threshold) || threshold! < 0 || threshold! > 100)) {
     throw new Error("--coverage-threshold must be a number from 0 through 100");
   }
+  const maxLengthText = scalar("statement-max-length");
+  if (maxLengthText !== undefined && !/^[1-9]\d*$/.test(maxLengthText)) {
+    throw new Error("--statement-max-length must be a positive integer");
+  }
 
   return {
     preferredHumanLanguage: scalar("preferred-human-language"),
@@ -88,6 +94,8 @@ function parseConfigEditArgs(argv: string[]): WorkflowConfigAuthorInput {
     removeCoverage: flags["remove-coverage"] !== undefined,
     requireRegressionEvidence: flags["require-regression-evidence"] !== undefined,
     removeRequireRegressionEvidence: flags["remove-require-regression-evidence"] !== undefined,
+    statementMaxLength: maxLengthText === undefined ? undefined : Number(maxLengthText),
+    removeStatementMaxLength: flags["remove-statement-max-length"] !== undefined,
   };
 }
 

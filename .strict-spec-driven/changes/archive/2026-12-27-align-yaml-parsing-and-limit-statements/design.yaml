@@ -1,0 +1,31 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: align-yaml-parsing-and-limit-statements
+approach:
+  - Pass js-yaml's CORE_SCHEMA in the one shared parse function, route the remaining direct js-yaml callers through it, and drop the timestamp and merge handling the comment-preserving writer carried only to match the old default schema.
+  - Add a small module that owns reading the configured limit and producing the diagnostics; verify calls it beside the citation gate, and ready inherits it because the author can satisfy it at proposal time.
+decisions:
+  keep-default-dump-schema:
+    decision: Keep serializing with js-yaml's default schema.
+    rationale: The default schema quotes date-like and merge-like strings, so written files read identically under the old CLI, the new CLI, and the viewers; dumping with the core schema would unquote every recorded date.
+  drop-merge-keys:
+    decision: Stop expanding << merge keys and treat them as ordinary keys, as the viewers already do.
+    rationale: Merge keys are not part of the YAML 1.2 core schema and no recorded, bundled, or example artifact uses one; keeping them only in the CLI would preserve the divergence this change removes. Aliases keep working.
+  limit-is-opt-in:
+    decision: Trigger the length gate only by a configured maximum.
+    rationale: The workflow-scope-discipline standard rule new-blocking-gates-are-opt-in forbids a gate that blocks an existing project after an upgrade.
+  never-block-shortening:
+    decision: Accept a MODIFIED statement over the limit when it is no longer than the recorded one.
+    rationale: Archive replaces the whole requirement, so changing only a scenario restates the statement; blocking that would force unrelated rewrites into small changes.
+  limit-value:
+    decision: Record a limit of 500 characters in this repository.
+    rationale: It is above the length of four in five recorded statements, so it stops outliers without constraining ordinary requirements.
+alternatives:
+  - option: Put maxLength in the main-spec and delta-spec schemas.
+    reason: It would invalidate already recorded specs here and in every external project, and could not be tuned or left off per project.
+  - option: Switch the viewers to the CLI's default schema instead.
+    reason: The zcode viewer requirement already mandates core-schema parsing and values displayed exactly as written, which Date conversion breaks.
+risks:
+  - An external project relying on << merge keys or explicit !!timestamp and !!binary tags in a strict artifact will now see a schema or parse error.

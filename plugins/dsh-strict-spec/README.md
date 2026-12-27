@@ -123,20 +123,21 @@ default, enabled.
 
 ## Supported dsh Releases
 
-The plugin declares `engines.dsh` as `>=0.3.0-rc.1 <0.3.1` and was built and
-regression-tested against dsh `0.3.0-rc.1`. In a dsh release outside that range
-it registers no document UI at all rather than showing a partially working
-viewer.
+One package serves two dsh lines. The plugin declares `engines.dsh` as
+`>=0.3.0-rc.1 <0.3.1 || >=0.4.0-rc.1 <0.4.1`, is built against dsh
+`0.4.0-rc.1`, and was loaded in real `0.3.0-rc.5` and `0.4.0-rc.1` hosts. In a
+dsh release outside that range it registers no document UI at all rather than
+showing a partially working viewer.
 
 ## Install Into the Web Client
 
 Install the published release tarball by URL — no checkout, no build step, no
 npm account. Pick the latest `plugin-v*` tag from the repository's [Releases
 page](https://github.com/kw12121212/strict-spec-driven/releases) and install
-its tarball (0.13.0 shown):
+its tarball (0.14.0 shown):
 
 ```sh
-dsh plugin --profile web add https://github.com/kw12121212/strict-spec-driven/releases/download/plugin-v0.13.0/dsh-plugin-strict-spec-0.13.0.tgz
+dsh plugin --profile web add https://github.com/kw12121212/strict-spec-driven/releases/download/plugin-v0.14.0/dsh-plugin-strict-spec-0.14.0.tgz
 ```
 
 When a registry release exists, the name form works too:
@@ -190,7 +191,7 @@ Remove the plugin with `dsh plugin --profile web remove dsh-plugin-strict-spec`.
 
 ## Upgrading the dsh Host
 
-The plugin is pinned to the dsh release it was built against (see
+The plugin is pinned to the dsh lines it was verified on (see
 `engines.dsh` above), and widening that pin is its own planned change under
 this repository's narrow-engines-dsh-pin technical standard — never bump the
 pin as a side effect of another change. After upgrading the dsh host:
@@ -198,9 +199,14 @@ pin as a side effect of another change. After upgrading the dsh host:
 1. Check the running release with `dsh --version` against the pinned range.
 2. Missing *Strict documents* panel? That is the pin, not a broken install:
    outside the pinned range the plugin deliberately registers no document UI.
-3. Plan a change that bumps `engines.dsh` in
-   `plugins/dsh-strict-spec/package.json` to the new patch line, retests the
-   viewer against that release, and lands any adapter fixes it needs.
+3. Plan a change that adds the new patch line to `engines.dsh` in
+   `plugins/dsh-strict-spec/package.json` (and drops a line no longer
+   supported), retests the viewer in a real host of every line that remains,
+   and lands any adapter fixes it needs. Move the
+   `@deepseek-ai/*` devDependencies to the same release and check that
+   `bun.lock` holds no transitive `@deepseek-ai/dsh-*` package from an older
+   one: `bun install` keeps those, and mixed releases hide contract changes
+   from `bun run lint`.
 4. In that change's checkout, rebuild (`bun install && bun run build` inside
    `plugins/dsh-strict-spec`) and, for a tarball install, pack and add again;
    a `link:` install keeps pointing at the checkout and only needs the
@@ -208,10 +214,9 @@ pin as a side effect of another change. After upgrading the dsh host:
 5. Restart `dsh web` (fully quit Desktop first) so the profile recomposes, and
    refresh the page.
 
-The commands in this SOP that run today — build, `link:` install into an
-isolated profile, host boot, and browser load of both entry points — were
-verified against dsh 0.2.1-rc.2. The future-release leg (steps 3–4 against a
-host outside the pinned range) cannot be run until such a release exists.
+This procedure was last followed for dsh `0.3.0-rc.5` and `0.4.0-rc.1`: build,
+tarball install into an isolated profile, host boot, and browser load of both
+entry points.
 
 ## Install Into the Desktop Profile
 

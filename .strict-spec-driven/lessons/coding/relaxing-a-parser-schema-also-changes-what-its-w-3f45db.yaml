@@ -1,0 +1,19 @@
+schema: strict-spec-driven/lesson/v1
+schema_version: 1
+artifact_type: lesson
+schema_file: templates/strict-spec-driven/schemas/lesson.yaml
+lesson:
+  id: relaxing-a-parser-schema-also-changes-what-its-w-3f45db
+  title: Relaxing a parser schema also changes what its writers may leave unquoted
+category: coding
+status: active
+created_at: '2026-12-27T09:04:16.180Z'
+updated_at: '2026-12-27T09:04:16.180Z'
+context: Switching the shared YAML reader from the js-yaml default schema to the core schema, while serialization was meant to stay unchanged.
+observation: The comment-preserving writer decided whether to quote a scalar by asking the reader whether the plain form would be misread. Once the reader stopped treating dates as timestamps, the writer would have begun emitting new dates unquoted, although the dump path still quoted them.
+takeaway: When a reader setting changes, find every writer that uses the reader as its oracle and pin its output independently, here by also comparing with the serializer.
+applies_when: Changing parser options or schema while a writer decides quoting or escaping by reading its own output back.
+occurrences:
+  - origin: align-yaml-parsing-and-limit-statements
+    date: '2026-12-27'
+    evidence: plainWouldMisread in src/yaml-document-preserve.ts; regression shape date-like-string in test/suites/authoring-overhead.ts

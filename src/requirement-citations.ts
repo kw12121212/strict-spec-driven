@@ -64,13 +64,14 @@ type MainSpecRecord = {
   specId: string;
   artifactPath: string;
   requirementIds: string[];
+  requirements: Record<string, unknown>;
 };
 
 export function citationToken(specId: string, requirementId: string): string {
   return `[req:${specId}#${requirementId}]`;
 }
 
-function asRecord(value: unknown): Record<string, unknown> | undefined {
+export function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 }
 
@@ -83,17 +84,20 @@ function toPosix(relativePath: string): string {
   return relativePath.split(path.sep).join("/");
 }
 
-/** The configured test source globs, or undefined when the config declares none. */
-export function readCitationTestGlobs(rootDir: string): string[] | undefined {
+/** The workflow config as a mapping, or undefined when it is absent or unreadable. */
+export function readWorkflowConfig(rootDir: string): Record<string, unknown> | undefined {
   const configPath = path.join(rootDir, CONFIG_PATH);
   if (!existsSync(configPath)) return undefined;
-  let config: unknown;
   try {
-    config = parseYamlDocument<unknown>(readFileSync(configPath, "utf8"), { source: CONFIG_PATH });
+    return asRecord(parseYamlDocument<unknown>(readFileSync(configPath, "utf8"), { source: CONFIG_PATH }));
   } catch {
     return undefined;
   }
-  const globs = asRecord(asRecord(config)?.requirement_citations)?.test_globs;
+}
+
+/** The configured test source globs, or undefined when the config declares none. */
+export function readCitationTestGlobs(rootDir: string): string[] | undefined {
+  const globs = asRecord(readWorkflowConfig(rootDir)?.requirement_citations)?.test_globs;
   if (!Array.isArray(globs)) return undefined;
   const values = globs.filter((entry): entry is string => typeof entry === "string" && entry.length > 0);
   return values.length > 0 ? values : undefined;
@@ -206,12 +210,13 @@ export function readMainSpecRequirements(rootDir: string): MainSpecRecord[] {
     if (artifact?.artifact_type !== "main_spec") continue;
     const specId = asRecord(artifact.spec)?.id;
     if (typeof specId !== "string" || specId.length === 0) continue;
-    records.push({ specId, artifactPath, requirementIds: Object.keys(asRecord(artifact.requirements) ?? {}) });
+    const requirements = asRecord(artifact.requirements) ?? {};
+    records.push({ specId, artifactPath, requirementIds: Object.keys(requirements), requirements });
   }
   return records.sort((left, right) => compareText(left.specId, right.specId));
 }
 
-function readDeltaSpecs(rootDir: string, changeName: string): DeltaSpecFile[] {
+export function readDeltaSpecs(rootDir: string, changeName: string): DeltaSpecFile[] {
   const deltas: DeltaSpecFile[] = [];
   const specsDir = path.join(rootDir, STRICT_WORKFLOW_DIR, "changes", changeName, "specs");
   for (const deltaPath of listYamlFiles(specsDir)) {

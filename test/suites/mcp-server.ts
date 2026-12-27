@@ -309,7 +309,7 @@ export async function runMcpServerSuite(context: TestContext): Promise<void> {
       && !roadmapBackedProposePrompt.includes("numeric shorthand")
       && roadmapBackedProposePrompt.includes("roadmap-recommend --milestone")
       && roadmapBackedProposePrompt.includes("do not auto-invoke strict-spec-auto"),
-    "[req:cli-foundation#cli-propose-roadmap-backed-guidance] MCP propose prompt renders roadmap-backed proposal guidance that passes the selector through unchanged when roadmapItem is supplied",
+    "[req:cli-roadmap#cli-propose-roadmap-backed-guidance] MCP propose prompt renders roadmap-backed proposal guidance that passes the selector through unchanged when roadmapItem is supplied",
   );
   const archivePrompt = promptsModule.renderStrictPrompt("strict_archive_change", { change: "demo-change" }).messages[0]?.content.text ?? "";
   context.assert(
