@@ -94,8 +94,9 @@ roadmap-status` 报告该里程碑的所有计划变更都已完成时目标完�
 
 ## 支持的 dsh 版本
 
-插件声明的 `engines.dsh` 为 `>=0.3.0-rc.1 <0.3.1`，并针对 dsh `0.3.0-rc.1`
-构建和回归测试。在该范围之外的 dsh 版本中，插件不注册任何文档界面，而不是
+同一个安装包支持两条 dsh 版本线。插件声明的 `engines.dsh` 为
+`>=0.3.0-rc.1 <0.3.1 || >=0.4.0-rc.1 <0.4.1`，基于 dsh `0.4.0-rc.1` 构建，并在真实的
+`0.3.0-rc.5` 和 `0.4.0-rc.1` 宿主中加载验证过。在该范围之外的 dsh 版本中，插件不注册任何文档界面，而不是
 显示部分可用的查看器。
 
 ## 安装到 Web 客户端
@@ -148,7 +149,7 @@ dsh web
 
 ## 升级 dsh 宿主
 
-插件固定在其构建时所针对的 dsh 版本上（见上文 `engines.dsh`），按照本仓库
+插件固定在经过验证的 dsh 版本线上（见上文 `engines.dsh`），按照本仓库
 narrow-engines-dsh-pin 技术标准，放宽该范围本身就是一次独立的 planned
 change——绝不在其他变更里顺手改动。升级 dsh 宿主之后：
 
@@ -156,16 +157,17 @@ change——绝不在其他变更里顺手改动。升级 dsh 宿主之后：
 2. 找不到 *Strict 文档* 面板？这是版本范围在起作用，不是安装坏了：超出范围时
    插件刻意不注册任何文档界面。
 3. 规划一次独立变更，把 `plugins/dsh-strict-spec/package.json` 的
-   `engines.dsh` 提升到新的补丁线，针对该版本重新测试查看器，并随变更落地
-   所需的适配修正。
+   `engines.dsh` 加入新的补丁线（并去掉不再支持的版本线），在保留的每条版本线的
+   真实宿主上重新测试查看器，并随变更落地所需的适配修正。同时把 `@deepseek-ai/*` devDependencies 升到同一版本，并确认
+   `bun.lock` 里没有旧版本的 `@deepseek-ai/dsh-*` 传递依赖：`bun install` 会保留
+   它们，而版本混杂会让 `bun run lint` 发现不了接口变化。
 4. 在该变更的 checkout 中重新构建（在 `plugins/dsh-strict-spec` 内执行
    `bun install && bun run build`）；tarball 安装需要重新打包并再次 add，
    `link:` 安装持续指向 checkout，只需重新构建。
 5. 重启 `dsh web`（Desktop 需先完全退出）让 profile 重新组合，然后刷新页面。
 
-本 SOP 中今天可执行的命令——构建、`link:` 安装到隔离 profile、启动宿主、在
-浏览器中加载两个入口——均已对 dsh 0.2.1-rc.2 实测验证；面向未来版本的步骤
-（第 3–4 步针对超出范围的宿主）在该版本发布之前无法实际运行。
+本流程最近一次在 dsh `0.3.0-rc.5` 和 `0.4.0-rc.1` 上完整执行过：构建、tarball 安装到隔离
+profile、启动宿主、在浏览器中加载两个入口。
 
 ## 安装到 Desktop profile
 

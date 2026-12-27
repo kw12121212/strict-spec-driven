@@ -1,6 +1,6 @@
 # Preloaded before any bun run from the repository root links its module
 # graph. Registers the dsh UI primitives stand-in for the test suites: the
-# pinned 0.3.0-rc.1 line ships its React components only as the browser
+# pinned 0.4.0-rc.1 line ships its React components only as the browser
 # `/client` ModuleLoader bundle, so the package root resolves under bun to the
 # host-entry stub and the component suite's static imports cannot link the
 # real components. Runs inside plugins/dsh-strict-spec (its builds) use their

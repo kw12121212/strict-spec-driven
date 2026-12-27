@@ -294,7 +294,7 @@ const INLINED_MARKERS: ReadonlyArray<{ moduleId: string; marker: string }> = [
  * runtime subpath, react itself, and the shared virtualizer the tree's
  * viewport consumes — three ids the pinned line's `immediately` row
  * `@deepseek-ai/dsh-client-ui-react` provides (verified against the
- * published 0.3.0-rc.1 web kernel and that package's served bundle), the
+ * published 0.4.0-rc.1 web kernel and that package's served bundle), the
  * shared store module the discovery model's store exposure consumes, and
  * the shared primitives module the tree and renderer components consume.
  */
@@ -582,8 +582,8 @@ export async function runDshPluginSuite(context: TestContext): Promise<void> {
     "the package points npm consumers at the plugin subdirectory via repository.directory",
   );
   context.assert(
-    manifest.engines?.dsh === ">=0.3.0-rc.1 <0.3.1",
-    "engines.dsh is pinned to the 0.3.0 patch line from the pinned next-tag release",
+    manifest.engines?.dsh === ">=0.3.0-rc.1 <0.3.1 || >=0.4.0-rc.1 <0.4.1",
+    "engines.dsh names exactly the 0.3.0 and 0.4.0 patch lines the plugin was verified on",
     `actual: ${manifest.engines?.dsh ?? "absent"}`,
   );
   context.assert(manifest.dsh?.bundle?.patch === "./cordis.patch.yml", "dsh.bundle points at the cordis patch file");
@@ -623,7 +623,7 @@ export async function runDshPluginSuite(context: TestContext): Promise<void> {
   // apply path reads, or the fiber activates before the face exists.
   const clientSource = readFileSync(path.join(PLUGIN_ROOT, "src", "client.ts"), "utf8");
   const clientInject = /export const inject\s*=\s*\[([^\]]*)\]/.exec(clientSource)?.[1] ?? "";
-  for (const face of ['"remote"', '"remote.workspaceFiles"', '"remote.commands"']) {
+  for (const face of ['"typert"', '"remote"', '"remote.workspaceFiles"', '"remote.commands"']) {
     context.assert(clientInject.includes(face), `the client entry's inject export declares ${face}`, `inject export: [${clientInject}]`);
   }
   context.assert(

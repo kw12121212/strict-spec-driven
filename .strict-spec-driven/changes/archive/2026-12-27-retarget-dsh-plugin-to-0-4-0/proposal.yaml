@@ -1,0 +1,31 @@
+schema: strict-spec-driven/change-proposal/v1
+schema_version: 1
+artifact_type: change_proposal
+schema_file: templates/strict-spec-driven/schemas/change-proposal.yaml
+change:
+  id: retarget-dsh-plugin-to-0-4-0
+  status: proposed
+  lane: light
+summary:
+  what:
+    - 'Support the dsh 0.3.0 and 0.4.0 release lines from one dsh-strict-spec package: build against 0.4.0-rc.1, with every @deepseek-ai/dsh-* devDependency on it and schemastery following to ~3.21.0, and declare engines.dsh as the union of both patch lines.'
+    - 'Address workspace files in the form the running host takes: the plain workspace-relative path on the 0.3.0 wire, and on the 0.4.0 wire a location built from the Session root found in the host session catalog.'
+    - Type-check the client entry against the published 0.4.0 remote faces again instead of casting past them, keeping a cast only on the 0.3.0 branch.
+  why:
+    - The running dsh hosts are on 0.4.0-rc.1, outside the plugin pin, so they load no document UI.
+    - The 0.4.0 host refuses the workspace-relative string paths the plugin sends, so moving the pin alone would load a viewer whose every read fails, and the entry cast hid that break from the type check.
+scope:
+  in:
+    - plugins/dsh-strict-spec/package.json and bun.lock, with every transitive @deepseek-ai package re-resolved onto the 0.4.0-rc.1 line
+    - Model, host, and bundle-shape suites, version comments, and the supported-release text of both plugin READMEs
+    - The workspace-files port adapter, its per-line address forms, a Session root resolver, and the client entry wiring
+    - The narrow-engines-dsh-pin technical rule, which now admits several verified patch lines
+  out:
+    - 'Publishing a plugin version: the release commit, tag, and registry publish stay their own change'
+    - New viewer behavior built on 0.4.0 host features
+    - Releases outside the two patch lines, including any future 0.3.1 or 0.4.1
+unchanged_behavior:
+  - The viewer shows the chosen Session workspace with the same tree, document rendering, navigation, watches, and localization
+  - A dsh release outside the declared range still registers no document UI
+  - Model modules keep addressing documents by workspace-relative paths behind the plugin-owned port
+  - The plugin package version, files allowlist, and cordis bundle patch

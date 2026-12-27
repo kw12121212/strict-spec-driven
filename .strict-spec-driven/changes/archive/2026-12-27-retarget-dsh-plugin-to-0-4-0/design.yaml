@@ -1,0 +1,40 @@
+schema: strict-spec-driven/change-design/v1
+schema_version: 1
+artifact_type: change_design
+schema_file: templates/strict-spec-driven/schemas/change-design.yaml
+change: retarget-dsh-plugin-to-0-4-0
+approach:
+  - 'Move the dependency line and pin together, then let the compiler name the contract breaks: with every @deepseek-ai package on one line the published remote faces compose onto ctx.remote again, so the entry drops its cast and the port adapter is fixed until it satisfies the real types.'
+  - Keep the model on workspace-relative paths. The one adapter that already owns the wire joins each path to the Session root and passes the execution host id, with the root read per call from the host session catalog so a Session that changes directory is followed as it was when the host derived the root.
+decisions:
+  no-scene-applies:
+    decision: No delta scene and no delta spec are recorded.
+    rationale: The viewer requirements state that a surface shows the chosen Session workspace and name no wire shape or dsh version, so no actor step, precondition, or exception changes.
+  session-root-from-catalog:
+    decision: A resolver reads the projected execution host and working directory of a Session, asking the host to refresh projections when the execution host is not known yet, and falls back to the directory recorded in the catalog row.
+    rationale: The 0.4.0 host authorizes a location against the Session host and root, and a list row never carries the execution host, so reading the row alone would address the wrong machine for a Session running remotely.
+  drop-remote-cast:
+    decision: The client entry passes ctx.remote uncast to the command port and to the 0.4.0 address form, loading the published remote type halves; only the 0.3.0 address form keeps a cast.
+    rationale: The cast was introduced because the namespaces did not compose, but the lockfile had kept 86 transitive dsh packages on 0.2.1-rc.2; on one line they compose, so the next wire change on the newest line is a lint failure. The 0.3.0 wire has no published types in the build, so its cast is confined to that one branch.
+  engines-names-two-patch-lines:
+    decision: engines.dsh becomes >=0.3.0-rc.1 <0.3.1 || >=0.4.0-rc.1 <0.4.1.
+    rationale: The operator asked for both lines from one package. Naming each verified patch line, instead of one open span, keeps a future 0.4.1 out until it is tested, which matters because the wire broke between these two lines.
+  read-address-form-from-descriptor:
+    decision: The entry reads the parameter name in the workspaceFiles/list descriptor that the host client registered, and picks the address form from it.
+    rationale: The descriptor is the contract the running client encodes calls with and is public on both lines, so the choice needs no version string, no failed first call, and no dependence on error text.
+  dotted-remote-service-names:
+    decision: The inject list keeps remote.workspaceFiles and remote.commands.
+    rationale: dsh 0.4.0 renamed these services with a colon but normalises the dotted form, while 0.3.0 knows only the dotted form.
+alternatives:
+  - option: Only move the version pin and rebuild
+    reason: Every list, read, and watch would be refused by the 0.4.0 host as a bad request while lint and the scripted-fake suites stayed green.
+  - option: Pass absolute paths through every model module
+    reason: It spreads a host addressing detail across the tree, loader, refresh, and persisted selection state that key documents by workspace-relative path.
+  - option: Send a location first and retry with a path when the host refuses it
+    reason: It ties support to how each release words a rejection and turns a genuine bad request into a silent retry.
+  - option: Publish one plugin release per dsh line
+    reason: Operators who switch hosts would have to reinstall the plugin each time, which is the problem being solved.
+risks:
+  - Re-resolving the lockfile also moves some third-party development packages inside their declared ranges.
+  - The types describe only the 0.4.0 wire, so the 0.3.0 form rests on a strict scripted fake and a real-host check rather than the compiler.
+  - On the 0.4.0 line a Session with no recorded directory cannot be addressed by the client, where the 0.3.0 host falls back to its own default root; the viewer reports the failure instead of showing a tree.

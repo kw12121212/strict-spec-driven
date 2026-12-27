@@ -32,7 +32,7 @@ const root = path.resolve(import.meta.dir, "..");
  * create a second React instance or a second Cordis context whose hooks and
  * fibers do not match the host's, breaking slot rendering only at runtime.
  *
- * Every id here sits in the pinned 0.3.0-rc.1 line's shared baseline: the
+ * Every id here sits in the pinned 0.4.0-rc.1 line's shared baseline: the
  * shell kernel's frozen module table provides cordis, zod, and
  * dsh-client-store, while the `immediately` row `@deepseek-ai/dsh-client-ui-react`
  * provides react, react-dom, their subpaths, and `@tanstack/react-virtual`

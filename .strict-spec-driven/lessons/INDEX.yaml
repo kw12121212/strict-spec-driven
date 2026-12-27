@@ -444,6 +444,11 @@ categories:
       status: active
       occurrences: 1
       path: .strict-spec-driven/lessons/tooling/a-generate-removal-substring-also-matches-the-en-aa8bf8.yaml
+    bumping-direct-pins-leaves-transitive-peers-on-t-20eeaa:
+      title: Bumping direct pins leaves transitive peers on the old release line
+      status: active
+      occurrences: 1
+      path: .strict-spec-driven/lessons/tooling/bumping-direct-pins-leaves-transitive-peers-on-t-20eeaa.yaml
   ui:
     a-shared-dsh-ui-package-drags-its-dependency-clo-81fa91:
       title: A shared dsh UI package drags its dependency closure into the plugin

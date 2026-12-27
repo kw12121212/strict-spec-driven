@@ -2,18 +2,23 @@
  * The workspace-files port: the only seam the discovery model uses to reach
  * the Session workspace.
  *
- * The interface mirrors the wire contract of the pinned dsh release's
- * `remote.workspaceFiles` namespace — every method takes the sessionId first,
- * because the Host derives the workspace root from it; `list` speaks
- * workspace-relative paths and reports direct children only, cut to the entry
- * cap with a `truncated` flag and no paging; `readBytes` without a range
+ * The interface mirrors the wire contract the supported dsh lines share in
+ * their `remote.workspaceFiles` namespace — every method takes the sessionId first,
+ * because the Host authorizes the call against that Session; `list` reports
+ * direct children only, cut to the entry cap with a `truncated` flag and no
+ * paging; `readBytes` without a range
  * returns the complete file under the complete-file cap; and `changes` yields
  * watch frames for one file or one directory's direct entries and is not
- * recursive. Expressing that seam as a plugin-owned interface keeps every
+ * recursive. Addressing is where the lines differ: the port always speaks
+ * workspace-relative paths, which the 0.3.0 wire takes as they are and the
+ * 0.4.0 wire takes as an absolute location, so the adapter is given the
+ * address form of the running host. Expressing that seam as a plugin-owned interface keeps every
  * model module free of dsh imports, so the whole model runs under
  * `bun test/run.ts` against a scripted fake while the client passes the real
- * remote face through `createRemotePort` unchanged.
+ * remote face through `createRemotePort`.
  */
+import { resolveWorkspacePath } from "@deepseek-ai/dsh-util-workspace-path";
+import type { SessionRootResolver } from "./sessionRoot.ts";
 
 /** One direct child of a listed workspace directory, as the wire reports it. */
 export interface DirectoryEntry {
@@ -107,6 +112,44 @@ export interface WorkspaceFilesPort {
  */
 export type RemoteOutcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: { readonly code?: string; readonly message?: string } };
 
+/** A file or directory as the wire addresses it. */
+export interface WorkspaceLocation {
+  /** Non-local execution host identifier; omitted for the local filesystem. */
+  readonly hostId?: string;
+  /** Absolute path on that host; the host refuses a relative one. */
+  readonly path: string;
+}
+
+/** Turns one Session's workspace-relative path into the address a wire takes. */
+export type WorkspaceAddresser<Address> = (sessionId: string, path: string) => Promise<Address>;
+
+/** The 0.3.0 address form: the host resolves the relative path itself. */
+export const addressByPath: WorkspaceAddresser<string> = async (_sessionId, path) => path;
+
+/** The 0.4.0 address form: an absolute path under the Session's own root. */
+export function addressByLocation(resolveRoot: SessionRootResolver): WorkspaceAddresser<WorkspaceLocation> {
+  return async (sessionId, path) => {
+    const { hostId, directory } = await resolveRoot(sessionId);
+    const absolute = resolveWorkspacePath(directory, path);
+    return hostId === undefined ? { path: absolute } : { hostId, path: absolute };
+  };
+}
+
+/** The slice of a generated method descriptor that names its address form. */
+export interface RemoteMethodShape {
+  readonly parameters: readonly { readonly name: string }[];
+}
+
+/**
+ * Whether the running host's wire takes plain paths, read from the method
+ * descriptor its own client registered. The parameter after the sessionId is
+ * named `path` on the 0.3.0 line and `location` from 0.4.0 on, so nothing is
+ * inferred from a version string or from how a wrong call fails.
+ */
+export function takesPlainPaths(list: RemoteMethodShape | undefined): boolean {
+  return list?.parameters[1]?.name === "path";
+}
+
 /**
  * The structural slice of the generated client remote the port adapts. The
  * shapes are the wire's own — `read`'s range and `readBytes`' options are
@@ -114,12 +157,12 @@ export type RemoteOutcome<T> = { readonly ok: true; readonly value: T } | { read
  * guard, and every method resolves the wire's result envelope — so a real
  * `ctx.remote` satisfies them without any dsh import in this module.
  */
-export interface RemoteWorkspaceFilesFace {
+export interface RemoteWorkspaceFilesFace<Address> {
   readonly workspaceFiles: {
-    list(sessionId: string, path: string, signal?: AbortSignal): Promise<RemoteOutcome<DirectoryListing>>;
-    read(sessionId: string, path: string, range: TextRange, signal?: AbortSignal): Promise<RemoteOutcome<TextPage>>;
-    readBytes(sessionId: string, path: string, options: ByteReadOptions, signal?: AbortSignal): Promise<RemoteOutcome<ByteWindow>>;
-    changes(sessionId: string, path: string, signal?: AbortSignal): AsyncIterable<WatchFrame>;
+    list(sessionId: string, address: Address, signal?: AbortSignal): Promise<RemoteOutcome<DirectoryListing>>;
+    read(sessionId: string, address: Address, range: TextRange, signal?: AbortSignal): Promise<RemoteOutcome<TextPage>>;
+    readBytes(sessionId: string, address: Address, options: ByteReadOptions, signal?: AbortSignal): Promise<RemoteOutcome<ByteWindow>>;
+    changes(sessionId: string, address: Address, signal?: AbortSignal): AsyncIterable<WatchFrame>;
   };
 }
 
@@ -142,14 +185,21 @@ function unwrapOutcome<T>(outcome: RemoteOutcome<T>): T {
  * wire's result envelope to plain values and thrown failures: a call that
  * passes no range or options still reaches the host as `{}`, never as
  * `undefined`, and a failed call rejects with the failure the model's
- * error-code reader expects.
+ * error-code reader expects. Every call is addressed first, so a Session
+ * whose root is unknown rejects the call the same way a host refusal does.
  */
-export function createRemotePort(remote: RemoteWorkspaceFilesFace): WorkspaceFilesPort {
+export function createRemotePort<Address>(remote: RemoteWorkspaceFilesFace<Address>, address: WorkspaceAddresser<Address>): WorkspaceFilesPort {
   return {
-    list: async (sessionId, path, signal) => unwrapOutcome(await remote.workspaceFiles.list(sessionId, path, signal)),
-    read: async (sessionId, path, range, signal) => unwrapOutcome(await remote.workspaceFiles.read(sessionId, path, range ?? {}, signal)),
-    readBytes: async (sessionId, path, options, signal) => unwrapOutcome(await remote.workspaceFiles.readBytes(sessionId, path, options ?? {}, signal)),
-    changes: (sessionId, path, signal) => remote.workspaceFiles.changes(sessionId, path, signal),
+    list: async (sessionId, path, signal) => unwrapOutcome(await remote.workspaceFiles.list(sessionId, await address(sessionId, path), signal)),
+    read: async (sessionId, path, range, signal) => unwrapOutcome(await remote.workspaceFiles.read(sessionId, await address(sessionId, path), range ?? {}, signal)),
+    readBytes: async (sessionId, path, options, signal) => unwrapOutcome(await remote.workspaceFiles.readBytes(sessionId, await address(sessionId, path), options ?? {}, signal)),
+    changes: async function* (sessionId, path, signal) {
+      const target = await address(sessionId, path);
+      // A watch closed while it was being addressed must never open a stream.
+      if (signal?.aborted !== true) {
+        yield* remote.workspaceFiles.changes(sessionId, target, signal);
+      }
+    },
   };
 }
 

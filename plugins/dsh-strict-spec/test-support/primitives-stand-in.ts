@@ -1,7 +1,7 @@
 /**
  * Runtime stand-in for the pinned line's UI primitives, installed for the
  * component suite through bun's mock.module before any plugin client module
- * loads. The 0.3.0-rc.1 line ships its React components only as the browser
+ * loads. The 0.4.0-rc.1 line ships its React components only as the browser
  * `/client` ModuleLoader bundle — the package root resolves under Node to the
  * host-entry stub that exports nothing but `apply` — so a test run cannot
  * import the real components. The stand-ins mirror the DOM contract the suite
