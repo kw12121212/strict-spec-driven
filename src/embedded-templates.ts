@@ -630,6 +630,14 @@ json_schema:
           items:
             type: string
             minLength: 1
+    requirement_statements:
+      type: object
+      additionalProperties: false
+      description: Requirement statement limits. max_length is the most characters a requirement statement may have when a change adds it or makes it longer; ready and verify enforce it only when it is recorded.
+      properties:
+        max_length:
+          type: integer
+          minimum: 1
 `,
   "strict-spec-driven/schemas/delta-scene.yaml": `schema: strict-spec-driven/schema/v1
 schema_version: 1

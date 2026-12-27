@@ -411,9 +411,9 @@ Projected from `.strict-spec-driven/specs/INDEX.yaml` and the main specs it refe
 | Spec | ID | Requirements |
 | --- | --- | --- |
 | [Architecture Document Domain Behavior](.strict-spec-driven/specs/architecture/domain-behavior.yaml) | `architecture-domain-behavior` | 7 |
-| [CLI Change Lifecycle](.strict-spec-driven/specs/cli/change-lifecycle.yaml) | `cli-change-lifecycle` | 45 |
+| [CLI Change Lifecycle](.strict-spec-driven/specs/cli/change-lifecycle.yaml) | `cli-change-lifecycle` | 47 |
 | [CLI Citations and Regression Evidence](.strict-spec-driven/specs/cli/evidence.yaml) | `cli-evidence` | 10 |
-| [CLI Foundation](.strict-spec-driven/specs/cli/foundation.yaml) | `cli-foundation` | 24 |
+| [CLI Foundation](.strict-spec-driven/specs/cli/foundation.yaml) | `cli-foundation` | 25 |
 | [CLI Change Artifact Generation](.strict-spec-driven/specs/cli/generation.yaml) | `cli-generation` | 26 |
 | [CLI Installer](.strict-spec-driven/specs/cli/installer.yaml) | `cli-installer` | 9 |
 | [CLI MCP Server and Installation](.strict-spec-driven/specs/cli/mcp.yaml) | `cli-mcp` | 40 |
@@ -551,6 +551,7 @@ Projected from `.strict-spec-driven/tech/`. MUST rules are binding; SHOULD rules
 - **MUST** `schemas-declare-contracts-in-the-enforced-dialect` — A registered strict YAML artifact schema MUST express its validation contract in the dialect the shared validator executes, so every rule the schema declares is actually checked; a validation path MUST NOT be described as validating a candidate against a declared contract when the schema behind it carries keywords the validator does not interpret.
 - **MUST** `contract-first-families-declare-no-unshipped-operation` — A repository-owned artifact family whose registered schema ships in a change that ships no command writing it MUST declare every mutation operation as not-applicable, MUST name no CLI owner and no direct-write path, and MUST record a reference side effect naming the later change that will flip the operations a command comes to own.
 - **MUST** `named-removal-prunes-the-container-it-empties` — A named-entry removal MUST also remove any grouping container the removal leaves empty — a keyed map, a nested flow, a category or area subdirectory, or a whole index whose contract requires at least one member — so the store after a removal is a state the family's own schema still accepts and a later write does not have to repair.
+- **MUST** `yaml-readers-share-the-core-schema` — Repository code under src/ and scripts/ MUST parse YAML through parseYamlDocument in src/yaml.ts rather than calling a YAML library directly, and a plugin model loader that cannot import that module MUST pass CORE_SCHEMA to its own parser.
 
 ### [ZCode Plugin Viewer Conventions](.strict-spec-driven/tech/zcode-plugin-conventions.yaml) (`zcode-plugin-conventions`) — ui
 

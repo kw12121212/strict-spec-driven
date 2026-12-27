@@ -63,3 +63,5 @@ maintenance:
 requirement_citations:
   test_globs:
     - test/**/*.ts
+requirement_statements:
+  max_length: 500

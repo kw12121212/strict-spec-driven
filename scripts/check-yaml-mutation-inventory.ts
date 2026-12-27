@@ -4,8 +4,8 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { load } from "js-yaml";
 import { COMMAND_REGISTRATION_ORDER } from "../src/cli/registry.js";
+import { parseYamlDocument } from "../src/yaml.js";
 
 const INVENTORY_PATH = "inventory/yaml-mutation-surfaces.yaml";
 const REGISTERED_COMMANDS = new Set<string>(COMMAND_REGISTRATION_ORDER);
@@ -174,7 +174,7 @@ export function validateYamlMutationInventory(options: InventoryValidationOption
       return { valid: false, inventoryPath, yamlPathCount: 0, mutationPathCount: 0, familyCount: 0, surfaceCount: 0, diagnostics };
     }
     try {
-      rawInventory = load(readFileSync(absoluteInventoryPath, "utf8"));
+      rawInventory = parseYamlDocument(readFileSync(absoluteInventoryPath, "utf8"));
     } catch (error) {
       addDiagnostic(diagnostics, "invalid-yaml", inventoryPath, error instanceof Error ? error.message : String(error));
       return { valid: false, inventoryPath, yamlPathCount: 0, mutationPathCount: 0, familyCount: 0, surfaceCount: 0, diagnostics };
@@ -442,7 +442,7 @@ function runCli(): void {
   const candidatePath = candidateIndex === -1 ? undefined : args[candidateIndex + 1];
   const rootArgument = args.filter((_, index) => index !== candidateIndex && index !== candidateIndex + 1)[0];
   const rootDir = rootArgument ? path.resolve(rootArgument) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-  const candidate = candidatePath ? load(readFileSync(path.resolve(candidatePath), "utf8")) : undefined;
+  const candidate = candidatePath ? parseYamlDocument(readFileSync(path.resolve(candidatePath), "utf8")) : undefined;
   const result = validateYamlMutationInventory({ rootDir, ...(candidate !== undefined ? { inventory: candidate } : {}) });
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   if (!result.valid) process.exitCode = 1;

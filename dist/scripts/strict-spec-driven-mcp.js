@@ -22012,6 +22012,14 @@ json_schema:
           items:
             type: string
             minLength: 1
+    requirement_statements:
+      type: object
+      additionalProperties: false
+      description: Requirement statement limits. max_length is the most characters a requirement statement may have when a change adds it or makes it longer; ready and verify enforce it only when it is recorded.
+      properties:
+        max_length:
+          type: integer
+          minimum: 1
 `,
   "strict-spec-driven/schemas/delta-scene.yaml": `schema: strict-spec-driven/schema/v1
 schema_version: 1
@@ -29580,50 +29588,14 @@ function renamed(from, to) {
     throw new Error("Function yaml." + from + " is removed in js-yaml 4. " + "Use yaml." + to + " instead, which is now safe by default.");
   };
 }
-var Type = type;
-var Schema = schema;
-var FAILSAFE_SCHEMA = failsafe;
-var JSON_SCHEMA = json;
 var CORE_SCHEMA = core2;
-var DEFAULT_SCHEMA = _default2;
 var load = loader.load;
 var loadAll = loader.loadAll;
 var dump = dumper.dump;
 var YAMLException = exception;
-var types = {
-  binary,
-  float,
-  map,
-  null: _null4,
-  pairs,
-  set,
-  timestamp,
-  bool,
-  int: int2,
-  merge: merge2,
-  omap,
-  seq,
-  str
-};
 var safeLoad = renamed("safeLoad", "load");
 var safeLoadAll = renamed("safeLoadAll", "loadAll");
 var safeDump = renamed("safeDump", "dump");
-var jsYaml = {
-  Type,
-  Schema,
-  FAILSAFE_SCHEMA,
-  JSON_SCHEMA,
-  CORE_SCHEMA,
-  DEFAULT_SCHEMA,
-  load,
-  loadAll,
-  dump,
-  YAMLException,
-  types,
-  safeLoad,
-  safeLoadAll,
-  safeDump
-};
 
 // src/yaml.ts
 function describeCodePoint(codePoint) {
@@ -29787,7 +29759,7 @@ function getYamlParseDetails(error) {
 }
 function parseYamlDocument(input, options) {
   try {
-    return load(input);
+    return load(input, { schema: CORE_SCHEMA });
   } catch (error) {
     if (error instanceof YamlParseError) {
       throw error;
@@ -30369,6 +30341,8 @@ var COMMAND_METADATA_ENTRIES = {
       { name: "--require-regression-evidence", arity: "boolean", description: "Set review_evidence.project_regression.require_cli_evidence to true, so verify and archive require evidence that evidence-run recorded against the current working tree." },
       { name: "--remove-require-regression-evidence", arity: "boolean", description: "Remove review_evidence.project_regression.require_cli_evidence, so verify stops requiring CLI-executed regression evidence." },
       { name: "--citation-test-glob", arity: "value", valueLabel: "<glob>", description: "Append one requirement_citations.test_globs entry naming test sources that verify and citation-status scan for [req:<spec-id>#<requirement-id>] citations; supports *, ** and ?, must be repository-relative without .. segments, and the scan skips node_modules, .git, and dist.", repeatable: true, repeatSemantics: "Repeated values append uniquely." },
+      { name: "--statement-max-length", arity: "value", valueLabel: "<characters>", description: "Set requirement_statements.max_length, a positive integer; ready and verify then block a requirement statement a change adds, or makes longer, beyond that many characters." },
+      { name: "--remove-statement-max-length", arity: "boolean", description: "Remove requirement_statements.max_length, so ready and verify stop limiting requirement statement length." },
       ...["rule", "coverage-include", "coverage-exclude", "maintenance-check", "citation-test-glob"].map((name) => ({ name: `--remove-${name}`, arity: "value", valueLabel: name === "rule" ? "<category>:<text>" : "<value>", description: `Remove only the exact named ${name.replaceAll("-", " ")}.`, repeatable: true, repeatSemantics: "Each occurrence removes one exact entry." })),
       ...["preferred-human-language", "context", "regression-method", "regression-command", "regression-meaning", "regression-unavailable-behavior", "coverage"].map((name) => ({ name: `--remove-${name}`, arity: "boolean", description: `Remove only the ${name.replaceAll("-", " ")} field.` }))
     ],
@@ -33331,7 +33305,7 @@ function listSpecIds(projectRoot) {
   const indexPath = strictPath(projectRoot, "specs/INDEX.yaml");
   if (!existsSync5(indexPath))
     return [];
-  const index = jsYaml.load(readFileSync5(indexPath, "utf8"));
+  const index = parseYamlDocument(readFileSync5(indexPath, "utf8"));
   return (index.specs ?? []).map((entry) => entry.id).filter((id) => typeof id === "string" && SAFE_ID.test(id)).sort();
 }
 function listYamlIds(directory) {
@@ -33412,7 +33386,7 @@ function readChangeArtifact(projectRoot, change, artifact) {
 }
 function readSpec(projectRoot, specId) {
   assertSafeId(specId);
-  const index = jsYaml.load(readYamlArtifact(projectRoot, "specs/INDEX.yaml"));
+  const index = parseYamlDocument(readYamlArtifact(projectRoot, "specs/INDEX.yaml"));
   const spec = index.specs?.find((entry) => entry.id === specId);
   if (!spec?.path)
     throw new Error(`strict spec not found: ${specId}`);
@@ -33433,7 +33407,7 @@ function readAndValidateYaml(filePath) {
     throw new Error(`strict resource artifact not found: ${filePath}`);
   const content = readFileSync5(filePath, "utf8");
   try {
-    jsYaml.load(content);
+    parseYamlDocument(content);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`malformed strict YAML resource: ${message}`);

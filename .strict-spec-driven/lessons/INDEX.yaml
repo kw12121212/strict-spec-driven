@@ -71,6 +71,11 @@ categories:
       status: active
       occurrences: 1
       path: .strict-spec-driven/lessons/coding/a-forced-delete-after-reading-that-nothing-exist-ddbe1b.yaml
+    relaxing-a-parser-schema-also-changes-what-its-w-3f45db:
+      title: Relaxing a parser schema also changes what its writers may leave unquoted
+      status: active
+      occurrences: 1
+      path: .strict-spec-driven/lessons/coding/relaxing-a-parser-schema-also-changes-what-its-w-3f45db.yaml
   documentation:
     adding-cli-mutation-guidance-to-a-document-enrol-18d554:
       title: Adding CLI-mutation guidance to a document enrolls it in the mutation inventory

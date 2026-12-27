@@ -344,6 +344,9 @@ export async function runAuthoringOverheadSuite(context: TestContext): Promise<v
       ["alias-and-merge", "base: &b\n  x: 1\nref: *b\nderived:\n  <<: *b\n  y: 2 # c\n", (value) => {
         (value.derived as Record<string, unknown>).y = 5;
       }, "base: &b\n  x: 1\nref: *b\nderived:\n  <<: *b\n  y: 5 # c\n"],
+      ["date-like-string", "day: later # keep\n", (value) => {
+        value.day = "2026-12-26";
+      }, "day: \"2026-12-26\" # keep\n"],
       ["numeric-keys", "responses:\n  200: ok # keep\n  404: missing\n", (value) => {
         (value.responses as Record<string, unknown>)["404"] = "gone";
       }, "responses:\n  200: ok # keep\n  404: gone\n"],

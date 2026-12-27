@@ -361,6 +361,30 @@ coverage — requirements per spec, how many are cited, the uncited ids, and any
 dangling citation — and always exits zero. A citation proves that a test points
 at a requirement, not that it tests it; `/strict-spec-review` judges relevance.
 
+## Requirement Statement Length
+
+A requirement statement that runs to a paragraph usually bundles several
+obligations, and because each statement is one line, a one-word edit shows up as
+a whole-line diff. A project can record a maximum length in characters:
+
+```bash
+strict-spec-cli config-edit --statement-max-length 500
+```
+
+`ready` and `verify` then block a change whose delta specs ADD a statement over
+the maximum, or MODIFY one to be both over the maximum and longer than the
+recorded statement; the diagnostic names the requirement, its length, and the
+limit. Split the requirement, or move detail into its scenarios. Statements
+already recorded over the maximum need no rewrite. The limit is opt-in: a
+project that records none sees no diagnostic, and
+`config-edit --remove-statement-max-length` turns it off.
+
+## YAML Values
+
+Strict artifacts are read under the YAML 1.2 core schema, by the CLI and the
+document viewers alike. An unquoted date such as `2026-12-26` stays the string
+written, and `<<` merge keys are not expanded; plain aliases still work.
+
 ## Change Intake Question Gate
 
 Proposal-oriented skills run a short change-intake gate after the requirement

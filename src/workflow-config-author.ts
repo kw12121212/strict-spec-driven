@@ -37,6 +37,8 @@ export type WorkflowConfigAuthorInput = {
   removeCoverage: boolean;
   requireRegressionEvidence: boolean;
   removeRequireRegressionEvidence: boolean;
+  statementMaxLength?: number;
+  removeStatementMaxLength: boolean;
 };
 
 export type WorkflowConfigAuthorResult = YamlMutationResult & {
@@ -90,7 +92,9 @@ function hasIntent(input: WorkflowConfigAuthorInput): boolean {
     || input.removeRegressionUnavailableBehavior
     || input.removeCoverage
     || input.requireRegressionEvidence
-    || input.removeRequireRegressionEvidence;
+    || input.removeRequireRegressionEvidence
+    || input.statementMaxLength !== undefined
+    || input.removeStatementMaxLength;
 }
 
 function mutateRules(candidate: RawRecord, input: WorkflowConfigAuthorInput): void {
@@ -203,6 +207,18 @@ function mutateRequirementCitations(candidate: RawRecord, input: WorkflowConfigA
   else candidate.requirement_citations = citations;
 }
 
+function mutateRequirementStatements(candidate: RawRecord, input: WorkflowConfigAuthorInput): void {
+  if (input.statementMaxLength === undefined && !input.removeStatementMaxLength) return;
+  if (input.statementMaxLength !== undefined && input.removeStatementMaxLength) {
+    throw new Error("--statement-max-length and --remove-statement-max-length cannot be combined");
+  }
+  const statements = asRecord(candidate.requirement_statements);
+  if (input.statementMaxLength !== undefined) statements.max_length = input.statementMaxLength;
+  else delete statements.max_length;
+  if (Object.keys(statements).length === 0) delete candidate.requirement_statements;
+  else candidate.requirement_statements = statements;
+}
+
 export function authorWorkflowConfig(rootDir: string, input: WorkflowConfigAuthorInput): WorkflowConfigAuthorResult {
   if (!hasIntent(input)) throw new Error("config-edit requires named semantic fields or removals");
   const absolutePath = path.join(rootDir, CONFIG_ARTIFACT_PATH);
@@ -219,6 +235,7 @@ export function authorWorkflowConfig(rootDir: string, input: WorkflowConfigAutho
   mutateReviewEvidence(candidate, input);
   mutateMaintenance(candidate, input);
   mutateRequirementCitations(candidate, input);
+  mutateRequirementStatements(candidate, input);
 
   const mutation = commitYamlMutation({
     rootDir,

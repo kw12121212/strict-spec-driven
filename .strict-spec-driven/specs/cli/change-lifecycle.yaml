@@ -682,3 +682,35 @@ requirements:
         - GIVEN: an active task-less change whose evidence.yaml is schema-invalid or records another change
         - WHEN: strict-spec-cli list runs
         - THEN: the change is listed with status 'invalid'
+  cli-verify-limits-requirement-statement-length:
+    strength: MUST
+    statement: When requirement_statements.max_length is configured, ready and verify MUST report a blocking diagnostic for each requirement under ADDED or MODIFIED in the change's delta specs whose statement has more characters than that maximum, naming the requirement, its length, and the limit. A MODIFIED statement no longer than the recorded one MUST NOT be reported, and a project that configures no maximum MUST observe no such diagnostic.
+    scenarios:
+      long-added-statement-blocks:
+        - GIVEN: a configured maximum and a change that ADDs a requirement whose statement exceeds it
+        - WHEN: ready or verify runs for the change
+        - THEN: the command exits non-zero with a diagnostic naming the requirement, its length, and the limit
+      statement-at-limit-passes:
+        - GIVEN: a configured maximum and an ADDED statement of exactly that many characters
+        - WHEN: verify runs for the change
+        - THEN: no statement-length diagnostic is reported
+      unlengthened-modified-statement-passes:
+        - GIVEN: a recorded requirement already over the maximum
+        - WHEN: verify runs for a change that MODIFIES it without lengthening its statement
+        - THEN: no statement-length diagnostic is reported
+      unconfigured-project-not-gated:
+        - GIVEN: a project with no requirement_statements config and a change adding a very long statement
+        - WHEN: verify runs for the change
+        - THEN: no statement-length diagnostic is reported
+  cli-config-edit-records-statement-limit:
+    strength: MUST
+    statement: config-edit MUST set requirement_statements.max_length through --statement-max-length, accepting only a positive integer, and remove it through --remove-statement-max-length together with the container it empties, leaving every other config field unchanged.
+    scenarios:
+      limit-recorded-and-removed:
+        - GIVEN: a workflow config without requirement_statements
+        - WHEN: config-edit runs with --statement-max-length 500 and later with --remove-statement-max-length
+        - THEN: max_length is 500 after the first run and requirement_statements is absent after the second
+      invalid-limit-refused:
+        - GIVEN: a workflow config
+        - WHEN: config-edit runs with --statement-max-length 0 or a non-integer
+        - THEN: the command exits non-zero and the config is unchanged

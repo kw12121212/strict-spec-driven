@@ -345,3 +345,19 @@ requirements:
         - GIVEN: a directory without .strict-spec-driven/
         - WHEN: check-workflow-state runs
         - THEN: it exits 1 with the existing missing-state message and reports no language or protocol line
+  cli-yaml-parsing-uses-core-schema:
+    strength: MUST
+    statement: 'The CLI and the MCP server MUST read every strict YAML artifact under the YAML 1.2 core schema, so a value reads the same to them as to the strict document viewers: an unquoted date or timestamp is the string written, and a << key is an ordinary key that merges nothing. Serialized output MUST keep date-like strings quoted.'
+    scenarios:
+      unquoted-date-reads-as-written:
+        - GIVEN: a strict artifact whose string field holds an unquoted date such as 2026-12-26
+        - WHEN: the CLI validates or reports the artifact
+        - THEN: the value is the string 2026-12-26 and the artifact validates
+      written-dates-stay-quoted:
+        - GIVEN: a strict artifact holding an unquoted date
+        - WHEN: a CLI command rewrites the artifact
+        - THEN: the date is written as a quoted string
+      merge-key-is-not-expanded:
+        - GIVEN: a YAML mapping holding a << key whose value is an alias
+        - WHEN: the CLI reads it
+        - THEN: the mapping holds a literal << key and gains none of the aliased mapping's keys

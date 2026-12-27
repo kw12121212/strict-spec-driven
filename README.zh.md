@@ -271,6 +271,20 @@ strict-spec-cli config-edit --citation-test-glob 'test/**/*.ts'
 
 `strict-spec-cli citation-status [--spec <spec-id>]` 报告整个仓库的引用覆盖情况——每个 spec 的需求数、已引用数、未引用的 id，以及悬空引用——并且总是以 0 退出。引用只能证明测试指向了某条需求，不能证明它真的测了这条需求；相关性由 `/strict-spec-review` 判断。
 
+## 需求陈述长度
+
+一条写成一整段的需求陈述（statement）通常塞进了好几项义务；而且每条陈述占一行，改一个词，diff 就是一整行。项目可以配置最大字符数：
+
+```bash
+strict-spec-cli config-edit --statement-max-length 500
+```
+
+之后 `ready` 和 `verify` 会在两种情况下拦住变更：delta spec 新增（ADDED）的陈述超过上限；或者修改（MODIFIED）后的陈述既超过上限，又比已记录的更长。诊断会给出需求、它的长度和上限。解决办法是拆分需求，或把细节移到场景里。已记录的超长陈述无需改写。该限制按需启用：没有配置的项目不会看到任何诊断，`config-edit --remove-statement-max-length` 可以关闭它。
+
+## YAML 取值
+
+CLI 和文档查看器都按 YAML 1.2 core schema 读取严格制品：不加引号的日期（如 `2026-12-26`）保持为所写的字符串，`<<` 合并键不会展开；普通别名仍然可用。
+
 ## 变更接收问题门
 
 面向提案的 Skills 会在上述需求拷问之后、实现之前运行一个简短的变更接收问题门。它们会先用可用证据回答检查清单：当前请求、路线图 planned-change 详情、严格规范、技术标准、已有变更制品、仓库搜索结果以及确定性 CLI 输出。如果这些证据已经回答了清单项，工作流不会再向人重复提问。

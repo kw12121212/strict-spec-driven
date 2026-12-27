@@ -22,6 +22,8 @@ import { runLessonsSuite } from "./suites/lessons.js";
 import { runSceneMergeAndCoverageSuite, runSceneMergeValiditySuite, runScenesSuite } from "./suites/scenes.js";
 import { runSopsSuite } from "./suites/sops.js";
 import { runRequirementCitationSuite } from "./suites/requirement-citations.js";
+import { runRequirementStatementSuite } from "./suites/requirement-statements.js";
+import { runYamlCoreSchemaSuite } from "./suites/yaml-core-schema.js";
 import { runRegressionEvidenceSuite } from "./suites/regression-evidence.js";
 import { runOptionalTaskListSuite } from "./suites/optional-task-list.js";
 import { runAuthoringOverheadSuite } from "./suites/authoring-overhead.js";
@@ -48,6 +50,8 @@ async function main(): Promise<void> {
   await runSceneMergeAndCoverageSuite(context);
   await runSceneMergeValiditySuite(context);
   await runRequirementCitationSuite(context);
+  await runRequirementStatementSuite(context);
+  await runYamlCoreSchemaSuite(context);
   await runRegressionEvidenceSuite(context);
   await runOptionalTaskListSuite(context);
   await runAuthoringOverheadSuite(context);

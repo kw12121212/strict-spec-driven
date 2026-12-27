@@ -1,0 +1,24 @@
+schema: strict-spec-driven/delta-tech/v1
+schema_version: 1
+artifact_type: delta_tech
+schema_file: templates/strict-spec-driven/schemas/delta-tech.yaml
+target_standard: yaml-first-artifacts
+operations:
+  ADDED:
+    yaml-readers-share-the-core-schema:
+      strength: MUST
+      statement: Repository code under src/ and scripts/ MUST parse YAML through parseYamlDocument in src/yaml.ts rather than calling a YAML library directly, and a plugin model loader that cannot import that module MUST pass CORE_SCHEMA to its own parser.
+      rationale: The js-yaml default schema turns an unquoted date into a Date object and expands merge keys, so a reader that omits the schema option disagrees with every other reader about the same file while still looking correct in review. One parse entry point keeps the schema choice in one place.
+      enforcement:
+        method: review
+        detail: Reviewers reject a new js-yaml or yaml import under src/ or scripts/ outside src/yaml.ts and src/yaml-document-preserve.ts, and a plugin load call without CORE_SCHEMA; test/suites/yaml-core-schema.ts covers the behavior of the shared reader.
+      examples:
+        good:
+          - scripts/check-yaml-mutation-inventory.ts reads the inventory with parseYamlDocument.
+        bad:
+          - A script calls load(text) from js-yaml with no schema option.
+      exceptions:
+        - src/yaml-document-preserve.ts uses the yaml package to locate source nodes, because its result is accepted only after the shared reader reads back exactly the intended value.
+        - Test suites may call a YAML library directly to build an expectation independent of the code under test.
+  MODIFIED: {}
+  REMOVED: {}

@@ -36,14 +36,14 @@ import {
 import { parseYamlDocument, stringifyYamlDocument } from "./yaml.js";
 
 /**
- * js-yaml reads timestamps and merge keys by default; the yaml package must agree to compare. The
- * duplicate-key check is quadratic per mapping and redundant here, because js-yaml has already
- * refused any text with a duplicate key before this module sees it.
+ * Both packages read the YAML 1.2 core schema. The duplicate-key check is quadratic per mapping and
+ * redundant here, because js-yaml has already refused any text with a duplicate key before this
+ * module sees it.
  */
-const YAML_OPTIONS: ParseOptions & DocumentOptions & SchemaOptions = { customTags: ["timestamp"], merge: true, uniqueKeys: false };
+const YAML_OPTIONS: ParseOptions & DocumentOptions & SchemaOptions = { uniqueKeys: false };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value) && !(value instanceof Date);
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function isCollectionValue(value: unknown): boolean {
@@ -52,31 +52,19 @@ function isCollectionValue(value: unknown): boolean {
 
 /** A mapping key as js-yaml names it: the string form of any scalar key, so `200:` and `true:` match. */
 function scalarKey(pair: Pair): string | undefined {
-  if (!isScalar(pair.key) || typeof pair.key.value === "symbol") return undefined;
+  if (!isScalar(pair.key)) return undefined;
   return String(pair.key.value);
 }
 
-function isMergePair(pair: Pair): boolean {
-  return isScalar(pair.key) && typeof pair.key.value === "symbol";
-}
-
-/**
- * The mapping's own pairs by key, plus the keys it holds only through `<<` merges; undefined for a
- * collection or alias key, which no rewrite here can address.
- */
-function mapEntries(node: { items: Pair[] }): { own: Map<string, Pair>; hasMerge: boolean } | undefined {
-  const own = new Map<string, Pair>();
-  let hasMerge = false;
+/** The mapping's pairs by key; undefined for a collection or alias key, which no rewrite here can address. */
+function mapEntries(node: { items: Pair[] }): Map<string, Pair> | undefined {
+  const entries = new Map<string, Pair>();
   for (const pair of node.items) {
-    if (isMergePair(pair)) {
-      hasMerge = true;
-      continue;
-    }
     const key = scalarKey(pair);
     if (key === undefined) return undefined;
-    own.set(key, pair);
+    entries.set(key, pair);
   }
-  return { own, hasMerge };
+  return entries;
 }
 
 function readsBackAs(text: string, nextValue: unknown): boolean {
@@ -232,16 +220,13 @@ function plan(source: SourceLines, node: unknown, current: unknown, next: unknow
     if (!entries) return false;
     const added = Object.keys(next).filter((key) => !Object.hasOwn(current, key));
     const removedKeys = Object.keys(current).filter((key) => !Object.hasOwn(next, key));
-    // A key held only through a merge can be neither removed nor rewritten in place.
-    for (const key of Object.keys(current)) {
-      if (!entries.own.has(key) && (!Object.hasOwn(next, key) || !isDeepStrictEqual(current[key], next[key]))) return false;
-    }
+    if (Object.keys(current).some((key) => !entries.has(key))) return false;
     if ((added.length > 0 || removedKeys.length > 0) && node.flow) return false;
     const pairs = node.items;
     const anchors = pairs.map((pair) => pairAnchor(source, pair));
     const ends = pairs.map((pair, index) =>
       anchors[index] ? source.entryEnd(anchors[index]!.line, anchors[index]!.column, isSeq(pair.value)) : -1);
-    for (const [key, pair] of entries.own) {
+    for (const [key, pair] of entries) {
       if (!Object.hasOwn(next, key)) continue;
       // An empty `{}` or `[]` on its key's own line that gains entries is rewritten as a block.
       const index = pairs.indexOf(pair);
@@ -262,7 +247,7 @@ function plan(source: SourceLines, node: unknown, current: unknown, next: unknow
     if (added.length === 0 && removedKeys.length === 0) return true;
     if (anchors.length === 0 || anchors.some((anchor) => anchor === undefined)) return false;
     for (const key of removedKeys) {
-      const index = pairs.indexOf(entries.own.get(key)!);
+      const index = pairs.indexOf(entries.get(key)!);
       const anchor = anchors[index]!;
       if (anchor.opensItem) return false;
       push({ start: source.leadingCommentStart(anchor.line, anchor.column), end: ends[index], lines: [] });
@@ -360,7 +345,7 @@ type ScalarChange = { node: Scalar; value: unknown; context: ScalarContext };
  * The scalar nodes whose values differ between `current` (the text as js-yaml reads it) and
  * `value`, or false when the two differ in shape (a key or item added or removed, or a scalar
  * replaced by a collection), which a scalar-only rewrite cannot express. A node whose value is
- * unchanged is never touched, whatever it is — an alias, a merge, or a scalar the two YAML readers
+ * unchanged is never touched, whatever it is — an alias or a scalar the two YAML readers
  * resolve differently.
  */
 function scalarChanges(node: unknown, current: unknown, value: unknown, context: ScalarContext, changes: ScalarChange[]): boolean {
@@ -372,7 +357,7 @@ function scalarChanges(node: unknown, current: unknown, value: unknown, context:
     if (keys.length !== Object.keys(value).length || keys.some((key) => !Object.hasOwn(value, key))) return false;
     const childContext: ScalarContext = node.flow ? "flow" : "value";
     return keys.every((key) => {
-      const pair = entries.own.get(key);
+      const pair = entries.get(key);
       if (!pair) return isDeepStrictEqual(current[key], value[key]);
       return scalarChanges(pair.value, current[key], value[key], childContext, changes);
     });
@@ -392,10 +377,12 @@ function scalarChanges(node: unknown, current: unknown, value: unknown, context:
 /**
  * Whether a string written as a plain scalar in this position would read back as something else —
  * a number, a boolean, a mapping because it holds `: `, a comment because it holds ` #`, or, inside
- * a flow collection, several entries because it holds a comma — and so must be written quoted.
+ * a flow collection, several entries because it holds a comma — and so must be written quoted. A
+ * string the shared serializer quotes, such as a date, is quoted here too.
  */
 function plainWouldMisread(value: string, context: ScalarContext): boolean {
   if (value.length === 0 || value.includes("\n") || value !== value.trim()) return true;
+  if (stringifyYamlDocument(value) !== `${value}\n`) return true;
   const probe = { value: [`k: ${value}\n`, { k: value }], item: [`- ${value}\n`, [value]], flow: [`k: [${value}]\n`, { k: [value] }] }[context];
   try {
     return !isDeepStrictEqual(parseYamlDocument<unknown>(probe[0] as string), probe[1]);
@@ -460,18 +447,18 @@ function sync(doc: Document, node: unknown, current: unknown, value: unknown): u
   if (isDeepStrictEqual(current, value) && node !== null && node !== undefined) return node;
   if (isPlainObject(value) && isMap(node)) {
     const entries = mapEntries(node);
-    if (!entries || entries.hasMerge) return createNode(doc, value);
+    if (!entries) return createNode(doc, value);
     const currentMap = isPlainObject(current) ? current : {};
-    for (const [key, pair] of entries.own) {
+    for (const [key, pair] of entries) {
       if (!Object.hasOwn(value, key)) node.items.splice(node.items.indexOf(pair), 1);
     }
     for (const [key, child] of Object.entries(value)) {
-      const pair = entries.own.get(key);
+      const pair = entries.get(key);
       if (pair) pair.value = sync(doc, pair.value, currentMap[key], child) as Node;
       else node.items.push(doc.createPair(key, createNode(doc, child)));
     }
     // An empty `{}` that gains entries is written in block style like its neighbours.
-    if (entries.own.size === 0 && node.items.length > 0) node.flow = false;
+    if (entries.size === 0 && node.items.length > 0) node.flow = false;
     return node;
   }
   if (Array.isArray(value) && isSeq(node)) {

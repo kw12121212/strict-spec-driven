@@ -8,6 +8,7 @@ import {
 } from "./validation.js";
 import { collectSceneCoverageDiagnostics } from "./scenes.js";
 import { collectCitationDiagnostics } from "./requirement-citations.js";
+import { collectStatementLengthDiagnostics } from "./requirement-statements.js";
 import { collectRegressionEvidenceDiagnostics } from "./regression-evidence.js";
 import { checkChangeLane, readChangeLane } from "./change-lane.js";
 
@@ -1088,6 +1089,7 @@ export function verifyChange(
   allDiagnostics.push(...checkExclusiveActiveTargets(rootDir, changeName));
   allDiagnostics.push(...checkChangeLane(rootDir, changeName));
   allDiagnostics.push(...collectCitationDiagnostics(rootDir, changeName));
+  allDiagnostics.push(...collectStatementLengthDiagnostics(rootDir, changeName));
   allDiagnostics.push(...collectRegressionEvidenceDiagnostics(rootDir, changeName));
 
   const scenesPrefix = `.strict-spec-driven/changes/${changeName}/scenes`;
