@@ -411,7 +411,17 @@ Projected from `.strict-spec-driven/specs/INDEX.yaml` and the main specs it refe
 | Spec | ID | Requirements |
 | --- | --- | --- |
 | [Architecture Document Domain Behavior](.strict-spec-driven/specs/architecture/domain-behavior.yaml) | `architecture-domain-behavior` | 7 |
-| [CLI Foundation](.strict-spec-driven/specs/cli/foundation.yaml) | `cli-foundation` | 251 |
+| [CLI Change Lifecycle](.strict-spec-driven/specs/cli/change-lifecycle.yaml) | `cli-change-lifecycle` | 45 |
+| [CLI Citations and Regression Evidence](.strict-spec-driven/specs/cli/evidence.yaml) | `cli-evidence` | 10 |
+| [CLI Foundation](.strict-spec-driven/specs/cli/foundation.yaml) | `cli-foundation` | 24 |
+| [CLI Change Artifact Generation](.strict-spec-driven/specs/cli/generation.yaml) | `cli-generation` | 26 |
+| [CLI Installer](.strict-spec-driven/specs/cli/installer.yaml) | `cli-installer` | 9 |
+| [CLI MCP Server and Installation](.strict-spec-driven/specs/cli/mcp.yaml) | `cli-mcp` | 40 |
+| [CLI Migration](.strict-spec-driven/specs/cli/migrate.yaml) | `cli-migrate` | 7 |
+| [CLI Roadmap](.strict-spec-driven/specs/cli/roadmap.yaml) | `cli-roadmap` | 19 |
+| [CLI Scenes](.strict-spec-driven/specs/cli/scenes.yaml) | `cli-scenes` | 4 |
+| [CLI Skill Packaging and Guidance](.strict-spec-driven/specs/cli/skills.yaml) | `cli-skills` | 40 |
+| [CLI YAML Authoring](.strict-spec-driven/specs/cli/yaml-authoring.yaml) | `cli-yaml-authoring` | 27 |
 | [Strict YAML Artifact Schemas](.strict-spec-driven/specs/contracts/yaml-artifacts.yaml) | `contracts-yaml-artifacts` | 127 |
 | [Design System Document Domain Behavior](.strict-spec-driven/specs/design/domain-behavior.yaml) | `design-domain-behavior` | 8 |
 | [DSH Strict Plugin Built-in Tooling Behavior](.strict-spec-driven/specs/dsh-plugin-tooling/behavior.yaml) | `dsh-plugin-tooling-behavior` | 5 |

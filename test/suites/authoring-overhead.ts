@@ -163,7 +163,7 @@ export async function runAuthoringOverheadSuite(context: TestContext): Promise<v
         && deltaSpecHelp.artifactSurface?.[0]?.artifactKind === "change-delta-state"
         && deltaSpecHelp.notes.some((note) => note.startsWith("Repeating --scenario"))
         && !deltaSpecHelp.notes.some((note) => note.startsWith("For tasks")),
-      "[req:cli-foundation#cli-generate-artifact-scoped-help] generate <change> <artifact> --help --json lists exactly that artifact's flags, notes, required schema fields, and surface entry in under half the full listing",
+      "[req:cli-generation#cli-generate-artifact-scoped-help] generate <change> <artifact> --help --json lists exactly that artifact's flags, notes, required schema fields, and surface entry in under half the full listing",
       `full=${fullSize} ${sizes.join(" ")} mismatches=${mismatches.join(",")}`,
     );
 
@@ -184,7 +184,7 @@ export async function runAuthoringOverheadSuite(context: TestContext): Promise<v
         && documented.every((name) => fullText.stdout.includes(name))
         && unknown.status !== 0
         && helpModule.GENERATE_ARTIFACTS.every((artifact) => unknown.stderr.includes(artifact)),
-      "[req:cli-foundation#cli-generate-artifact-scoped-help] text scoped help lists only its artifact's flags and surface, generate --help still lists every flag, and an unknown artifact is refused naming every supported artifact",
+      "[req:cli-generation#cli-generate-artifact-scoped-help] text scoped help lists only its artifact's flags and surface, generate --help still lists every flag, and an unknown artifact is refused naming every supported artifact",
       textHelp.stderr + unknown.stderr,
     );
 
@@ -215,7 +215,7 @@ export async function runAuthoringOverheadSuite(context: TestContext): Promise<v
         && !plannedHelp.stdout.includes("--goal")
         && plannedHelp.stdout.includes("Removing a recorded entry")
         && readFileSync(roadmapIndex, "utf8") === roadmapBefore,
-      "[req:cli-foundation#cli-roadmap-generate-selector-help] roadmap-generate milestone and planned-change answer --help with their own flags and notes and write nothing",
+      "[req:cli-roadmap#cli-roadmap-generate-selector-help] roadmap-generate milestone and planned-change answer --help with their own flags and notes and write nothing",
       milestoneHelp.stderr + plannedHelp.stderr,
     );
 
@@ -233,7 +233,7 @@ export async function runAuthoringOverheadSuite(context: TestContext): Promise<v
         && roadmapError.stderr.includes("--bogus")
         && roadmapError.stderr.includes("Valid invocation: strict-spec-cli roadmap-generate planned-change ")
         && roadmapError.stderr.includes("roadmap-generate planned-change --help"),
-      "[req:cli-foundation#cli-generation-usage-errors-carry-valid-invocation] generate and roadmap-generate errors name the offending argument and show one valid invocation and the scoped help",
+      "[req:cli-generation#cli-generation-usage-errors-carry-valid-invocation] generate and roadmap-generate errors name the offending argument and show one valid invocation and the scoped help",
       generateError.stderr + positionalError.stderr + roadmapError.stderr,
     );
 
@@ -248,7 +248,7 @@ export async function runAuthoringOverheadSuite(context: TestContext): Promise<v
     }
     context.assert(
       failing.length === 0,
-      "[req:cli-foundation#cli-generation-usage-errors-carry-valid-invocation] every printed valid invocation, for each artifact and selector, executes successfully once its placeholders are filled",
+      "[req:cli-generation#cli-generation-usage-errors-carry-valid-invocation] every printed valid invocation, for each artifact and selector, executes successfully once its placeholders are filled",
       failing.join("\n"),
     );
   } finally {
@@ -269,13 +269,13 @@ export async function runAuthoringOverheadSuite(context: TestContext): Promise<v
         && steps.filter((step) => step.necessity === "on-demand").every((step) => (step.onDemandWhen ?? "").length > 0)
         && JSON.stringify(reported.map((step) => step.necessity)) === JSON.stringify(steps.map((step) => step.necessity))
         && JSON.stringify(planning.map((step) => step.necessity)) === JSON.stringify(steps.map((step) => step.necessity)),
-      "[req:cli-foundation#cli-publishes-ai-yaml-authoring-protocol] the protocol marks schema and example lookups on-demand and every other step required, identically on every surface",
+      "[req:cli-yaml-authoring#cli-publishes-ai-yaml-authoring-protocol] the protocol marks schema and example lookups on-demand and every other step required, identically on every surface",
       JSON.stringify({ onDemand, required }),
     );
     context.assert(
       helpStep(planning).includes("generate <change-name> <proposal|design|questions|tasks> --help --json")
         && helpStep(roadmap).includes("roadmap-generate <milestone|planned-change> --help --json"),
-      "[req:cli-foundation#cli-generate-artifact-scoped-help] the bound protocol's required help step names the artifact-scoped help of generate and roadmap-generate",
+      "[req:cli-generation#cli-generate-artifact-scoped-help] the bound protocol's required help step names the artifact-scoped help of generate and roadmap-generate",
       JSON.stringify({ planning: helpStep(planning), roadmap: helpStep(roadmap) }),
     );
   }
@@ -359,7 +359,7 @@ export async function runAuthoringOverheadSuite(context: TestContext): Promise<v
       JSON.stringify(outcomes) === JSON.stringify(expected)
         && crlf === expected.appended.replace(/\n/g, "\r\n")
         && shapeMisses.length === 0,
-      "[req:cli-foundation#cli-bundled-asset-edits-preserve-comments] scalar changes and added or removed keys and items rewrite only their own lines, keeping every comment, folded scalar, and line ending",
+      "[req:cli-yaml-authoring#cli-bundled-asset-edits-preserve-comments] scalar changes and added or removed keys and items rewrite only their own lines, keeping every comment, folded scalar, and line ending",
       `${JSON.stringify(outcomes)} ${shapeMisses.join(" ")}`,
     );
   }
@@ -390,7 +390,7 @@ export async function runAuthoringOverheadSuite(context: TestContext): Promise<v
           && ruleEdit.status === 0
           && insertedAt > 0
           && withoutInserted === scaffoldBefore,
-        "[req:cli-foundation#cli-bundled-asset-edits-preserve-comments] template-edit adding a scaffold config rule changes exactly one line, and fixture-edit keeps the fixture's comments",
+        "[req:cli-yaml-authoring#cli-bundled-asset-edits-preserve-comments] template-edit adding a scaffold config rule changes exactly one line, and fixture-edit keeps the fixture's comments",
         ruleEdit.stderr,
       );
 
@@ -399,7 +399,7 @@ export async function runAuthoringOverheadSuite(context: TestContext): Promise<v
         .map((resolved) => ("assetPath" in resolved ? resolved.assetPath : resolved.error));
       context.assert(
         forms.every((resolved) => resolved === "templates/strict-spec-driven/scaffold/config.yaml"),
-        "[req:cli-foundation#cli-bundled-asset-keys-accept-listed-forms] every printed key form of the scaffold config resolves to the one listed asset",
+        "[req:cli-yaml-authoring#cli-bundled-asset-keys-accept-listed-forms] every printed key form of the scaffold config resolves to the one listed asset",
         forms.join(" | "),
       );
     } finally {

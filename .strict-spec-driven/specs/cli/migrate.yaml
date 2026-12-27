@@ -1,0 +1,125 @@
+schema: strict-spec-driven/main-spec/v1
+schema_version: 1
+artifact_type: main_spec
+schema_file: templates/strict-spec-driven/schemas/main-spec.yaml
+spec:
+  id: cli-migrate
+  title: CLI Migration
+requirements:
+  cli-migrate-converts-bootstrap-workflow-state:
+    strength: MUST
+    statement: The system MUST provide a `migrate` subcommand that reads legacy `.spec-driven/` workflow state and migrates supported bootstrap config, main specs, delta specs, active and archived change artifacts, roadmap index, roadmap milestones, and the specs index into strict YAML output under `.strict-spec-driven/`, with legacy Markdown parsing for specs and change artifacts sourced from focused modules under `src/migrate/parsers/`, initializes any remaining required strict scaffold assets, and reports only unsupported or ambiguous legacy artifacts as manual follow-up items.
+    scenarios:
+      migrate-converts-legacy-specs-and-change-artifacts-into-strict-workflow-state:
+        - GIVEN: legacy main specs, delta specs, and active or archived changes exist under `.spec-driven/`, and no unsafe strict target conflict blocks execution
+        - WHEN: '`strict-spec-driven migrate` is executed'
+        - THEN: the command writes strict YAML spec and change artifacts under `.strict-spec-driven/`
+        - AND: the command updates the strict spec index to reference the migrated main spec outputs
+        - AND: the migrated artifacts preserve the stable identifiers, mappings, task state, question state, and archive-date behavior required by the strict workflow
+        - AND: the source `.spec-driven/` artifacts remain unchanged
+  cli-migrate-converts-roadmap-and-project-state:
+    strength: MUST
+    statement: The system MUST convert legacy `.spec-driven/roadmap/` Markdown artifacts and the legacy specs index into strict YAML equivalents during a `migrate` run, writing results under `.strict-spec-driven/roadmap/` and the strict specs index path.
+    scenarios:
+      migrate-converts-roadmap-index-and-milestones:
+        - GIVEN: legacy `roadmap/INDEX.md` and one or more `roadmap/milestones/*.md` files exist under `.spec-driven/`
+        - WHEN: '`strict-spec-driven migrate` is executed'
+        - THEN: the roadmap index is written as a strict YAML artifact under `.strict-spec-driven/roadmap/`
+        - AND: each milestone file is converted to a strict YAML milestone artifact preserving goal, scope, done criteria, dependencies, risks, notes, status, and planned change entries
+        - AND: the converted artifacts appear in the migration report as converted entries
+      migrate-converts-specs-index:
+        - GIVEN: a legacy `specs/INDEX.md` exists under `.spec-driven/`
+        - WHEN: '`strict-spec-driven migrate` is executed'
+        - THEN: the specs index is written as a strict YAML artifact under `.strict-spec-driven/specs/`
+        - AND: the converted artifact appears in the migration report as a converted entry
+      unsupported-roadmap-markdown-shape-becomes-manual-follow-up:
+        - GIVEN: a legacy roadmap artifact has a Markdown structure that cannot be deterministically mapped to strict YAML fields
+        - WHEN: '`strict-spec-driven migrate` is executed'
+        - THEN: the artifact appears in the migration report as a manual follow-up item
+        - AND: no strict YAML output is invented for that artifact
+  cli-migrate-enforces-preflight-and-overwrite-protection:
+    strength: MUST
+    statement: The system MUST reject migration runs that cannot proceed safely and report the blocking preflight or overwrite-protection reason deterministically.
+    scenarios:
+      migrate-rejects-unsafe-strict-target-overwrite:
+        - GIVEN: '`.strict-spec-driven/` already contains conflicting workflow state, and no explicit safe rerun policy allows overwriting that state'
+        - WHEN: '`strict-spec-driven migrate` is executed'
+        - THEN: the command exits non-zero
+        - AND: the result identifies the overwrite-protection conflict
+        - AND: existing strict target files are left unchanged
+      migrate-rejects-missing-legacy-source-state:
+        - GIVEN: supported legacy workflow artifacts are not present under `.spec-driven/`
+        - WHEN: '`strict-spec-driven migrate` is executed'
+        - THEN: the command exits non-zero
+        - AND: the result identifies the missing bootstrap source state
+  cli-migrate-emits-structured-report-output:
+    strength: MUST
+    statement: The system MUST emit a structured migration report for each migration run so the operator can review converted core workflow artifacts, remaining deferred artifacts, failures, warnings, and manual follow-up items.
+    scenarios:
+      migrate-report-distinguishes-converted-core-workflow-artifacts-from-deferred-artifacts:
+        - GIVEN: '`strict-spec-driven migrate` converts supported core workflow artifacts while roadmap or project-state converters are still pending'
+        - WHEN: the migration result is inspected
+        - THEN: converted spec and change artifacts appear in converted entries with their strict target paths
+        - AND: unsupported roadmap or project-state artifacts remain identifiable through skipped entries or manual follow-up items with source references
+  cli-migrate-force-rerun:
+    strength: MUST
+    statement: The system MUST allow `strict-spec-driven migrate` to rerun into an existing non-empty `.strict-spec-driven/` directory only when the operator explicitly passes `--force` or `-f`.
+    scenarios:
+      rerun-without-force-stays-blocked:
+        - GIVEN: '`strict-spec-driven migrate` already populated `.strict-spec-driven/`'
+        - WHEN: the operator runs `strict-spec-driven migrate` again without `--force`
+        - THEN: the command exits non-zero
+        - AND: the result identifies the strict target conflict
+      rerun-with-force-reuses-the-same-structured-output:
+        - GIVEN: '`strict-spec-driven migrate` already populated `.strict-spec-driven/`'
+        - WHEN: the operator runs `strict-spec-driven migrate --force`
+        - THEN: the command exits zero
+        - AND: the result matches the structured migration report from the initial successful run
+      short-force-flag-reruns-migration:
+        - GIVEN: '`strict-spec-driven migrate` already populated `.strict-spec-driven/`'
+        - WHEN: the operator runs `strict-spec-driven migrate -f`
+        - THEN: the command exits zero
+        - AND: the result matches the structured migration report from the initial successful run
+  cli-migrate-report-collections-are-always-arrays:
+    strength: MUST
+    statement: The system MUST emit `converted`, `skipped`, `warnings`, `errors`, and `manualFollowUp` as top-level array fields in every migration report, including successful, partial, and blocked runs.
+    scenarios:
+      successful-migration-keeps-warning-collections-explicit:
+        - GIVEN: a migration run converts all supported artifacts without deferred legacy spec files
+        - WHEN: the migration report is inspected
+        - THEN: '`warnings` is present as an array'
+        - AND: '`manualFollowUp` is present as an array'
+      partial-migration-keeps-deferred-collections-explicit:
+        - GIVEN: a migration run converts supported artifacts while deferring ambiguous legacy spec files
+        - WHEN: the migration report is inspected
+        - THEN: '`skipped` is present as an array'
+        - AND: '`warnings` is present as an array'
+        - AND: '`manualFollowUp` is present as an array'
+      blocked-migration-keeps-report-collections-explicit:
+        - GIVEN: a migration run is blocked before conversion completes
+        - WHEN: the migration report is inspected
+        - THEN: '`converted` is present as an array'
+        - AND: '`skipped` is present as an array'
+        - AND: '`warnings` is present as an array'
+        - AND: '`errors` is present as an array'
+        - AND: '`manualFollowUp` is present as an array'
+  cli-migrate-supports-repository-self-hosting:
+    strength: MUST
+    statement: The system MUST allow a repository's actual bootstrap `.spec-driven/` workflow state to be migrated into `.strict-spec-driven/` output that is usable as the repository's active strict workflow state without rewriting the preserved bootstrap source artifacts.
+    scenarios:
+      self-host-cutover-migrates-repository-workflow-state:
+        - GIVEN: a repository contains bootstrap specs, roadmap artifacts, and archived or active changes under `.spec-driven/`
+        - WHEN: '`strict-spec-driven migrate` is executed for the repository cutover'
+        - THEN: the command writes corresponding strict YAML workflow state under `.strict-spec-driven/`
+        - AND: the migrated output preserves the identities and relationships needed by strict workflow commands
+        - AND: the source `.spec-driven/` artifacts remain unchanged
+      self-host-cutover-ignores-legacy-mapping-frontmatter:
+        - GIVEN: a legacy spec or archived delta carries `mapping.implementation` or `mapping.tests` in its Markdown frontmatter, whether populated or blank
+        - WHEN: '`strict-spec-driven migrate` is executed for the repository cutover'
+        - THEN: the migrated strict artifact carries no mapping field
+        - AND: the change is not deferred and no warning is raised only because the legacy mapping frontmatter was present or blank
+      roadmap-status-accepts-migrated-roadmap-index-paths:
+        - GIVEN: '`strict-spec-driven migrate` has produced strict roadmap state for the repository cutover'
+        - WHEN: '`strict-spec-driven roadmap-status` reads the migrated strict roadmap'
+        - THEN: migrated milestone paths resolve without reference diagnostics
+        - AND: roadmap status validation succeeds against the migrated roadmap index

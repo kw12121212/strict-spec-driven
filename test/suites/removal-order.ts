@@ -3,7 +3,7 @@ import os from "os";
 import path from "path";
 import { cli, loadDistModule, TestContext } from "../support/harness.js";
 
-const ORDER = "[req:cli-foundation#cli-generate-removals-match-recorded-entries]";
+const ORDER = "[req:cli-generation#cli-generate-removals-match-recorded-entries]";
 const ROADMAP = "[req:roadmap-domain-behavior#roadmap-milestone-entries-are-individually-removable]";
 
 type ParseYaml = (text: string, options: { source: string }) => unknown;

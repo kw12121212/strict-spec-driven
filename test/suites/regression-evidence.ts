@@ -62,7 +62,7 @@ export async function runRegressionEvidenceSuite(context: TestContext): Promise<
           && /^sha256:[0-9a-f]{64}$/.test(evidence.project_regression.fingerprint.digest)
           && Object.keys(evidence.project_regression.fingerprint).join() === "digest"
           && log.includes("suite output"),
-        "[req:cli-foundation#cli-evidence-run-records-regression-evidence] evidence-run records a passing run with its command, log, and one fingerprint digest",
+        "[req:cli-evidence#cli-evidence-run-records-regression-evidence] evidence-run records a passing run with its command, log, and one fingerprint digest",
         run.stdout + run.stderr,
       );
       context.assert(
@@ -91,7 +91,7 @@ export async function runRegressionEvidenceSuite(context: TestContext): Promise<
           && staleDiagnostics.length === 1
           && staleDiagnostics[0]?.source === "regression_evidence_stale"
           && (staleDiagnostics[0]?.message.includes("strict-spec-cli evidence-run demo-change") ?? false),
-        "[req:cli-foundation#cli-verify-requires-passing-regression-evidence] verify blocks evidence recorded before a source edit and names evidence-run",
+        "[req:cli-evidence#cli-verify-requires-passing-regression-evidence] verify blocks evidence recorded before a source edit and names evidence-run",
         stale.stdout,
       );
       const staleReady = cli(["ready", "demo-change"], { cwd: root });
@@ -219,14 +219,14 @@ export async function runRegressionEvidenceSuite(context: TestContext): Promise<
           && recorded.exit_status === 0
           && recorded.fingerprint.digest === beforeRun
           && recorded.tree_changed_during_run === undefined,
-        "[req:cli-foundation#cli-evidence-run-records-regression-evidence] evidence-run records the digest of the tree the command started from, not of the tree it left behind",
+        "[req:cli-evidence#cli-evidence-run-records-regression-evidence] evidence-run records the digest of the tree the command started from, not of the tree it left behind",
         run.stdout,
       );
       context.assert(
         evidenceDiagnostics(verify).length === 1
           && evidenceDiagnostics(verify)[0]?.source === "regression_evidence_stale"
           && (evidenceDiagnostics(verify)[0]?.message.includes("strict-spec-cli evidence-run demo-change") ?? false),
-        "[req:cli-foundation#cli-verify-requires-passing-regression-evidence] verify blocks evidence whose tree was edited during the run",
+        "[req:cli-evidence#cli-verify-requires-passing-regression-evidence] verify blocks evidence whose tree was edited during the run",
         verify.stdout,
       );
       cli(["evidence-run", "demo-change"], { cwd: root });
@@ -253,7 +253,7 @@ export async function runRegressionEvidenceSuite(context: TestContext): Promise<
         legacy.includes("    digest: sha256:")
           && evidenceDiagnostics(accepted).length === 0
           && evidenceDiagnostics(unstable).map((diagnostic) => diagnostic.source).join() === "regression_evidence_stale",
-        "[req:cli-foundation#cli-verify-requires-passing-regression-evidence] evidence in the earlier format is still read, and an earlier record of a changing tree never passes",
+        "[req:cli-evidence#cli-verify-requires-passing-regression-evidence] evidence in the earlier format is still read, and an earlier record of a changing tree never passes",
         `${legacy}${accepted.stdout}${unstable.stdout}`,
       );
     } finally {
@@ -387,7 +387,7 @@ export async function runRegressionEvidenceSuite(context: TestContext): Promise<
           && stale.status !== 0 && (stale.stdout + stale.stderr).includes("regression_evidence_stale")
           && JSON.stringify(staleSources) === JSON.stringify(["regression_evidence_stale"])
           && fresh.status === 0,
-        "[req:cli-foundation#cli-verify-requires-passing-regression-evidence] archive refuses missing or stale evidence and archives once fresh evidence is recorded",
+        "[req:cli-evidence#cli-verify-requires-passing-regression-evidence] archive refuses missing or stale evidence and archives once fresh evidence is recorded",
         `${missing.stdout}${missing.stderr}\n${stale.stdout}${stale.stderr}\n${staleSources.join(",")}\n${fresh.stdout}${fresh.stderr}`,
       );
     } finally {
@@ -464,7 +464,7 @@ export async function runRegressionEvidenceSuite(context: TestContext): Promise<
         optIn.status === 0
           && config.review_evidence.project_regression.require_cli_evidence === true
           && config.review_evidence.project_regression.command === "node -e \"0\"",
-        "[req:cli-foundation#cli-config-edit-records-regression-evidence-requirement] config-edit records the evidence opt-in and leaves the regression command unchanged",
+        "[req:cli-evidence#cli-config-edit-records-regression-evidence-requirement] config-edit records the evidence opt-in and leaves the regression command unchanged",
         optIn.stdout + optIn.stderr,
       );
       const gated = cli(["verify", "demo-change"], { cwd: root });

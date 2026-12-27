@@ -6,12 +6,12 @@ import { cli, formatLocalDateStamp, loadDistModule, ROOT, TestContext } from "..
 type Diagnostic = { source: string; artifactPath: string; message: string };
 type CheckResult = { status: number | null; diagnostics: Diagnostic[]; raw: string };
 
-const LANES = "[req:cli-foundation#cli-change-lanes-light-and-full]";
-const VERIFY_READS = "[req:cli-foundation#cli-verify-reads-active-change-artifacts]";
-const SEEDS = "[req:cli-foundation#cli-propose-seeds-requirement-questions]";
-const INTAKE = "[req:cli-foundation#cli-ready-requirement-intake-diagnostics]";
-const ENFORCEABLE = "[req:cli-foundation#cli-requirement-questions-remain-enforceable-workflow-state]";
-const READINESS = "[req:cli-foundation#cli-question-gate-readiness-validation]";
+const LANES = "[req:cli-change-lifecycle#cli-change-lanes-light-and-full]";
+const VERIFY_READS = "[req:cli-change-lifecycle#cli-verify-reads-active-change-artifacts]";
+const SEEDS = "[req:cli-generation#cli-propose-seeds-requirement-questions]";
+const INTAKE = "[req:cli-change-lifecycle#cli-ready-requirement-intake-diagnostics]";
+const ENFORCEABLE = "[req:cli-change-lifecycle#cli-requirement-questions-remain-enforceable-workflow-state]";
+const READINESS = "[req:cli-change-lifecycle#cli-question-gate-readiness-validation]";
 const INTERROGATION = "[req:contracts-yaml-artifacts#proposal-skills-requirement-interrogation-pass]";
 
 const CANONICAL_IDS = [

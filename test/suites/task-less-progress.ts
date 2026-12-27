@@ -3,8 +3,8 @@ import os from "os";
 import path from "path";
 import { cli, TestContext } from "../support/harness.js";
 
-const READY_APPLY = "[req:cli-foundation#cli-ready-suggests-implementation-when-ready]";
-const LIST_PROGRESS = "[req:cli-foundation#cli-list-reports-task-less-change-progress]";
+const READY_APPLY = "[req:cli-change-lifecycle#cli-ready-suggests-implementation-when-ready]";
+const LIST_PROGRESS = "[req:cli-change-lifecycle#cli-list-reports-task-less-change-progress]";
 
 type Suggestion = { command: string };
 

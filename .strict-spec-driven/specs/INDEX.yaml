@@ -6,9 +6,39 @@ specs:
   - id: architecture-domain-behavior
     title: Architecture Document Domain Behavior
     path: .strict-spec-driven/specs/architecture/domain-behavior.yaml
+  - id: cli-change-lifecycle
+    title: CLI Change Lifecycle
+    path: .strict-spec-driven/specs/cli/change-lifecycle.yaml
+  - id: cli-evidence
+    title: CLI Citations and Regression Evidence
+    path: .strict-spec-driven/specs/cli/evidence.yaml
   - id: cli-foundation
     title: CLI Foundation
     path: .strict-spec-driven/specs/cli/foundation.yaml
+  - id: cli-generation
+    title: CLI Change Artifact Generation
+    path: .strict-spec-driven/specs/cli/generation.yaml
+  - id: cli-installer
+    title: CLI Installer
+    path: .strict-spec-driven/specs/cli/installer.yaml
+  - id: cli-mcp
+    title: CLI MCP Server and Installation
+    path: .strict-spec-driven/specs/cli/mcp.yaml
+  - id: cli-migrate
+    title: CLI Migration
+    path: .strict-spec-driven/specs/cli/migrate.yaml
+  - id: cli-roadmap
+    title: CLI Roadmap
+    path: .strict-spec-driven/specs/cli/roadmap.yaml
+  - id: cli-scenes
+    title: CLI Scenes
+    path: .strict-spec-driven/specs/cli/scenes.yaml
+  - id: cli-skills
+    title: CLI Skill Packaging and Guidance
+    path: .strict-spec-driven/specs/cli/skills.yaml
+  - id: cli-yaml-authoring
+    title: CLI YAML Authoring
+    path: .strict-spec-driven/specs/cli/yaml-authoring.yaml
   - id: contracts-yaml-artifacts
     title: Strict YAML Artifact Schemas
     path: .strict-spec-driven/specs/contracts/yaml-artifacts.yaml

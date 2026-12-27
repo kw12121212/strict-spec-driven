@@ -1,0 +1,394 @@
+schema: strict-spec-driven/main-spec/v1
+schema_version: 1
+artifact_type: main_spec
+schema_file: templates/strict-spec-driven/schemas/main-spec.yaml
+spec:
+  id: cli-mcp
+  title: CLI MCP Server and Installation
+requirements:
+  cli-mcp-server-contract:
+    strength: MUST
+    statement: The system MUST define one integrated local MCP server contract that uses stdio transport, accepts an explicit project root from MCP client configuration, and preserves the existing strict CLI and Agent Skills as authoritative workflow surfaces.
+    scenarios:
+      mcp-contract-defines-local-stdio-launch:
+        - GIVEN: the MCP server contract is reviewed
+        - WHEN: the launch and release boundary is inspected
+        - THEN: the contract identifies a local stdio server entrypoint for MCP-compatible clients
+        - AND: the contract requires explicit project root selection
+        - AND: the contract does not define hosted HTTP transport, authentication, or multi-tenant routing for the first integration
+      mcp-contract-preserves-existing-workflow-authority:
+        - GIVEN: an MCP client invokes strict workflow capabilities
+        - WHEN: the contract describes the relationship to existing strict workflow behavior
+        - THEN: the CLI command surface, strict YAML artifacts, Agent Skills, verification, review, and archive gates remain authoritative
+  cli-mcp-resource-contract:
+    strength: MUST
+    statement: The MCP server contract MUST define stable strict-resource URI conventions for workflow config, active and archived changes, change artifacts, specs, roadmap artifacts, tech standards, and selected command summaries.
+    scenarios:
+      mcp-contract-lists-resource-uri-families:
+        - GIVEN: the MCP resource contract is reviewed
+        - WHEN: resource URI templates are inspected
+        - THEN: the contract includes stable URI families for config, changes, specs, roadmap, tech standards, and command summaries, each identifying deterministic content for valid strict workflow projects, and includes no harness declaration family
+  cli-mcp-tool-inventory-contract:
+    strength: MUST
+    statement: The MCP server contract MUST define a server-owned tool inventory covering read-only diagnostics and guarded mutating workflow actions with names, input schema fields, delegated CLI or domain operation, success output shape, and representative failure diagnostics.
+    scenarios:
+      mcp-contract-lists-read-and-mutating-tool-inventory:
+        - GIVEN: the MCP tool inventory is reviewed
+        - WHEN: tool entries are inspected
+        - THEN: read-only diagnostics and mutating workflow actions are both represented in one inventory
+        - AND: each entry identifies its delegated strict CLI or domain operation
+        - AND: each entry identifies input schema fields, success output shape, and representative failure diagnostics
+  cli-mcp-tool-safety-contract:
+    strength: MUST
+    statement: The MCP server contract MUST classify every MCP tool as read, write, release, or destructive and MUST describe mutation behavior so MCP hosts can present appropriate confirmation boundaries.
+    scenarios:
+      mcp-contract-classifies-tool-safety:
+        - GIVEN: the MCP tool inventory is reviewed
+        - WHEN: tool safety metadata is inspected
+        - THEN: each tool has one of the read, write, release, or destructive safety classes, no lifecycle class remains, and write, release, and destructive tools describe their project-state mutation behavior
+  cli-mcp-prompt-contract:
+    strength: MUST
+    statement: The MCP server contract MUST define MCP prompt inventory for proposal, apply or review, archive, and roadmap recommendation workflows, with prompt text derived from existing strict skill guidance or covered by drift tests.
+    scenarios:
+      mcp-contract-lists-skill-backed-prompts:
+        - GIVEN: the MCP prompt contract is reviewed
+        - WHEN: prompt inventory entries are inspected
+        - THEN: proposal, apply or review, archive, and roadmap recommendation workflows are represented, no harness investigation workflow is represented, and the contract requires prompt content to reuse existing strict skill guidance or be protected by drift tests
+  cli-mcp-sdk-package-contract:
+    strength: MUST
+    statement: The MCP server contract MUST identify the official server-side MCP TypeScript SDK package as `@modelcontextprotocol/server`, record the selected initial version range as `^2.0.0-alpha.2`, and define local stdio registration in terms of `McpServer` and `StdioServerTransport` without adding the runtime dependency in the contract-only change.
+    scenarios:
+      mcp-contract-pins-sdk-package-and-version-range:
+        - GIVEN: the MCP server contract is reviewed before runtime implementation
+        - WHEN: SDK package and transport guidance are inspected
+        - THEN: the contract identifies `@modelcontextprotocol/server` as the server-side MCP TypeScript SDK package
+        - AND: the contract records `^2.0.0-alpha.2` as the selected initial version range
+        - AND: the contract names `McpServer` and `StdioServerTransport` as the local stdio server registration APIs
+  cli-mcp-entrypoint-build-output:
+    strength: MUST
+    statement: The system MUST build a dedicated local MCP server entrypoint at `dist/scripts/strict-spec-driven-mcp.js` without removing or renaming the existing strict CLI bundle.
+    scenarios:
+      mcp-build-emits-dedicated-entrypoint:
+        - GIVEN: the repository build command is executed
+        - WHEN: build output under dist/scripts is inspected
+        - THEN: '`strict-spec-driven-mcp.js` exists as a Node-executable bundled server entrypoint'
+        - AND: the existing `strict-spec-driven.js` CLI bundle remains available
+  cli-mcp-entrypoint-project-root:
+    strength: MUST
+    statement: The MCP server entrypoint MUST require an explicit `--project <path>` argument, resolve it to a directory, and reject missing or non-directory project roots before connecting the stdio transport.
+    scenarios:
+      mcp-entrypoint-rejects-missing-project-root:
+        - GIVEN: an MCP client or operator starts the server without `--project`
+        - WHEN: the entrypoint validates startup arguments
+        - THEN: startup fails before stdio transport connection
+        - AND: stderr reports that `--project <path>` is required
+      mcp-entrypoint-rejects-invalid-project-root:
+        - GIVEN: an MCP client or operator starts the server with `--project` pointing at a missing path or file
+        - WHEN: the entrypoint validates startup arguments
+        - THEN: startup fails before stdio transport connection
+        - AND: stderr identifies the invalid project root
+  cli-mcp-entrypoint-stdio-server:
+    strength: MUST
+    statement: The MCP server entrypoint MUST create an SDK `McpServer` using strict-spec-driven server metadata, connect it with `StdioServerTransport`, and expose startup code that tests can exercise without a real MCP host.
+    scenarios:
+      mcp-entrypoint-creates-stdio-server:
+        - GIVEN: a valid project root is supplied
+        - WHEN: the entrypoint constructs the MCP server
+        - THEN: the server metadata identifies strict-spec-driven and the package version
+        - AND: the stdio transport connection path is available for the process entrypoint
+  cli-mcp-inventory-foundation:
+    strength: MUST
+    statement: The MCP server entrypoint MUST load server metadata and initial capability registration from a server-owned MCP inventory module so later resources, tools, and prompts can extend one registry.
+    scenarios:
+      mcp-entrypoint-uses-inventory-module:
+        - GIVEN: the MCP server factory is exercised in tests
+        - WHEN: inventory-backed registration runs
+        - THEN: server metadata comes from the MCP inventory
+        - AND: the initial inventory contains no workflow resources, tools, or prompts before their planned changes implement them
+  cli-mcp-sdk-runtime-dependency:
+    strength: MUST
+    statement: The package MUST include the official `@modelcontextprotocol/server` runtime dependency at the selected `^2.0.0-alpha.2` range when the MCP entrypoint is implemented.
+    scenarios:
+      mcp-entrypoint-declares-sdk-dependency:
+        - GIVEN: package metadata is inspected after the entrypoint change
+        - WHEN: dependencies are reviewed
+        - THEN: '`@modelcontextprotocol/server` is declared with version range `^2.0.0-alpha.2`'
+  cli-mcp-read-tool-inventory:
+    strength: MUST
+    statement: The MCP server MUST expose a read-only tool inventory for strict workflow diagnostics, change guidance, verification, roadmap status and recommendation, and tech status.
+    scenarios:
+      mcp-read-tools-are-discoverable:
+        - GIVEN: the MCP server registers its tool inventory
+        - WHEN: read-only tool definitions are inspected
+        - THEN: the expected workflow, change, roadmap, and tech diagnostic tools are present, no harness tool is present, and every read-only tool reports safety class read
+  cli-mcp-read-tool-delegation:
+    strength: MUST
+    statement: Each read-only MCP tool MUST delegate to the existing strict CLI command surface under the configured project root instead of reimplementing strict workflow behavior.
+    scenarios:
+      mcp-read-tools-delegate-to-strict-cli:
+        - GIVEN: a read-only MCP tool is called with valid typed arguments
+        - WHEN: the tool handler runs
+        - THEN: it invokes the mapped strict CLI command with repo-relative arguments
+        - AND: it uses the MCP server project root as the command working directory
+  cli-mcp-read-tool-output-envelope:
+    strength: MUST
+    statement: Read-only MCP tools MUST return a deterministic JSON text envelope containing command name, exit status, stdout, stderr, parsed JSON when stdout is parseable, and safety metadata.
+    scenarios:
+      mcp-read-tool-wraps-success-and-failure:
+        - GIVEN: a delegated strict command succeeds or fails
+        - WHEN: the MCP tool handler formats the result
+        - THEN: the returned text is parseable JSON
+        - AND: the JSON includes command, status, stdout, stderr, safety, and parsedJson fields
+  cli-mcp-read-tools-do-not-mutate:
+    strength: MUST
+    statement: Read-only MCP tool calls MUST NOT mutate repository files and tests MUST prove representative read tool calls preserve the workspace diff.
+    scenarios:
+      mcp-read-tool-preserves-workspace-diff:
+        - GIVEN: a strict workflow project has a captured workspace diff
+        - WHEN: representative read-only MCP tools are called
+        - THEN: the workspace diff after the calls matches the captured diff
+  cli-mcp-mutating-tool-inventory:
+    strength: MUST
+    statement: The MCP server MUST expose guarded mutating tools for init, proposal creation, artifact generation, task-state completion, roadmap sync, and archive with explicit safety and mutation metadata.
+    scenarios:
+      mcp-mutating-tools-are-discoverable:
+        - GIVEN: the MCP tool inventory is inspected
+        - WHEN: mutating tool definitions are enumerated
+        - THEN: init, propose, generate, apply-backed task completion, roadmap sync, and archive tools are present, no harness lifecycle or harness session tool is present, and each mutating tool reports mutates true and a conservative safety class
+  cli-mcp-mutating-tool-delegation:
+    strength: MUST
+    statement: Each mutating MCP tool MUST delegate to the existing strict CLI command surface under the configured project root and MUST preserve strict CLI preconditions and failure diagnostics.
+    scenarios:
+      mcp-mutating-tools-delegate-to-existing-cli:
+        - GIVEN: a mutating MCP tool is called with valid typed arguments
+        - WHEN: the tool handler runs
+        - THEN: it invokes the mapped strict CLI command in the MCP server project root
+        - AND: success and failure results preserve the delegated command exit status, stdout, and stderr
+  cli-mcp-mutating-tool-input-validation:
+    strength: MUST
+    statement: Mutating MCP tools MUST use typed input schemas and reject invalid inputs before invoking delegated strict CLI commands.
+    scenarios:
+      mcp-mutating-tools-reject-invalid-input-before-delegation:
+        - GIVEN: a mutating MCP tool is called with invalid input
+        - WHEN: the MCP SDK validates the registered input schema
+        - THEN: the tool call is rejected before the strict CLI delegate runs
+        - AND: no project mutation is attempted by the MCP handler
+  cli-mcp-mutating-tool-safety-boundaries:
+    strength: MUST
+    statement: Mutating MCP tool descriptions and envelopes MUST make project-state mutation explicit, including write and release safety classes, and the apply-backed tool MUST be worded as task-state completion rather than implementation work.
+    scenarios:
+      mcp-mutating-tools-report-confirmation-metadata:
+        - GIVEN: MCP clients inspect mutating tool metadata and call results
+        - WHEN: mutating tools are registered or executed
+        - THEN: descriptions identify project-state mutation effects, returned envelopes include the tool safety class and mutates true, and the apply-backed tool is named and described as marking the next task complete
+  cli-mcp-resource-inventory:
+    strength: MUST
+    statement: The MCP server MUST expose bounded strict workflow resources for config, workflow state, changes, change artifacts, specs, roadmap, and tech standards using stable strict:// URI conventions.
+    scenarios:
+      mcp-resources-are-discoverable:
+        - GIVEN: the MCP resource inventory is inspected
+        - WHEN: resource definitions are enumerated
+        - THEN: the expected strict workflow resource URIs and URI templates are present in stable order and no harness declaration resource is listed
+  cli-mcp-resource-reading:
+    strength: MUST
+    statement: MCP resource reads MUST return deterministic text content for valid strict workflow artifacts and generated strict summaries.
+    scenarios:
+      mcp-resources-return-deterministic-content:
+        - GIVEN: a valid strict workflow project
+        - WHEN: a known MCP resource URI is read
+        - THEN: the returned content includes the requested URI and deterministic text
+        - AND: repeated reads of the same resource produce stable content
+  cli-mcp-resource-bounds:
+    strength: MUST
+    statement: MCP resource reads MUST reject unknown identifiers, missing artifacts, and parent-directory traversal before exposing project files.
+    scenarios:
+      mcp-resources-reject-unbounded-file-access:
+        - GIVEN: a resource URI contains an unknown identifier or traversal segment
+        - WHEN: the MCP resource reader resolves the URI
+        - THEN: the read fails with a deterministic diagnostic
+        - AND: no arbitrary repository file is exposed
+  cli-mcp-prompt-inventory:
+    strength: MUST
+    statement: The MCP server MUST expose stable prompt inventory entries for strict proposal, application, review, archive, and roadmap recommendation workflows, including typed argument schemas and user-facing descriptions.
+    scenarios:
+      mcp-prompts-are-discoverable:
+        - GIVEN: the MCP server prompt inventory is inspected
+        - WHEN: prompt entries are enumerated
+        - THEN: strict_propose_change, strict_apply_change, strict_review_change, strict_archive_change, and strict_roadmap_recommend are present with their typed arguments and descriptions, and no harness investigation prompt is present
+  cli-mcp-prompt-rendering:
+    strength: MUST
+    statement: MCP prompts MUST render deterministic user messages derived from existing strict skill workflow guidance and MUST preserve strict verification, review, archive, and safety boundaries.
+    scenarios:
+      mcp-prompts-render-skill-backed-guidance:
+        - GIVEN: an MCP client requests a strict workflow prompt
+        - WHEN: the prompt is rendered with valid arguments
+        - THEN: the returned prompt message references the relevant strict workflow command or skill guidance
+        - AND: the message preserves strict verification, code review, archive, and mutating-tool confirmation expectations
+  cli-mcp-user-documentation:
+    strength: MUST
+    statement: User documentation MUST describe local MCP server configuration, explicit project-root launch arguments, representative resources, tools, prompts, read-only requests, and mutating confirmation boundaries.
+    scenarios:
+      mcp-docs-cover-local-client-setup:
+        - GIVEN: a user reads the MCP documentation
+        - WHEN: setup and usage examples are inspected
+        - THEN: the docs include a local stdio MCP client JSON configuration
+        - AND: the docs include read-only status, resource, prompt, and guarded mutating workflow examples
+  cli-mcp-protocol-regression:
+    strength: MUST
+    statement: The regression suite MUST cover MCP protocol smoke flows for listing tools, calling tools, listing resources, reading resources, listing prompts, getting prompts, built-output launch availability, and prompt drift against strict skill guidance.
+    scenarios:
+      mcp-protocol-smoke-coverage-exists:
+        - GIVEN: the project test suite is executed after build
+        - WHEN: MCP server regression tests run
+        - THEN: tools/list, tools/call, resources/list, resources/read, prompts/list, and prompts/get are exercised through the MCP protocol
+        - AND: built-output launch and skill-prompt drift checks are covered
+  cli-mcp-mutating-tool-confirmation:
+    strength: MUST
+    statement: Mutating MCP tools MUST require an explicit confirm flag at the server boundary and MUST refuse the call with a confirmation diagnostic, without invoking the delegated strict CLI command, when confirm is not true.
+    scenarios:
+      mcp-mutating-tool-refuses-without-confirmation:
+        - GIVEN: a mutating MCP tool is called with valid typed arguments but without confirm set to true
+        - WHEN: the MCP server processes the call
+        - THEN: the server returns a confirmation-required diagnostic and does not invoke the delegated strict CLI command
+      mcp-mutating-tool-proceeds-with-confirmation:
+        - GIVEN: a mutating MCP tool is called with valid typed arguments and confirm set to true
+        - WHEN: the MCP server processes the call
+        - THEN: the delegated strict CLI command runs under the configured project root and the confirm flag is consumed at the server boundary rather than forwarded to the delegated command
+  cli-mcp-tool-error-signaling:
+    strength: MUST
+    statement: MCP tool results MUST set the protocol isError flag when input validation fails, a required confirmation is missing, or the delegated strict CLI command exits non-zero, while still returning the deterministic JSON envelope as the result content.
+    scenarios:
+      mcp-tool-failure-sets-protocol-error:
+        - GIVEN: an MCP tool call fails input validation, lacks required confirmation, or its delegated command exits non-zero
+        - WHEN: the MCP server formats the tool result
+        - THEN: the result is marked as a protocol error and still contains the JSON envelope reporting command, status, stdout, stderr, and safety
+  cli-mcp-destructive-tool:
+    strength: MUST
+    statement: The MCP server MUST expose the change cancellation command as a destructive mutating tool classified with safety destructive and mutates true that requires confirmation and delegates to the strict cancel CLI command under the configured project root.
+    scenarios:
+      mcp-exposes-destructive-cancel-tool:
+        - GIVEN: the MCP mutating tool inventory is inspected
+        - WHEN: the cancellation tool definition is examined
+        - THEN: it reports safety destructive with mutates true, requires confirmation, and delegates to the strict cancel command
+  cli-mcp-resource-template-enumeration:
+    strength: MUST
+    statement: MCP template resources MUST provide list callbacks so that existing strict changes, specs, roadmap milestones, roadmap planned changes, and tech standards are enumerable through the MCP resources listing as concrete strict:// URIs.
+    scenarios:
+      mcp-template-resources-are-enumerable:
+        - GIVEN: a strict workflow project contains changes, specs, roadmap, and tech artifacts
+        - WHEN: the MCP client lists resources
+        - THEN: the listing includes concrete strict:// URIs for the existing change, spec, roadmap, and tech artifacts derived from template resources
+  cli-mcp-install-command-surface:
+    strength: MUST
+    statement: The system MUST provide an mcp-install strict CLI subcommand, registered in canonical command order, that registers the built strict-spec-driven MCP server into selected MCP clients.
+    scenarios:
+      mcp-install-is-a-registered-subcommand:
+        - GIVEN: the strict CLI command listing is inspected
+        - WHEN: registered subcommands are enumerated
+        - THEN: mcp-install appears in canonical command order alongside the existing strict CLI commands
+      mcp-install-registers-the-server:
+        - GIVEN: a supported client and a valid project root are provided
+        - WHEN: mcp-install runs to completion
+        - THEN: the strict-spec-driven MCP server is registered for that client
+        - AND: the command reports the client, scope, entry name, and resolved entrypoint path it registered
+  cli-mcp-install-builds-and-resolves-entrypoint:
+    strength: MUST
+    statement: The mcp-install command MUST build the project before registration and resolve the absolute dist MCP server entrypoint path together with a project root that defaults to the current directory.
+    scenarios:
+      mcp-install-builds-before-registering:
+        - GIVEN: mcp-install is invoked
+        - WHEN: registration begins
+        - THEN: the project build runs first so the dist MCP server entrypoint exists
+        - AND: the registered server command uses the absolute resolved entrypoint path
+      mcp-install-defaults-project-root-to-cwd:
+        - GIVEN: mcp-install is invoked without an explicit project root
+        - WHEN: the project root is resolved
+        - THEN: the current working directory is used as the registered --project value
+  cli-mcp-install-client-selection:
+    strength: MUST
+    statement: The mcp-install command MUST accept a client selector covering claude-code, codex, opencode, copilot, and a generic json target, delegating to an official client CLI where one exists and writing the client config file directly otherwise.
+    scenarios:
+      mcp-install-supports-each-client:
+        - GIVEN: the mcp-install client selector is inspected
+        - WHEN: the accepted client values are enumerated
+        - THEN: claude-code, codex, opencode, copilot, and json are accepted client targets
+      mcp-install-rejects-unknown-client:
+        - GIVEN: mcp-install is invoked with an unsupported client value
+        - WHEN: the client selector is validated
+        - THEN: the command fails with a diagnostic naming the supported client values
+        - AND: no client configuration is modified
+  cli-mcp-install-multi-client:
+    strength: MUST
+    statement: The mcp-install command MUST accept a repeatable client selection and an all value, registering each selected client and reporting a per-client result.
+    scenarios:
+      mcp-install-targets-multiple-clients:
+        - GIVEN: mcp-install is invoked with more than one selected client or the all value
+        - WHEN: registration runs
+        - THEN: each selected client is registered
+        - AND: the command reports an individual result for each client
+  cli-mcp-install-missing-cli-skips:
+    strength: MUST
+    statement: When a selected client requires an official client CLI that is not available, the mcp-install command MUST skip that client with a diagnostic instructing installation of the CLI and MUST NOT write that client's configuration directly.
+    scenarios:
+      mcp-install-skips-client-without-cli:
+        - GIVEN: a CLI-backed client is selected but its official CLI is unavailable
+        - WHEN: mcp-install attempts to register that client
+        - THEN: that client is reported as skipped with a diagnostic to install its CLI
+        - AND: that client's configuration is not modified
+  cli-mcp-install-native-format-idempotent:
+    strength: MUST
+    statement: The mcp-install command MUST register each file-written client entry in that client's native configuration format and merge idempotently, preserving unrelated existing entries and never duplicating the registered entry on repeated runs.
+    scenarios:
+      mcp-install-preserves-existing-entries:
+        - GIVEN: a target client config already contains unrelated server entries
+        - WHEN: mcp-install registers the strict-spec-driven server
+        - THEN: the unrelated entries remain unchanged
+        - AND: the registered entry is present in the client's native format
+      mcp-install-is-idempotent:
+        - GIVEN: mcp-install has already registered the server for a file-written client
+        - WHEN: mcp-install runs again for the same client, scope, and entry name
+        - THEN: the client config still contains exactly one entry for that name
+  cli-mcp-install-entry-name:
+    strength: MUST
+    statement: The mcp-install command MUST default the registered MCP server entry name to strict-spec-driven and MUST allow overriding it through a name argument so distinct project roots can register into one client.
+    scenarios:
+      mcp-install-defaults-entry-name:
+        - GIVEN: mcp-install is invoked without a name override
+        - WHEN: the server entry is registered
+        - THEN: the entry name strict-spec-driven is used
+      mcp-install-honors-name-override:
+        - GIVEN: mcp-install is invoked with a name override
+        - WHEN: the server entry is registered
+        - THEN: the overridden name is used as the entry name and idempotency key
+  cli-mcp-install-scope-selection:
+    strength: MUST
+    statement: The mcp-install command MUST accept a scope selector for project and user scopes, defaulting to project scope when none is supplied.
+    scenarios:
+      mcp-install-defaults-to-project-scope:
+        - GIVEN: mcp-install is invoked without a scope selector
+        - WHEN: the registration scope is resolved
+        - THEN: project scope is used
+      mcp-install-honors-user-scope:
+        - GIVEN: mcp-install is invoked with the user scope selector
+        - WHEN: the registration scope is resolved
+        - THEN: the user-level client configuration target is used instead of the project-level target
+  cli-propose-mcp-roadmap-backed-prompt:
+    strength: MUST
+    statement: The system MUST expose roadmap-backed proposal mode through the strict_propose_change MCP prompt with an optional roadmapItem argument and prompt text that switches from generic proposal guidance to roadmap-recommend-first guidance when that argument is supplied.
+    scenarios:
+      roadmap-backed-propose-prompt-renders-roadmap-guidance:
+        - GIVEN: an MCP client requests strict_propose_change with roadmapItem input
+        - WHEN: the prompt inventory and rendered message are inspected
+        - THEN: the inventory declares the optional roadmapItem argument and the rendered prompt instructs the agent to use roadmap-recommend while keeping the workflow in proposal stage
+  cli-mcp-evidence-tools-do-not-block:
+    strength: MUST
+    statement: The MCP evidence_run tool MUST start a background evidence run and return its result without waiting for the regression command, a read-only evidence_status tool MUST delegate to evidence-status, and the MCP server MUST run delegated strict CLI commands asynchronously so a running command does not prevent it from answering read-only tool calls, while mutating tool calls for one project run one at a time.
+    scenarios:
+      mcp-evidence-run-returns-immediately:
+        - GIVEN: an MCP client calls evidence_run with confirm true for a change
+        - WHEN: the tool handler runs
+        - THEN: it delegates to evidence-run <change> --background and returns the started run's envelope
+      mcp-server-answers-while-a-command-runs:
+        - GIVEN: a delegated mutating strict CLI command is still running for one MCP tool call
+        - WHEN: a read-only MCP tool and a second mutating tool are called
+        - THEN: the read-only call is answered without waiting, and the second mutating call starts only after the first finishes
